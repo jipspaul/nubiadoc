@@ -20,6 +20,11 @@ const _statusLabels = {
   StockRequestStatus.cancelled: 'Annulée',
 };
 
+/// Largeur sous laquelle la barre de l'écran « Stock » bascule en mode
+/// compact (#8692) : bouton « Nouvelle demande » réduit à son icône et
+/// pastille ⌘N masquée, pour laisser de la place au titre.
+const _compactAppBarBreakpoint = 600.0;
+
 const _statusVariants = {
   StockRequestStatus.sent: StatusPillVariant.info,
   StockRequestStatus.accepted: StatusPillVariant.progress,
@@ -188,6 +193,15 @@ class _StockPageState extends State<StockPage> {
     // #5188 — ⌘N ouvre la création de demande, comme les autres écrans
     // refondus. Le raccourci bulle depuis le `Focus` de la liste (l.163,
     // focus initial demandé en l.70) jusqu'à ce `CallbackShortcuts`.
+    //
+    // #8692 — à 390 px, les 4 actions de la barre (dont le bouton « Nouvelle
+    // demande » en toutes lettres et la pastille ⌘N) ne laissent plus assez
+    // de place au titre « Stock », qui se rabat sur l'ellipse. Sous le seuil
+    // `_compactAppBarBreakpoint`, le bouton passe en icône seule et la
+    // pastille de raccourci — sans objet sur un viewport sans clavier — est
+    // masquée.
+    final isCompact =
+        MediaQuery.of(context).size.width < _compactAppBarBreakpoint;
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _onCreate,
@@ -212,17 +226,25 @@ class _StockPageState extends State<StockPage> {
             ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: NubiaButton(
-                key: const Key('new_stock_request_fab'),
-                label: 'Nouvelle demande',
-                icon: Icons.add,
-                onPressed: _onCreate,
+              child: isCompact
+                  ? NubiaButton.icon(
+                      key: const Key('new_stock_request_fab'),
+                      icon: Icons.add,
+                      semanticLabel: 'Nouvelle demande',
+                      onPressed: _onCreate,
+                    )
+                  : NubiaButton(
+                      key: const Key('new_stock_request_fab'),
+                      label: 'Nouvelle demande',
+                      icon: Icons.add,
+                      onPressed: _onCreate,
+                    ),
+            ),
+            if (!isCompact)
+              const Padding(
+                padding: EdgeInsets.only(right: 16),
+                child: NubiaBadge.label(label: '⌘N'),
               ),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(right: 16),
-              child: NubiaBadge.label(label: '⌘N'),
-            ),
           ],
         ),
         body: BlocBuilder<StockBloc, StockState>(
