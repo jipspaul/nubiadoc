@@ -9,7 +9,7 @@ front pour le détail.
 
 
 
-## Ronde R185 — 2026-11-28 (18:00–21:3x UTC) — **3 findings (1 × P0, 2 × P2)**, 5/5 apps parcourues, **5 écrans design-v2 comparés à LEUR maquette (4 conformes, 1 divergent)**, **26 écrans-viewports / 591 contrôles inventoriés / 525 activés → 0 mort CONFIRMÉ, 3 cassés CONFIRMÉS**, **12/12 lignes de la matrice cross-app**, 5 cas adversariaux joués
+## Ronde R185 — 2026-11-28 (18:00–21:4x UTC) — **4 findings (1 × P0, 1 × P1, 2 × P2)**, 5/5 apps parcourues, **5 écrans design-v2 comparés à LEUR maquette (4 conformes, 1 divergent)**, **34 écrans-viewports / 755 contrôles inventoriés / 683 activés → 1 mort CONFIRMÉ, 3 cassés CONFIRMÉS**, **12/12 lignes de la matrice cross-app**, 5 cas adversariaux joués, **3 correctifs re-vérifiés CORRIGÉS en live avant la clôture**
 
 > ⚠️ **LE FAIT MARQUANT DE LA RONDE : la production est figée au 17/11 13:48.** Les 5 fronts servent
 > encore `main.dart.js` du **2026-11-17 13:47–13:50 GMT** ; les deux runs `deploy` suivants ont
@@ -30,6 +30,7 @@ front pour le détail.
 | # | prio | titre court | comment il a été trouvé |
 |---|---|---|---|
 | **#8688** | **P0** | Le praticien ne peut RIEN écrire sur **sa propre** séance en cours après un F5 ; le correctif mergé le 17/11 n'est pas déployé (run `deploy` 42620 en échec) | Étape 1bis : contrôle positif du merge #8687. Discriminant décisif : le `localStorage` ne contient que `nubia_access_token`/`nubia_refresh_token`, et le **JWT pro ne porte pas de `practitioner_id`** — `_currentPractitionerId` (`pro_di.dart:51-54`, consommé en instantané par `ConsultationCliniqueBloc` `:179`) est donc `null` jusqu'à la réponse de `GET /v1/me`. Puis vérification du build servi (`last-modified` de `main.dart.js`) contre l'heure du merge, et des runs Forgejo Actions |
+| **#8694** | **P1** | « Relancer le labo » affiche « Labo relancé » **sans rien faire** — 0 requête, aucune trace | audit de commandes : verdict `MORT` sur une action métier, confirmé en isolement sur écran fraîchement chargé (0 requête, 0 repeint) **et** contre-épreuve sur le bouton voisin de la même carte (« Programmer la pose » → `PATCH …{"status":"fitted"}`). Le code tranche : `_relaunchLab` (`lab_work_orders_page.dart:186-190`) ne fait qu'un `showSnackBar`, et l'API n'expose aucun point d'entrée de relance |
 | **#8692** | P2 | Secrétariat `/stock` à 390 px : le titre d'écran « Stock » est rogné en « St… » | balayage de débordements au 2ᵉ viewport : la 1ʳᵉ action de l'`AppBar` démarre à **x=69**, les 4 actions occupant 305 des 390 px. Vérifié en contre-épreuve que le **tableau**, lui, défile bien horizontalement (pouce de `Scrollbar` rendu) — seul le titre est perdu |
 | **#8690** | P2 | design-v2 Messagerie pharmacie : à 1280 px l'en-tête du fil rogne « Commande CMD-0744 · Retirée » en « Commande CMD-… » | comparaison écran ⟷ `Pharmacie Messagerie v2.html` : le texte complet EST dans l'arbre Semantics, mais son rect ne fait que **132 px** à 1280 (vs **207 px** à 1440). Arithmétique du `Row` posée depuis le code (`pharma_messaging_page.dart:819-866`) : `397 − 40 − 36 − 12 − 8 − 161 − 8 ≈ 132` |
 
@@ -81,6 +82,19 @@ sur `/v1/billing/quotes/:id` (patient-only) → **403**.
 - `POST /v1/auth/refresh` **fait tourner** le refresh token : deux rafraîchissements concurrents sur le même rôle invalident la chaîne (`unauthenticated`). Garder un seul détenteur par rôle, ou retomber sur un login complet.
 - `POST /v1/pharmacy/quotes` veut **`{order_id, items:[{label, qty, unit_price_cents}]}`** — pas de `patient_account_id`, et la commande d'ancrage doit être `received`/`preparing`/`ready`.
 - Les plans de traitement praticien sont sur **`/patients/:id/treatment-plans`**, pas `/treatment-plans` (qui rend « Page introuvable » — **ce n'est pas un bug**).
+
+### Re-vérifications de clôture — 3 correctifs mergés PENDANT la ronde, tous CONFIRMÉS en live
+
+Le dépôt de **#8688** a déclenché le correctif de CD **#8689** (« ssh/scp timeouts pour éviter un hang
+40min ») : `deploy` **42629** (`f22541d8b`, 18:56:18Z) a réussi, puis **42636** (`6615b7fae`, 19:40:42Z).
+Depuis **19:44–19:48**, les 5 fronts servent enfin `main`. Trois correctifs jusque-là invisibles en prod
+ont donc pu être éprouvés :
+
+| issue | verdict | preuve |
+|---|---|---|
+| **#8680 / #8688 (P0)** | ✅ **CORRIGÉ** | même séance `c26cae68-…` rouverte par URL : « Terminer la séance » `aria-disabled=false` (était `true`) ; tap dent 16 → repeint (était inerte) ; « Note de séance » accepte la frappe et émet `PUT /v1/cabinet/consultations/…/note BODY={"note":"QA R185 note de controle"}` (était `value=""` + 0 requête) ; « Code CCAM » accepte la frappe et émet `GET /v1/ccam/acts?q=HBJD` (était `element.disabled=true`) ; l'encart « Actes de la séance » rend la ligne posée en API (`16 · QA R185 Detartrage · HBJD001 · 19:36 · 28,00 €`) ; 0 erreur console |
+| **#8690 (P2)** | ✅ **CORRIGÉ** | en-tête du fil pharmacie : le sous-titre passe de **132 px** à **207 px** et rend « Commande CMD-0744 · Retirée » en entier ; le correctif a replié « Ouvrir la commande » en **icône seule 42×42** (était 161×32) — exactement la piste suggérée |
+| **#8685 (P2)** | ✅ **CORRIGÉ** | annuaire patient 390 px : **11 contrôles interactifs, 0 sans nom accessible** (la carte plein écran `role=button` anonyme a disparu) |
 
 ### À prendre en premier à R186
 

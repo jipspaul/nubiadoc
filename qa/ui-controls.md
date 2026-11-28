@@ -5,86 +5,104 @@
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
 
-## Ronde R185 — 2026-11-28 (18:00–21:2x UTC) — **5/5 apps · 26 écrans-viewports · 591 contrôles inventoriés · 525 activés · 0 MORT confirmé · 3 CASSÉS confirmés**
+## Ronde R185 — 2026-11-28 (18:00–21:3x UTC) — **5/5 apps · 34 écrans-viewports · 755 contrôles inventoriés · 683 activés · 1 MORT confirmé · 3 CASSÉS confirmés (tous résorbés en fin de ronde)**
 
-> ⚠️ **Le build audité n'est PAS `main`** : les 5 fronts servent `main.dart.js` du **17/11 13:47–13:50 GMT**
-> (runs `deploy` 42613 et 42620 en échec). Les verdicts portent donc sur le tree `cde8ebaf`.
+> ⚠️ **Deux builds audités dans la même ronde.** Jusqu'à 19:44 les 5 fronts servaient encore
+> `main.dart.js` du **17/11 13:47–13:50** (runs `deploy` 42613 et 42620 en échec → **#8688**). Le correctif
+> de CD #8689 a débloqué la chaîne : `deploy` **42629** puis **42636** ont réussi, et depuis **19:44–19:48**
+> la prod porte `main`. Les écrans audités avant 19:44 portent donc sur `cde8ebaf`, ceux d'après sur `main`.
 
-> **29 verdicts `MORT` bruts, 29 démontés — 0 survivant.** Quatre familles :
-> **(a) déjà actif** — élément de navigation ou de filtre cliqué alors qu'il EST la destination/sélection
-> courante (`Tableau de bord` sur `/`, `Agenda` sur `/agenda`, `Consultation` sur `/consultation`,
-> `Stock` sur `/stock`, onglets `Accueil` / `Mes RDV` / `Documents` / `Profil` / `Disponibilité`, puces
+> **Le seul MORT confirmé de la ronde** : « **Relancer le labo** » (`praticien /lab-work-orders`) — 0 requête,
+> 0 repeint, carte inchangée… **mais une snackbar « Labo relancé »**. Le handler
+> (`lab_work_orders_page.dart:186-190`) ne fait qu'afficher cette snackbar. → **#8694 (P1)**.
+> Contre-épreuve sur la même carte-kanban : « Programmer la pose » émet bien
+> `PATCH /v1/cabinet/lab-work-orders/:id {"status":"fitted"}`. Un balayage du dépôt (handlers courts dont
+> le corps ne contient qu'un `showSnackBar`, sans `add(` / `context.read` / `await` / `Api(` / `UseCase`)
+> n'a trouvé **qu'un seul autre** cas, et il est honnête : `_showComingSoon`
+> (`app_patient/.../consents_page.dart:1092`), documenté comme « message explicite plutôt qu'un no-op ».
+
+> **41 verdicts `MORT` bruts, 40 démontés.** Quatre familles :
+> **(a) déjà actif** — élément de navigation/filtre cliqué alors qu'il EST la destination ou la sélection
+> courante (`Tableau de bord`, `Agenda`, `Consultation`, `Stock`, `Patients`, `Labo`, `Devis`,
+> `Ordonnances`, `Messages`, onglets `Accueil`/`Mes RDV`/`Documents`/`Profil`/`Disponibilité`, puces
 > `À venir (57)`, `À répondre (9)`, `Tous 931`, `Toutes`, `Tous 258`, `Demandes de créneau`).
-> **(b) rect périmé** — un contrôle activé plus tôt avait décalé la mise en page. Rejoués isolément :
-> `Annuler` (`praticien /agenda`) ouvre l'`alertdialog` « Annuler le rendez-vous ? Le patient Marc Dubois
-> sera notifié… » ; `Accepter` (`pharmacie /stock`) ouvre « Accepter la demande » (`Note (optionnelle)` /
-> `Annuler` / `Accepter`). **Correctif outillage appliqué** : re-résolution du rect
-> (`scrollIntoView` + `getBoundingClientRect`) **juste avant** chaque clic, et signature de repeinture
-> calculée **sans les coordonnées**.
+> **(b) rect périmé** — un contrôle activé plus tôt avait décalé la mise en page ; rejoués isolément,
+> `Annuler` (`praticien /agenda`) ouvre l'`alertdialog` « Annuler le rendez-vous ? », `Accepter`
+> (`pharmacie /stock`) ouvre « Accepter la demande », `Marquer retourné` / `Expédié` / `Reçu au cabinet`
+> (`praticien /lab-work-orders`) émettent bien leur `PATCH`. **Correctif outillage appliqué** :
+> re-résolution du rect (`scrollIntoView` + `getBoundingClientRect`) **juste avant** chaque clic, et
+> signature de repeinture calculée **sans les coordonnées**.
 > **(c) sélecteur de fichier natif** — `Ajouter un document` (`patient /documents`) et
-> `Modifier la photo de profil` (`patient /profile`) n'émettent ni requête ni repeinture parce qu'ils
-> ouvrent le **file picker** : l'événement `filechooser` de Playwright se déclenche bien dans les deux cas.
-> **(d) effet non réseau** — `Exporter (CSV)` (`secretariat /devis`) produit un **blob client** :
-> l'événement `download` capte `suivi_devis.csv`.
+> `Modifier la photo de profil` (`patient /profile`) : l'événement `filechooser` se déclenche dans les deux cas.
+> **(d) effet non réseau** — `Exporter (CSV)` (`secretariat /devis`) produit un **blob client**
+> (`download` → `suivi_devis.csv`).
 
-> **17 verdicts `CASSÉ` bruts, 17 démontés.** Deux familles :
+> **39 verdicts `CASSÉ` bruts, 39 démontés.** Trois familles :
 > **(a) garde métier avec message digne** — les 7 `Préparer` / `Marquer prête` de `pharmacie /` rendent
-> `409 items_not_prepared` ET affichent « 0 sur 1 lignes préparées — ouvrez le détail pour les cocher. »
-> (capture `R185_pharma_markready_1.png`). **(b) ressource optionnelle absente** — les 10 cartes de devis
-> de `patient /financial`, `/notifications` et `/treatment-plans` déclenchent
-> `404 GET /v1/quotes/:id/attestation` ; c'est la réponse **normale** quand aucune attestation n'a été
-> déposée (`quote_attestation.rs:205-230`), la navigation aboutit et l'écran de devis rend « Signer le
-> devis » / « Télécharger le devis signé ». Bruit console, pas un défaut d'usage.
+> `409 items_not_prepared` ET affichent « 0 sur 1 lignes préparées — ouvrez le détail pour les cocher. ».
+> **(b) ressource optionnelle absente** — 17 cartes de devis (patient `/financial`, `/notifications`,
+> `/treatment-plans` ; praticien `/devis`) déclenchent `404 …/attestation` ; réponse **normale** quand
+> aucune attestation n'a été déposée (`quote_attestation.rs:205-230`), la navigation aboutit.
+> **(c) fiche patient sans relation de soin** — les 14 cartes de `praticien /patients` autres que Marc
+> Dubois rendent `403` sur `notes` / `treatment-plans` / `medical-record` / `dental-chart` (garde
+> relation-de-soin, RLS stricte E.2.16.c). **L'écran le gère dignement** : badge « 🔒 Dossier non
+> accessible », encart « Vous n'avez pas encore suivi ce patient — les plans de traitement ne sont pas
+> accessibles. », « Démarrer une consultation » grisé. *Réserve notée, non déposée* : la carte « Journal
+> du patient » reste alors **vide sans état vide** (puces de filtre seules, aucun libellé) — l'encart
+> latéral porte toute l'explication.
 
-> **Les 3 CASSÉS confirmés** sont tous sur `praticien /consultation?id=<séance m'appartenant>` et forment
-> le P0 **#8688** : « Terminer la séance » `aria-disabled=true`, `Code CCAM ou libellé`
-> `element.disabled=true` au DOM (Playwright refuse le clic), `Note de séance` accepte le focus mais
-> 24 caractères frappés laissent `value=""` et 0 requête. La dent 16 ne se sélectionne pas
-> (`_onToothTap` sort tôt). L'API accepte pourtant l'écriture : `POST /v1/cabinet/consultations/…/acts` → **201**.
+> **Les 3 CASSÉS confirmés** étaient sur `praticien /consultation?id=<séance m'appartenant>` (P0 #8688) et
+> ont été **re-vérifiés CORRIGÉS** après le déploiement de 19:45 : « Terminer la séance »
+> `aria-disabled=false`, la note part en `PUT …/note`, le champ CCAM déclenche `GET /v1/ccam/acts?q=HBJD`,
+> le tap sur la dent 16 repeint, 0 erreur console.
 
-> **Cas adversariaux joués** (patient, 390) — tous conformes :
-> **double/triple clic sur « Signer le devis »** → 2 `POST /v1/quotes/:id/sign` partent (le bouton n'est
-> pas débounce) **mais l'action n'est pas doublée** : `billing.rs:606-612` rend le `signed_at` existant
-> en 200 idempotent sans réécrire, et l'écran finit correctement sur « Télécharger le devis signé ».
-> **BACK navigateur au milieu de la réservation** (`/appointments` → `/appointments/slots?providerId=…&slotId=…`
-> → retour) → `/appointments` remonté avec 12 contrôles, white 0.523, état cohérent.
-> **240 caractères** dans la recherche de `/documents` → saisie acceptée en entier, **0 nœud débordant**
-> du viewport 390. **Coupure réseau** (`route.abort('**/v1/**')`) sur `/mes-rdv` → « Erreur réseau.
-> Vérifiez votre connexion. » + bouton `Réessayer` — ni spinner infini ni écran blanc.
+> **Cas adversariaux joués** (patient, 390) — tous conformes : triple clic sur « Signer le devis » → 2
+> `POST …/sign` partent (bouton non débounce) **mais l'action n'est pas doublée** (`billing.rs:606-612`
+> idempotent) · BACK navigateur au milieu de la réservation → état cohérent (12 contrôles, white 0.523) ·
+> 240 caractères dans un champ libre → **0 nœud débordant** · coupure réseau (`route.abort('**/v1/**')`)
+> → « Erreur réseau. Vérifiez votre connexion. » + `Réessayer`.
 
 | app | écran/route | inventoriés | activés | OK | morts | cassés | désactivés | last_check |
 |---|---|---|---|---|---|---|---|---|
-| infirmiere | `/` (390) | 10 | 9 | 8 | 1 | 0 | 0 | 2026-11-28T21:20:00Z |
-| infirmiere | `/notification-preferences` (390) | 3 | 3 | 3 | 0 | 0 | 0 | 2026-11-28T21:20:00Z |
-| patient | `/` (390) | 15 | 15 | 14 | 1 | 0 | 0 | 2026-11-28T21:20:00Z |
-| patient | `/mes-rdv` (390) | 17 | 17 | 15 | 2 | 0 | 0 | 2026-11-28T21:20:00Z |
-| patient | `/notifications` (390) | 21 | 21 | 20 | 0 | 1 | 0 | 2026-11-28T21:20:00Z |
-| patient | `/financial` (390) | 8 | 8 | 1 | 0 | 7 | 0 | 2026-11-28T21:20:00Z |
-| patient | `/documents` (390) | 29 | 29 | 26 | 3 | 0 | 0 | 2026-11-28T21:20:00Z |
-| patient | `/profile` (390) | 18 | 18 | 15 | 2 | 0 | 1 | 2026-11-28T21:20:00Z |
-| patient | `/pharmacy/orders` (390) | 17 | 17 | 17 | 0 | 0 | 0 | 2026-11-28T21:20:00Z |
-| patient | `/treatment-plans` (390) | 9 | 9 | 7 | 0 | 2 | 0 | 2026-11-28T21:20:00Z |
-| patient | `/profile/dependents` (390) | 19 | 19 | 19 | 0 | 0 | 0 | 2026-11-28T21:20:00Z |
-| patient | `/profile/consents` (390) | 9 | 9 | 7 | 0 | 0 | 2 | 2026-11-28T21:20:00Z |
-| pharmacie | `/` (1280) | 27 | 26 | 19 | 0 | 7 | 0 | 2026-11-28T21:20:00Z |
-| pharmacie | `/stock` (1280) | 31 | 30 | 26 | 4 | 0 | 0 | 2026-11-28T21:20:00Z |
-| pharmacie | `/devis` (1280) | 26 | 25 | 23 | 2 | 0 | 0 | 2026-11-28T21:20:00Z |
-| pharmacie | `/messages` (1280) | 12 | 11 | 9 | 2 | 0 | 0 | 2026-11-28T21:20:00Z |
-| praticien | `/consultation` (1280) | 35 | 34 | 33 | 1 | 0 | 0 | 2026-11-28T21:20:00Z |
-| praticien | `/` (1280) | 29 | 28 | 23 | 5 | 0 | 0 | 2026-11-28T21:20:00Z |
-| praticien | `/` (1280) | 28 | 27 | 26 | 1 | 0 | 0 | 2026-11-28T21:20:00Z |
-| praticien | `/agenda` (1280) | 28 | 27 | 25 | 2 | 0 | 0 | 2026-11-28T21:20:00Z |
-| secretariat | `/` (1280) | 31 | 30 | 29 | 1 | 0 | 0 | 2026-11-28T21:20:00Z |
-| secretariat | `/salle-attente` (1280) | 25 | 24 | 22 | 0 | 0 | 2 | 2026-11-28T21:20:00Z |
-| secretariat | `/liste-attente` (1280) | 22 | 21 | 20 | 1 | 0 | 0 | 2026-11-28T21:20:00Z |
-| secretariat | `/cabinet-payouts` (1280) | 26 | 25 | 23 | 0 | 0 | 2 | 2026-11-28T21:20:00Z |
-| secretariat | `/devis` (1280) | 40 | 39 | 38 | 1 | 0 | 0 | 2026-11-28T21:20:00Z |
-| praticien | `/consultation?id=c26cae68-…` (1280) | 56 | 4 | 0 | 0 | 3 | 2 | 2026-11-28T21:20:00Z |
-| secretariat | `/` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:20:00Z |
-| secretariat | `/agenda` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:20:00Z |
-| secretariat | `/devis` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:20:00Z |
-| secretariat | `/salle-attente` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:20:00Z |
-| secretariat | `/stock` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:20:00Z |
+| infirmiere | `/` (390) | 10 | 9 | 8 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
+| infirmiere | `/notification-preferences` (390) | 3 | 3 | 3 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
+| patient | `/` (390) | 15 | 15 | 14 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
+| patient | `/mes-rdv` (390) | 17 | 17 | 15 | 2 | 0 | 0 | 2026-11-28T21:30:00Z |
+| patient | `/notifications` (390) | 21 | 21 | 20 | 0 | 1 | 0 | 2026-11-28T21:30:00Z |
+| patient | `/financial` (390) | 8 | 8 | 1 | 0 | 7 | 0 | 2026-11-28T21:30:00Z |
+| patient | `/documents` (390) | 29 | 29 | 26 | 3 | 0 | 0 | 2026-11-28T21:30:00Z |
+| patient | `/profile` (390) | 18 | 18 | 15 | 2 | 0 | 1 | 2026-11-28T21:30:00Z |
+| patient | `/pharmacy/orders` (390) | 17 | 17 | 17 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
+| patient | `/treatment-plans` (390) | 9 | 9 | 7 | 0 | 2 | 0 | 2026-11-28T21:30:00Z |
+| patient | `/profile/dependents` (390) | 19 | 19 | 19 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
+| patient | `/profile/consents` (390) | 9 | 9 | 7 | 0 | 0 | 2 | 2026-11-28T21:30:00Z |
+| pharmacie | `/` (1280) | 27 | 26 | 19 | 0 | 7 | 0 | 2026-11-28T21:30:00Z |
+| pharmacie | `/stock` (1280) | 31 | 30 | 26 | 4 | 0 | 0 | 2026-11-28T21:30:00Z |
+| pharmacie | `/devis` (1280) | 26 | 25 | 23 | 2 | 0 | 0 | 2026-11-28T21:30:00Z |
+| pharmacie | `/messages` (1280) | 12 | 11 | 9 | 2 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/consultation` (1280) | 35 | 34 | 33 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/` (1280) | 29 | 28 | 23 | 5 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/` (1280) | 28 | 27 | 26 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/agenda` (1280) | 28 | 27 | 25 | 2 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/patients` (1280) | 35 | 34 | 19 | 1 | 14 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/ordonnances` (1280) | 20 | 19 | 18 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/devis` (1280) | 26 | 25 | 17 | 1 | 7 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/lab-work-orders` (1280) | 30 | 29 | 22 | 7 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/messages` (1280) | 27 | 26 | 25 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/tasks` (1280) | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/stock` (1280) | 21 | 20 | 18 | 1 | 1 | 0 | 2026-11-28T21:30:00Z |
+| secretariat | `/` (1280) | 31 | 30 | 29 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
+| secretariat | `/salle-attente` (1280) | 25 | 24 | 22 | 0 | 0 | 2 | 2026-11-28T21:30:00Z |
+| secretariat | `/liste-attente` (1280) | 22 | 21 | 20 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
+| secretariat | `/cabinet-payouts` (1280) | 26 | 25 | 23 | 0 | 0 | 2 | 2026-11-28T21:30:00Z |
+| secretariat | `/devis` (1280) | 40 | 39 | 38 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
+| praticien | `/consultation?id=c26cae68-…` (1280, AVANT déploiement) | 56 | 4 | 0 | 0 | 3 | 2 | 2026-11-28T21:30:00Z |
+| praticien | `/consultation?id=c26cae68-…` (1280, APRÈS déploiement) | 60 | 4 | 4 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
+| secretariat | `/` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
+| secretariat | `/agenda` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
+| secretariat | `/devis` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
+| secretariat | `/salle-attente` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
+| secretariat | `/stock` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
 
 ## Ronde R184 — 2026-11-17 (12:00–13:3x UTC) — **5/5 apps aux 2 viewports · 83 écrans-viewports · 765 contrôles inventoriés · 0 MORT confirmé · 0 CASSÉ**
 
