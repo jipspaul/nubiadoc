@@ -808,62 +808,86 @@ class _ThreadViewState extends State<_ThreadView> {
       },
       child: Column(
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: cs.surface,
-              border: Border(
-                bottom: BorderSide(color: tokens.borderSubtle),
-              ),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Row(
-              children: [
-                IconButton(
-                  key: const Key('pharma_messaging_back_button'),
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: 'Retour',
-                  onPressed: () => context
-                      .read<PharmaMessagingBloc>()
-                      .add(const PharmaMessagingBackRequested()),
+          LayoutBuilder(
+            builder: (context, headerConstraints) {
+              // #8690 : sous ~500 px (fil au viewport de référence 1280x800,
+              // cf. découpage 3 colonnes), le libellé du bouton « Ouvrir la
+              // commande » (161 px, taille intrinsèque) ne laisse plus assez
+              // de place à l'Expanded pour afficher la référence + statut de
+              // la commande — pourtant érigée en sujet de la conversation par
+              // la maquette. On bascule le bouton en variante icône seule
+              // (déjà prévue par NubiaButton) pour rendre cette place au
+              // sous-titre plutôt que de le laisser tronqué.
+              final bool compactOrderButton = headerConstraints.maxWidth < 500;
+              return Container(
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  border: Border(
+                    bottom: BorderSide(color: tokens.borderSubtle),
+                  ),
                 ),
-                NubiaAvatar(initials: _initials(name), radius: 18),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        name,
-                        style: textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                        overflow: TextOverflow.ellipsis,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: Row(
+                  children: [
+                    IconButton(
+                      key: const Key('pharma_messaging_back_button'),
+                      icon: const Icon(Icons.arrow_back),
+                      tooltip: 'Retour',
+                      onPressed: () => context
+                          .read<PharmaMessagingBloc>()
+                          .add(const PharmaMessagingBackRequested()),
+                    ),
+                    NubiaAvatar(initials: _initials(name), radius: 18),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            name,
+                            style: textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w600),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (orderRef != null)
+                            Text(
+                              state.conversation.orderStatusLabel == null
+                                  ? 'Commande $orderRef'
+                                  : 'Commande $orderRef · ${state.conversation.orderStatusLabel}',
+                              style: textTheme.bodySmall
+                                  ?.copyWith(color: tokens.textTertiary),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
                       ),
-                      if (orderRef != null)
-                        Text(
-                          state.conversation.orderStatusLabel == null
-                              ? 'Commande $orderRef'
-                              : 'Commande $orderRef · ${state.conversation.orderStatusLabel}',
-                          style: textTheme.bodySmall
-                              ?.copyWith(color: tokens.textTertiary),
-                          overflow: TextOverflow.ellipsis,
+                    ),
+                    if (linkedOrder != null) ...[
+                      const SizedBox(width: 8),
+                      if (compactOrderButton)
+                        NubiaButton.icon(
+                          key: const Key('pharma_messaging_open_order_button'),
+                          icon: Icons.open_in_new,
+                          variant: NubiaButtonVariant.secondary,
+                          semanticLabel: 'Ouvrir la commande',
+                          onPressed: () =>
+                              context.go('/orders/${linkedOrder!.id}'),
+                        )
+                      else
+                        NubiaButton(
+                          key: const Key('pharma_messaging_open_order_button'),
+                          label: 'Ouvrir la commande',
+                          icon: Icons.open_in_new,
+                          variant: NubiaButtonVariant.secondary,
+                          size: NubiaButtonSize.sm,
+                          onPressed: () =>
+                              context.go('/orders/${linkedOrder!.id}'),
                         ),
                     ],
-                  ),
+                  ],
                 ),
-                if (linkedOrder != null) ...[
-                  const SizedBox(width: 8),
-                  NubiaButton(
-                    key: const Key('pharma_messaging_open_order_button'),
-                    label: 'Ouvrir la commande',
-                    icon: Icons.open_in_new,
-                    variant: NubiaButtonVariant.secondary,
-                    size: NubiaButtonSize.sm,
-                    onPressed: () => context.go('/orders/${linkedOrder!.id}'),
-                  ),
-                ],
-              ],
-            ),
+              );
+            },
           ),
           Expanded(
             child: state.messages.isEmpty
