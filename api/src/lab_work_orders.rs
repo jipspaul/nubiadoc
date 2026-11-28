@@ -770,8 +770,9 @@ pub async fn relaunch_lab_work_order(
     .fetch_one(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
-    let relaunched_at: chrono::DateTime<chrono::Utc> =
-        row.try_get("relaunched_at").map_err(|_| AppError::Internal)?;
+    let relaunched_at: chrono::DateTime<chrono::Utc> = row
+        .try_get("relaunched_at")
+        .map_err(|_| AppError::Internal)?;
 
     tx.commit().await.map_err(|_| AppError::Internal)?;
 
