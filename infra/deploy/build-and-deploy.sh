@@ -51,8 +51,18 @@ KMS_MASTER_KEY="${KMS_MASTER_KEY:-}"
 TARGET="x86_64-unknown-linux-musl"
 OUT="$ROOT/.deploy-artifacts"
 
-SSH() { sshpass -e ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${SSH_USER}@${HOST}" "$@"; }
-SCP() { sshpass -e scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$@"; }
+# #8688 : ni ConnectTimeout ni ServerAlive* avant ce fix -> une LXC qui ne
+# répond plus EN COURS de transfert (connexion déjà établie) laissait ssh/scp
+# bloqués jusqu'au timeout-minutes:40 du job (cf. deploy.yml), avec le run
+# `deploy` suivant qui échouait ensuite dès le pré-vol de joignabilité — 40
+# min + 5 relances perdues sur un correctif P0 avant même de rendre le run en
+# échec visible, et aucun run derrière lui tant que les commits suivants
+# matchent `paths-ignore` (qa/**, docs/**, …) : le correctif mergé reste
+# silencieusement non déployé. ConnectTimeout borne l'établissement initial ;
+# ServerAliveInterval/CountMax détecte une session devenue muette et la tue
+# sous 15s au lieu d'attendre le timeout de la plateforme.
+SSH() { sshpass -e ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "${SSH_USER}@${HOST}" "$@"; }
+SCP() { sshpass -e scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "$@"; }
 say() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 
 # Résout flutter (souvent un alias 'puro flutter' en interactif).
