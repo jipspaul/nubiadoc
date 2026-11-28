@@ -12,18 +12,22 @@ class LabWorkOrdersBloc extends Bloc<LabWorkOrdersEvent, LabWorkOrdersState>
   LabWorkOrdersBloc({
     required ListLabWorkOrdersUseCase list,
     required UpdateLabWorkOrderStatusUseCase updateStatus,
+    required RelaunchLabWorkOrderUseCase relaunch,
     required CreateLabWorkOrderUseCase create,
   })  : _list = list,
         _updateStatus = updateStatus,
+        _relaunch = relaunch,
         _create = create,
         super(const LabWorkOrdersLoading()) {
     on<LabWorkOrdersLoadRequested>(_onLoad);
     on<LabWorkOrdersStatusChangeRequested>(_onStatusChange);
+    on<LabWorkOrdersRelaunchRequested>(_onRelaunch);
     on<LabWorkOrdersCreateRequested>(_onCreate);
   }
 
   final ListLabWorkOrdersUseCase _list;
   final UpdateLabWorkOrderStatusUseCase _updateStatus;
+  final RelaunchLabWorkOrderUseCase _relaunch;
   final CreateLabWorkOrderUseCase _create;
 
   Future<void> _onLoad(
@@ -72,6 +76,31 @@ class LabWorkOrdersBloc extends Bloc<LabWorkOrdersEvent, LabWorkOrdersState>
           else
             order,
       ])),
+    );
+  }
+
+  Future<void> _onRelaunch(
+    LabWorkOrdersRelaunchRequested event,
+    Emitter<LabWorkOrdersState> emit,
+  ) async {
+    final current = state;
+    if (current is! LabWorkOrdersLoaded || current.updatingId != null) return;
+
+    emit(LabWorkOrdersLoaded(current.orders, updatingId: event.orderId));
+    final result = await _relaunch(event.orderId);
+    result.fold(
+      (failure) => safeEmit(LabWorkOrdersLoaded(current.orders,
+          errorMessage: failure.message)),
+      (relaunchedAt) => safeEmit(LabWorkOrdersLoaded(
+        [
+          for (final order in current.orders)
+            if (order.id == event.orderId)
+              order.copyWith(relaunchedAt: relaunchedAt)
+            else
+              order,
+        ],
+        infoMessage: 'Labo relancé',
+      )),
     );
   }
 

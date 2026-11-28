@@ -14,6 +14,7 @@ class LabWorkOrderDto {
   final String sentAt;
   final String? expectedReturnAt;
   final String? fittedAt;
+  final String? relaunchedAt;
 
   const LabWorkOrderDto({
     required this.id,
@@ -29,6 +30,7 @@ class LabWorkOrderDto {
     required this.sentAt,
     this.expectedReturnAt,
     this.fittedAt,
+    this.relaunchedAt,
   });
 
   factory LabWorkOrderDto.fromJson(Map<String, dynamic> json) =>
@@ -46,6 +48,7 @@ class LabWorkOrderDto {
         sentAt: json['sent_at'] as String,
         expectedReturnAt: json['expected_return_at'] as String?,
         fittedAt: json['fitted_at'] as String?,
+        relaunchedAt: json['relaunched_at'] as String?,
       );
 
   LabWorkOrder toDomain() => LabWorkOrder(
@@ -62,5 +65,6 @@ class LabWorkOrderDto {
         sentAt: sentAt,
         expectedReturnAt: expectedReturnAt,
         fittedAt: fittedAt,
+        relaunchedAt: relaunchedAt,
       );
 }

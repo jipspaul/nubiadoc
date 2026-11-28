@@ -112,6 +112,34 @@ class LabWorkOrdersRepositoryImpl implements LabWorkOrdersRepository {
   }
 
   @override
+  Future<Either<Failure, String>> relaunch(String orderId) async {
+    try {
+      final relaunchedAt = await _api.relaunch(orderId);
+      return Right(relaunchedAt);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) {
+        return const Left(UnauthorizedFailure());
+      }
+      if (e.response?.statusCode == 404) {
+        return const Left(NotFoundFailure());
+      }
+      // 409 invalid_status : bon déjà posé, plus rien à relancer.
+      if (e.response?.statusCode == 409) {
+        return const Left(ServerFailure(
+          message: 'Ce bon est déjà posé, impossible de le relancer.',
+          statusCode: 409,
+        ));
+      }
+      return Left(ServerFailure(
+        message: 'Impossible de relancer le labo.',
+        statusCode: e.response?.statusCode,
+      ));
+    } catch (e) {
+      return const Left(ParseFailure());
+    }
+  }
+
+  @override
   Future<Either<Failure, List<LabPriceListItem>>> listPriceList() async {
     try {
       final dtos = await _api.listPriceList();

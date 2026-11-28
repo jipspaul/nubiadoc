@@ -57,6 +57,15 @@ class LabWorkOrdersApi {
     return response.data!['status'] as String;
   }
 
+  /// POST /cabinet/lab-work-orders/:id/relaunch (#8694). Renvoie
+  /// l'horodatage de la relance.
+  Future<String> relaunch(String orderId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/cabinet/lab-work-orders/$orderId/relaunch',
+    );
+    return response.data!['relaunched_at'] as String;
+  }
+
   /// GET /cabinet/lab-price-list (#7163, DP-F19.c) : grille tarifaire du
   /// cabinet, pour la sélection d'un produit à la commande (prix pré-rempli).
   Future<List<LabPriceListItemDto>> listPriceList() async {

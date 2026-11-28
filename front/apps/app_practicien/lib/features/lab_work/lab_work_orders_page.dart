@@ -179,14 +179,17 @@ class _LabWorkOrdersPageState extends State<LabWorkOrdersPage> {
     ));
   }
 
-  /// Action de relance labo (#5062, point 5 de la maquette) : sur un bon en
-  /// retard, relancer le labo est la bonne réponse — pas avancer le statut.
-  /// Aucun endpoint de relance n'existe côté API : feedback local en
-  /// attendant l'intégration, on ne touche pas au statut du bon.
+  /// Action de relance labo (#5062, point 5 de la maquette ; #8694) : sur un
+  /// bon en retard, relancer le labo est la bonne réponse — pas avancer le
+  /// statut. Trace la relance (`POST
+  /// /v1/cabinet/lab-work-orders/:id/relaunch`, horodatage `relaunchedAt`),
+  /// on ne touche pas au statut du bon. La snackbar de confirmation est
+  /// affichée par le listener du `BlocConsumer`, seulement en cas de succès
+  /// (`infoMessage`).
   void _relaunchLab(LabWorkOrder order) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Labo relancé')),
-    );
+    context
+        .read<LabWorkOrdersBloc>()
+        .add(LabWorkOrdersRelaunchRequested(order.id));
   }
 
   /// Bon actif (non `fitted`) dont la date de retour attendue est dépassée —
@@ -233,16 +236,22 @@ class _LabWorkOrdersPageState extends State<LabWorkOrdersPage> {
       ),
       body: BlocConsumer<LabWorkOrdersBloc, LabWorkOrdersState>(
         // Seul le rechargement échoué avec des bons déjà affichés déclenche
-        // la snackbar : l'erreur du tout premier chargement est déjà portée
-        // par `NubiaErrorWidget` plein écran, une seule surface à la fois
-        // (#5067).
+        // la snackbar d'erreur : l'erreur du tout premier chargement est
+        // déjà portée par `NubiaErrorWidget` plein écran, une seule surface
+        // à la fois (#5067). `infoMessage` (#8694) suit la même doctrine
+        // pour la confirmation de relance : affichée une seule fois, jamais
+        // reportée dans les émissions suivantes.
         listenWhen: (_, s) =>
-            s is LabWorkOrdersLoaded && s.errorMessage != null,
+            s is LabWorkOrdersLoaded &&
+            (s.errorMessage != null || s.infoMessage != null),
         listener: (context, state) {
-          if (state is LabWorkOrdersLoaded && state.errorMessage != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.errorMessage!)),
-            );
+          if (state is LabWorkOrdersLoaded) {
+            final message = state.errorMessage ?? state.infoMessage;
+            if (message != null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(message)),
+              );
+            }
           }
         },
         builder: (context, state) {

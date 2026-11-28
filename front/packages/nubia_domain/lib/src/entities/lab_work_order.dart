@@ -18,6 +18,9 @@ class LabWorkOrder extends Equatable {
   /// Date de pose (transition vers `fitted`, #6878) — `null` si le bon n'est
   /// pas encore posé.
   final String? fittedAt;
+  /// Dernière relance manuelle du labo (#8694) — `null` si le bon n'a jamais
+  /// été relancé.
+  final String? relaunchedAt;
 
   const LabWorkOrder({
     required this.id,
@@ -33,9 +36,11 @@ class LabWorkOrder extends Equatable {
     required this.sentAt,
     this.expectedReturnAt,
     this.fittedAt,
+    this.relaunchedAt,
   });
 
-  LabWorkOrder copyWith({String? status}) => LabWorkOrder(
+  LabWorkOrder copyWith({String? status, String? relaunchedAt}) =>
+      LabWorkOrder(
         id: id,
         patientId: patientId,
         patientDisplayName: patientDisplayName,
@@ -49,6 +54,7 @@ class LabWorkOrder extends Equatable {
         sentAt: sentAt,
         expectedReturnAt: expectedReturnAt,
         fittedAt: fittedAt,
+        relaunchedAt: relaunchedAt ?? this.relaunchedAt,
       );
 
   @override

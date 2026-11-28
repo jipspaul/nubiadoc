@@ -15,7 +15,8 @@ class LabWorkOrdersLoading extends LabWorkOrdersState {
 }
 
 class LabWorkOrdersLoaded extends LabWorkOrdersState {
-  const LabWorkOrdersLoaded(this.orders, {this.updatingId, this.errorMessage});
+  const LabWorkOrdersLoaded(this.orders,
+      {this.updatingId, this.errorMessage, this.infoMessage});
 
   final List<LabWorkOrder> orders;
 
@@ -27,11 +28,17 @@ class LabWorkOrdersLoaded extends LabWorkOrdersState {
   /// déjà affichés : signale la snackbar sans effacer la liste (#5067).
   final String? errorMessage;
 
+  /// Confirmation transitoire d'une action réussie (relance labo, #8694) :
+  /// même doctrine que [errorMessage], affichée une seule fois par le
+  /// listener puis non reportée dans les émissions suivantes.
+  final String? infoMessage;
+
   @override
   bool operator ==(Object other) =>
       other is LabWorkOrdersLoaded &&
       other.updatingId == updatingId &&
       other.errorMessage == errorMessage &&
+      other.infoMessage == infoMessage &&
       other.orders.length == orders.length &&
       List.generate(
         orders.length,
@@ -39,8 +46,8 @@ class LabWorkOrdersLoaded extends LabWorkOrdersState {
       ).every((b) => b);
 
   @override
-  int get hashCode =>
-      Object.hash(Object.hashAll(orders), updatingId, errorMessage);
+  int get hashCode => Object.hash(
+      Object.hashAll(orders), updatingId, errorMessage, infoMessage);
 }
 
 class LabWorkOrdersError extends LabWorkOrdersState {
