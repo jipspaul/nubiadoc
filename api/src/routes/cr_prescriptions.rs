@@ -145,4 +145,8 @@ pub fn add(router: Router<AppState>) -> Router<AppState> {
             "/v1/cabinet/lab-work-orders/:id",
             axum::routing::patch(lab_work_orders::patch_lab_work_order),
         )
+        .route(
+            "/v1/cabinet/lab-work-orders/:id/relaunch",
+            axum::routing::post(lab_work_orders::relaunch_lab_work_order),
+        )
 }

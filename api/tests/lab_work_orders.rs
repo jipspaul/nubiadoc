@@ -1,6 +1,7 @@
 //! Tests d'intégration : bons de travaux prothétiques (#4148)
 //! - GET/POST /v1/cabinet/lab-work-orders
 //! - PATCH /v1/cabinet/lab-work-orders/{id}
+//! - POST /v1/cabinet/lab-work-orders/{id}/relaunch (#8694)
 
 use axum::{
     body::Body,
@@ -856,6 +857,191 @@ async fn list_excludes_orders_without_care_relationship() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(list.as_array().unwrap().len(), 1);
+
+    cleanup(&db, &f).await;
+    sqlx::query("DELETE FROM app_user WHERE id = $1")
+        .bind(other_user_id)
+        .execute(&db)
+        .await
+        .ok();
+}
+
+// ── Tests (#8694) : POST .../relaunch horodate relaunched_at ───────────────
+//
+// Jusqu'ici "Relancer le labo" (front) n'appelait aucun endpoint — la
+// snackbar de succès s'affichait sans qu'aucune requête ne parte ni qu'aucune
+// trace ne soit gardée côté serveur.
+
+#[tokio::test]
+async fn relaunch_stamps_relaunched_at_and_list_exposes_it() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_practitioner_token(f.user_id, f.cabinet_id);
+
+    let (_, created) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/lab-work-orders",
+        &token,
+        Some(json!({
+            "patient_id": f.patient_id,
+            "lab_name": "Labo Dentaire Relance",
+            "purchase_price_cents": 13000
+        })),
+    )
+    .await;
+    let order_id = created["order_id"].as_str().unwrap().to_string();
+    let order_uuid = Uuid::parse_str(&order_id).unwrap();
+
+    let (status, resp) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/cabinet/lab-work-orders/{order_id}/relaunch"),
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(resp["relaunched_at"].as_str().is_some());
+
+    let row = sqlx::query("SELECT relaunched_at FROM lab_work_order WHERE id = $1")
+        .bind(order_uuid)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let relaunched_at: Option<chrono::DateTime<chrono::Utc>> =
+        row.try_get("relaunched_at").unwrap();
+    assert!(relaunched_at.is_some(), "relaunched_at doit être horodaté");
+
+    let (_, orders) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/lab-work-orders",
+        &token,
+        None,
+    )
+    .await;
+    let order = orders
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["id"] == order_id)
+        .unwrap();
+    assert!(
+        order["relaunched_at"].as_str().is_some(),
+        "GET list doit exposer relaunched_at après relance"
+    );
+
+    cleanup(&db, &f).await;
+}
+
+#[tokio::test]
+async fn relaunch_on_fitted_order_returns_409() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_practitioner_token(f.user_id, f.cabinet_id);
+
+    let (_, created) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/lab-work-orders",
+        &token,
+        Some(json!({
+            "patient_id": f.patient_id,
+            "lab_name": "Labo Dentaire Posé",
+            "purchase_price_cents": 14000
+        })),
+    )
+    .await;
+    let order_id = created["order_id"].as_str().unwrap().to_string();
+
+    let (status, _) = call(
+        state_with(app_pool().await),
+        "PATCH",
+        &format!("/v1/cabinet/lab-work-orders/{order_id}"),
+        &token,
+        Some(json!({"status": "fitted"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, resp) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/cabinet/lab-work-orders/{order_id}/relaunch"),
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(resp["code"], "invalid_status");
+
+    cleanup(&db, &f).await;
+}
+
+#[tokio::test]
+async fn relaunch_unknown_order_returns_404() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_practitioner_token(f.user_id, f.cabinet_id);
+
+    let (status, _) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/cabinet/lab-work-orders/{}/relaunch", Uuid::new_v4()),
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    cleanup(&db, &f).await;
+}
+
+#[tokio::test]
+async fn relaunch_no_care_relationship_returns_403() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let owner_token = make_practitioner_token(f.user_id, f.cabinet_id);
+
+    let (_, created) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/lab-work-orders",
+        &owner_token,
+        Some(json!({
+            "patient_id": f.patient_id,
+            "lab_name": "Labo Dentaire Sans Relation",
+            "purchase_price_cents": 8500
+        })),
+    )
+    .await;
+    let order_id = created["order_id"].as_str().unwrap().to_string();
+
+    let other_user_id = insert_practitioner_without_care_relationship(&db, f.cabinet_id).await;
+    let other_token = make_practitioner_token(other_user_id, f.cabinet_id);
+
+    let (status, _) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/cabinet/lab-work-orders/{order_id}/relaunch"),
+        &other_token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
 
     cleanup(&db, &f).await;
     sqlx::query("DELETE FROM app_user WHERE id = $1")

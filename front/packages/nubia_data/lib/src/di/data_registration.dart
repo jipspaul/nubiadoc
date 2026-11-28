@@ -985,6 +985,7 @@ void _registerPro(GetIt gi, {bool includeClinical = true}) {
     ..registerFactory(() => ListLabPriceListUseCase(gi()))
     ..registerFactory(() => ListTodayLabWorkOrdersUseCase(gi()))
     ..registerFactory(() => UpdateLabWorkOrderStatusUseCase(gi()))
+    ..registerFactory(() => RelaunchLabWorkOrderUseCase(gi()))
     ..registerFactory(() => ListCabinetTasksUseCase(gi()))
     ..registerFactory(() => CreateCabinetTaskUseCase(gi()))
     ..registerFactory(() => CreateAppointmentTaskUseCase(gi()))

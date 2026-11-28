@@ -39,6 +39,9 @@ class MockListLabWorkOrdersUseCase extends Mock
 class MockUpdateLabWorkOrderStatusUseCase extends Mock
     implements UpdateLabWorkOrderStatusUseCase {}
 
+class MockRelaunchLabWorkOrderUseCase extends Mock
+    implements RelaunchLabWorkOrderUseCase {}
+
 class MockCreateLabWorkOrderUseCase extends Mock
     implements CreateLabWorkOrderUseCase {}
 
@@ -381,11 +384,20 @@ void main() {
         findsNothing,
       );
 
+      // #8694 : le tap doit déclencher un événement bloc réel (donc une
+      // requête API), pas afficher directement une snackbar de succès sans
+      // rien faire — le bloc étant mocké ici, son state ne change pas et
+      // aucune snackbar ne doit apparaître avant que le bloc n'émette un
+      // nouveau state.
       await tester
           .tap(find.byKey(const Key('lab_work_order_relaunch_order-3')));
       await tester.pump();
 
-      expect(find.text('Labo relancé'), findsOneWidget);
+      expect(find.text('Labo relancé'), findsNothing);
+      verify(() => bloc.add(any(
+            that: isA<LabWorkOrdersRelaunchRequested>()
+                .having((e) => e.orderId, 'orderId', 'order-3'),
+          ))).called(1);
       verifyNever(
         () => bloc.add(any(that: isA<LabWorkOrdersStatusChangeRequested>())),
       );
@@ -610,6 +622,7 @@ void main() {
       final mockList = MockListLabWorkOrdersUseCase();
       final mockUpdateStatus = MockUpdateLabWorkOrderStatusUseCase();
       final mockCreate = MockCreateLabWorkOrderUseCase();
+      final mockRelaunch = MockRelaunchLabWorkOrderUseCase();
       when(() => mockList()).thenAnswer((_) async => const Right([_sentOrder]));
       when(() => mockUpdateStatus('order-1', 'try_in'))
           .thenAnswer((_) async => const Right('try_in'));
@@ -617,6 +630,7 @@ void main() {
       final bloc = LabWorkOrdersBloc(
         list: mockList,
         updateStatus: mockUpdateStatus,
+        relaunch: mockRelaunch,
         create: mockCreate,
       );
       await tester.pumpWidget(_wrap(bloc));
@@ -644,6 +658,41 @@ void main() {
     });
 
     testWidgets(
+        'taper "Relancer le labo" sur un bon en retard appelle l\'API de '
+        'relance et affiche la snackbar de succès seulement après coup '
+        '(#8694)', (tester) async {
+      await _setSurface(tester);
+      final mockList = MockListLabWorkOrdersUseCase();
+      final mockUpdateStatus = MockUpdateLabWorkOrderStatusUseCase();
+      final mockCreate = MockCreateLabWorkOrderUseCase();
+      final mockRelaunch = MockRelaunchLabWorkOrderUseCase();
+      when(() => mockList()).thenAnswer((_) async => Right([_lateOrder]));
+      when(() => mockRelaunch('order-3'))
+          .thenAnswer((_) async => const Right('2026-01-10T09:00:00Z'));
+
+      final bloc = LabWorkOrdersBloc(
+        list: mockList,
+        updateStatus: mockUpdateStatus,
+        relaunch: mockRelaunch,
+        create: mockCreate,
+      );
+      await tester.pumpWidget(_wrap(bloc));
+      await tester.pump();
+
+      // Avant le tap : aucune requête, aucune snackbar (contrairement au
+      // stub d'origine qui affichait "Labo relancé" sans rien faire).
+      expect(find.text('Labo relancé'), findsNothing);
+      verifyNever(() => mockRelaunch(any()));
+
+      await tester
+          .tap(find.byKey(const Key('lab_work_order_relaunch_order-3')));
+      await tester.pump();
+
+      verify(() => mockRelaunch('order-3')).called(1);
+      expect(find.text('Labo relancé'), findsOneWidget);
+    });
+
+    testWidgets(
         'un bon "received" avance vers "try_in" via le bouton "Passer à '
         'l\'essayage" (#7550 : le serveur autorise received → try_in, le '
         'front doit le proposer)', (tester) async {
@@ -652,6 +701,7 @@ void main() {
       final mockList = MockListLabWorkOrdersUseCase();
       final mockUpdateStatus = MockUpdateLabWorkOrderStatusUseCase();
       final mockCreate = MockCreateLabWorkOrderUseCase();
+      final mockRelaunch = MockRelaunchLabWorkOrderUseCase();
       when(() => mockList())
           .thenAnswer((_) async => Right([receivedOrder]));
       when(() => mockUpdateStatus('order-1', 'try_in'))
@@ -660,6 +710,7 @@ void main() {
       final bloc = LabWorkOrdersBloc(
         list: mockList,
         updateStatus: mockUpdateStatus,
+        relaunch: mockRelaunch,
         create: mockCreate,
       );
       await tester.pumpWidget(_wrap(bloc));
@@ -686,6 +737,7 @@ void main() {
       final mockList = MockListLabWorkOrdersUseCase();
       final mockUpdateStatus = MockUpdateLabWorkOrderStatusUseCase();
       final mockCreate = MockCreateLabWorkOrderUseCase();
+      final mockRelaunch = MockRelaunchLabWorkOrderUseCase();
       var callCount = 0;
       when(() => mockList()).thenAnswer((_) async {
         callCount++;
@@ -697,6 +749,7 @@ void main() {
       final bloc = LabWorkOrdersBloc(
         list: mockList,
         updateStatus: mockUpdateStatus,
+        relaunch: mockRelaunch,
         create: mockCreate,
       );
       await tester.pumpWidget(_wrap(bloc));
@@ -721,6 +774,7 @@ void main() {
       final mockList = MockListLabWorkOrdersUseCase();
       final mockUpdateStatus = MockUpdateLabWorkOrderStatusUseCase();
       final mockCreate = MockCreateLabWorkOrderUseCase();
+      final mockRelaunch = MockRelaunchLabWorkOrderUseCase();
       when(() => mockList()).thenAnswer((_) async => const Right([_sentOrder]));
       when(() => mockUpdateStatus('order-1', 'try_in'))
           .thenAnswer((_) async => const Left(_FakeFailure('forbidden')));
@@ -728,6 +782,7 @@ void main() {
       final bloc = LabWorkOrdersBloc(
         list: mockList,
         updateStatus: mockUpdateStatus,
+        relaunch: mockRelaunch,
         create: mockCreate,
       );
       await tester.pumpWidget(_wrap(bloc));

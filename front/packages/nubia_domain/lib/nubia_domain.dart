@@ -373,6 +373,7 @@ export 'src/usecases/lab_work_orders/list_lab_work_orders_use_case.dart';
 export 'src/usecases/lab_work_orders/list_lab_price_list_use_case.dart';
 export 'src/usecases/lab_work_orders/list_today_lab_work_orders_use_case.dart';
 export 'src/usecases/lab_work_orders/update_lab_work_order_status_use_case.dart';
+export 'src/usecases/lab_work_orders/relaunch_lab_work_order_use_case.dart';
 export 'src/usecases/cabinet_tasks/list_cabinet_tasks_use_case.dart';
 export 'src/usecases/cabinet_tasks/create_cabinet_task_use_case.dart';
 export 'src/usecases/cabinet_tasks/create_appointment_task_use_case.dart';

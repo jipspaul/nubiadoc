@@ -15,6 +15,10 @@ abstract class LabWorkOrdersRepository {
   /// PATCH /v1/cabinet/lab-work-orders/:id (#4149). Renvoie le nouveau statut.
   Future<Either<Failure, String>> updateStatus(String orderId, String status);
 
+  /// POST /v1/cabinet/lab-work-orders/:id/relaunch (#8694). Renvoie
+  /// l'horodatage de la relance.
+  Future<Either<Failure, String>> relaunch(String orderId);
+
   /// POST /v1/cabinet/lab-work-orders (#8031). Renvoie l'id du bon créé.
   Future<Either<Failure, String>> createOrder({
     required String patientId,

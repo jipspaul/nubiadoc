@@ -3,6 +3,7 @@
 //! - `GET/POST /v1/cabinet/lab-work-orders`
 //! - `GET /v1/cabinet/lab-work-orders/today` (#7208)
 //! - `PATCH /v1/cabinet/lab-work-orders/:id`
+//! - `POST /v1/cabinet/lab-work-orders/:id/relaunch` (#8694)
 //!
 //! `ProPractitionerClaims` (pas `ProSecretaryPlusClaims`) : le suivi
 //! prothétique engage le praticien (choix du laboratoire, validation de
@@ -129,6 +130,10 @@ pub struct LabWorkOrderDto {
     /// « Posé le … » plutôt que la date d'envoi (`sent_at`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fitted_at: Option<String>,
+    /// Dernière relance manuelle du labo (migration 0327, #8694) — absente
+    /// si le bon n'a jamais été relancé.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relaunched_at: Option<String>,
 }
 
 /// `GET /v1/cabinet/lab-work-orders` — liste les bons du cabinet, du plus
@@ -154,7 +159,7 @@ pub async fn list_lab_work_orders(
          lwo.quote_item_id, qi.tooth AS tooth_fdi, qi.label AS work_nature, \
          lwo.appointment_id, lwo.lab_name, \
          lwo.purchase_price_cents, lwo.status, lwo.sent_at, lwo.expected_return_at, \
-         lwo.fitted_at \
+         lwo.fitted_at, lwo.relaunched_at \
          FROM lab_work_order lwo \
          JOIN patient p ON p.id = lwo.patient_id \
          LEFT JOIN quote_item qi ON qi.id = lwo.quote_item_id \
@@ -184,6 +189,9 @@ pub async fn list_lab_work_orders(
             .map_err(|_| AppError::Internal)?;
         let fitted_at: Option<chrono::DateTime<chrono::Utc>> =
             row.try_get("fitted_at").map_err(|_| AppError::Internal)?;
+        let relaunched_at: Option<chrono::DateTime<chrono::Utc>> = row
+            .try_get("relaunched_at")
+            .map_err(|_| AppError::Internal)?;
         orders.push(LabWorkOrderDto {
             id: row.try_get("id").map_err(|_| AppError::Internal)?,
             patient_id: row.try_get("patient_id").map_err(|_| AppError::Internal)?,
@@ -206,6 +214,7 @@ pub async fn list_lab_work_orders(
             sent_at: sent_at.to_rfc3339(),
             expected_return_at: expected_return_at.map(|d| d.to_rfc3339()),
             fitted_at: fitted_at.map(|d| d.to_rfc3339()),
+            relaunched_at: relaunched_at.map(|d| d.to_rfc3339()),
         });
     }
 
@@ -700,5 +709,80 @@ pub async fn patch_lab_work_order(
 
     Ok(Json(PatchLabWorkOrderResponse {
         status: body.status,
+    }))
+}
+
+// ── POST /v1/cabinet/lab-work-orders/:id/relaunch ───────────────────────────
+
+/// Réponse de `POST /v1/cabinet/lab-work-orders/:id/relaunch`.
+#[derive(Serialize)]
+pub struct RelaunchLabWorkOrderResponse {
+    pub relaunched_at: String,
+}
+
+/// `POST /v1/cabinet/lab-work-orders/:id/relaunch` — relance manuelle du labo
+/// (#8694) : jusqu'ici le bouton "Relancer le labo" du front n'appelait aucun
+/// endpoint (stub local), la snackbar de succès s'affichait sans trace ni
+/// requête. Horodate `relaunched_at`, sans changer de statut — même doctrine
+/// que `resend_stock_request` (`pharmacy/stock.rs`) : la relance n'avance pas
+/// le bon, elle ne fait que tracer le geste.
+///
+/// Bon inexistant/hors tenant → 404. Bon déjà `fitted` (prothèse posée, plus
+/// rien à relancer) → 409 `invalid_status`.
+pub async fn relaunch_lab_work_order(
+    State(state): State<AppState>,
+    claims: ProPractitionerClaims,
+    Path(id): Path<Uuid>,
+) -> Result<Json<RelaunchLabWorkOrderResponse>, AppError> {
+    let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
+
+    sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+        .bind(claims.cabinet_id.to_string())
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| AppError::Internal)?;
+
+    let row = sqlx::query(
+        "SELECT status, patient_id FROM lab_work_order WHERE id = $1 AND cabinet_id = $2",
+    )
+    .bind(id)
+    .bind(claims.cabinet_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?
+    .ok_or(AppError::NotFound)?;
+    let current_status: String = row.try_get("status").map_err(|_| AppError::Internal)?;
+    let patient_id: Uuid = row.try_get("patient_id").map_err(|_| AppError::Internal)?;
+
+    ensure_care_relationship(&mut tx, patient_id, claims.cabinet_id, claims.sub).await?;
+
+    if current_status == "fitted" {
+        return Err(AppError::InvalidStatus);
+    }
+
+    let row = sqlx::query(
+        "UPDATE lab_work_order SET relaunched_at = now() \
+         WHERE id = $1 AND cabinet_id = $2 \
+         RETURNING relaunched_at",
+    )
+    .bind(id)
+    .bind(claims.cabinet_id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?;
+    let relaunched_at: chrono::DateTime<chrono::Utc> =
+        row.try_get("relaunched_at").map_err(|_| AppError::Internal)?;
+
+    tx.commit().await.map_err(|_| AppError::Internal)?;
+
+    tracing::info!(
+        cabinet_id = %claims.cabinet_id,
+        user_id = %claims.sub,
+        order_id = %id,
+        "lab work order relaunched"
+    );
+
+    Ok(Json(RelaunchLabWorkOrderResponse {
+        relaunched_at: relaunched_at.to_rfc3339(),
     }))
 }

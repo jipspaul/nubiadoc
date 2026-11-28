@@ -310,6 +310,7 @@ void registerPro(GetIt gi) {
     () => LabWorkOrdersBloc(
       list: gi<ListLabWorkOrdersUseCase>(),
       updateStatus: gi<UpdateLabWorkOrderStatusUseCase>(),
+      relaunch: gi<RelaunchLabWorkOrderUseCase>(),
       create: gi<CreateLabWorkOrderUseCase>(),
     ),
   );
