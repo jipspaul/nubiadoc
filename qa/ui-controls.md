@@ -5,7 +5,7 @@
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
 
-## Ronde R185 — 2026-11-28 (18:00–21:3x UTC) — **5/5 apps · 34 écrans-viewports · 755 contrôles inventoriés · 683 activés · 1 MORT confirmé · 3 CASSÉS confirmés (tous résorbés en fin de ronde)**
+## Ronde R185 — 2026-11-28 (18:00–20:3x UTC) — **5/5 apps · 34 écrans-viewports · 755 contrôles inventoriés · 683 activés · 1 MORT confirmé · 3 CASSÉS confirmés (tous résorbés en fin de ronde)**
 
 > ⚠️ **Deux builds audités dans la même ronde.** Jusqu'à 19:44 les 5 fronts servaient encore
 > `main.dart.js` du **17/11 13:47–13:50** (runs `deploy` 42613 et 42620 en échec → **#8688**). Le correctif
@@ -64,45 +64,45 @@
 
 | app | écran/route | inventoriés | activés | OK | morts | cassés | désactivés | last_check |
 |---|---|---|---|---|---|---|---|---|
-| infirmiere | `/` (390) | 10 | 9 | 8 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
-| infirmiere | `/notification-preferences` (390) | 3 | 3 | 3 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
-| patient | `/` (390) | 15 | 15 | 14 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
-| patient | `/mes-rdv` (390) | 17 | 17 | 15 | 2 | 0 | 0 | 2026-11-28T21:30:00Z |
-| patient | `/notifications` (390) | 21 | 21 | 20 | 0 | 1 | 0 | 2026-11-28T21:30:00Z |
-| patient | `/financial` (390) | 8 | 8 | 1 | 0 | 7 | 0 | 2026-11-28T21:30:00Z |
-| patient | `/documents` (390) | 29 | 29 | 26 | 3 | 0 | 0 | 2026-11-28T21:30:00Z |
-| patient | `/profile` (390) | 18 | 18 | 15 | 2 | 0 | 1 | 2026-11-28T21:30:00Z |
-| patient | `/pharmacy/orders` (390) | 17 | 17 | 17 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
-| patient | `/treatment-plans` (390) | 9 | 9 | 7 | 0 | 2 | 0 | 2026-11-28T21:30:00Z |
-| patient | `/profile/dependents` (390) | 19 | 19 | 19 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
-| patient | `/profile/consents` (390) | 9 | 9 | 7 | 0 | 0 | 2 | 2026-11-28T21:30:00Z |
-| pharmacie | `/` (1280) | 27 | 26 | 19 | 0 | 7 | 0 | 2026-11-28T21:30:00Z |
-| pharmacie | `/stock` (1280) | 31 | 30 | 26 | 4 | 0 | 0 | 2026-11-28T21:30:00Z |
-| pharmacie | `/devis` (1280) | 26 | 25 | 23 | 2 | 0 | 0 | 2026-11-28T21:30:00Z |
-| pharmacie | `/messages` (1280) | 12 | 11 | 9 | 2 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/consultation` (1280) | 35 | 34 | 33 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/` (1280) | 29 | 28 | 23 | 5 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/` (1280) | 28 | 27 | 26 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/agenda` (1280) | 28 | 27 | 25 | 2 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/patients` (1280) | 35 | 34 | 19 | 1 | 14 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/ordonnances` (1280) | 20 | 19 | 18 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/devis` (1280) | 26 | 25 | 17 | 1 | 7 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/lab-work-orders` (1280) | 30 | 29 | 22 | 7 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/messages` (1280) | 27 | 26 | 25 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/tasks` (1280) | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/stock` (1280) | 21 | 20 | 18 | 1 | 1 | 0 | 2026-11-28T21:30:00Z |
-| secretariat | `/` (1280) | 31 | 30 | 29 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
-| secretariat | `/salle-attente` (1280) | 25 | 24 | 22 | 0 | 0 | 2 | 2026-11-28T21:30:00Z |
-| secretariat | `/liste-attente` (1280) | 22 | 21 | 20 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
-| secretariat | `/cabinet-payouts` (1280) | 26 | 25 | 23 | 0 | 0 | 2 | 2026-11-28T21:30:00Z |
-| secretariat | `/devis` (1280) | 40 | 39 | 38 | 1 | 0 | 0 | 2026-11-28T21:30:00Z |
-| praticien | `/consultation?id=c26cae68-…` (1280, AVANT déploiement) | 56 | 4 | 0 | 0 | 3 | 2 | 2026-11-28T21:30:00Z |
-| praticien | `/consultation?id=c26cae68-…` (1280, APRÈS déploiement) | 60 | 4 | 4 | 0 | 0 | 0 | 2026-11-28T21:30:00Z |
-| secretariat | `/` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
-| secretariat | `/agenda` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
-| secretariat | `/devis` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
-| secretariat | `/salle-attente` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
-| secretariat | `/stock` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T21:30:00Z |
+| infirmiere | `/` (390) | 10 | 9 | 8 | 1 | 0 | 0 | 2026-11-28T20:25:00Z |
+| infirmiere | `/notification-preferences` (390) | 3 | 3 | 3 | 0 | 0 | 0 | 2026-11-28T20:25:00Z |
+| patient | `/` (390) | 15 | 15 | 14 | 1 | 0 | 0 | 2026-11-28T20:25:00Z |
+| patient | `/mes-rdv` (390) | 17 | 17 | 15 | 2 | 0 | 0 | 2026-11-28T20:25:00Z |
+| patient | `/notifications` (390) | 21 | 21 | 20 | 0 | 1 | 0 | 2026-11-28T20:25:00Z |
+| patient | `/financial` (390) | 8 | 8 | 1 | 0 | 7 | 0 | 2026-11-28T20:25:00Z |
+| patient | `/documents` (390) | 29 | 29 | 26 | 3 | 0 | 0 | 2026-11-28T20:25:00Z |
+| patient | `/profile` (390) | 18 | 18 | 15 | 2 | 0 | 1 | 2026-11-28T20:25:00Z |
+| patient | `/pharmacy/orders` (390) | 17 | 17 | 17 | 0 | 0 | 0 | 2026-11-28T20:25:00Z |
+| patient | `/treatment-plans` (390) | 9 | 9 | 7 | 0 | 2 | 0 | 2026-11-28T20:25:00Z |
+| patient | `/profile/dependents` (390) | 19 | 19 | 19 | 0 | 0 | 0 | 2026-11-28T20:25:00Z |
+| patient | `/profile/consents` (390) | 9 | 9 | 7 | 0 | 0 | 2 | 2026-11-28T20:25:00Z |
+| pharmacie | `/` (1280) | 27 | 26 | 19 | 0 | 7 | 0 | 2026-11-28T20:25:00Z |
+| pharmacie | `/stock` (1280) | 31 | 30 | 26 | 4 | 0 | 0 | 2026-11-28T20:25:00Z |
+| pharmacie | `/devis` (1280) | 26 | 25 | 23 | 2 | 0 | 0 | 2026-11-28T20:25:00Z |
+| pharmacie | `/messages` (1280) | 12 | 11 | 9 | 2 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/consultation` (1280) | 35 | 34 | 33 | 1 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/` (1280) | 29 | 28 | 23 | 5 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/` (1280) | 28 | 27 | 26 | 1 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/agenda` (1280) | 28 | 27 | 25 | 2 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/patients` (1280) | 35 | 34 | 19 | 1 | 14 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/ordonnances` (1280) | 20 | 19 | 18 | 1 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/devis` (1280) | 26 | 25 | 17 | 1 | 7 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/lab-work-orders` (1280) | 30 | 29 | 22 | 7 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/messages` (1280) | 27 | 26 | 25 | 1 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/tasks` (1280) | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/stock` (1280) | 21 | 20 | 18 | 1 | 1 | 0 | 2026-11-28T20:25:00Z |
+| secretariat | `/` (1280) | 31 | 30 | 29 | 1 | 0 | 0 | 2026-11-28T20:25:00Z |
+| secretariat | `/salle-attente` (1280) | 25 | 24 | 22 | 0 | 0 | 2 | 2026-11-28T20:25:00Z |
+| secretariat | `/liste-attente` (1280) | 22 | 21 | 20 | 1 | 0 | 0 | 2026-11-28T20:25:00Z |
+| secretariat | `/cabinet-payouts` (1280) | 26 | 25 | 23 | 0 | 0 | 2 | 2026-11-28T20:25:00Z |
+| secretariat | `/devis` (1280) | 40 | 39 | 38 | 1 | 0 | 0 | 2026-11-28T20:25:00Z |
+| praticien | `/consultation?id=c26cae68-…` (1280, AVANT déploiement) | 56 | 4 | 0 | 0 | 3 | 2 | 2026-11-28T20:25:00Z |
+| praticien | `/consultation?id=c26cae68-…` (1280, APRÈS déploiement) | 60 | 4 | 4 | 0 | 0 | 0 | 2026-11-28T20:25:00Z |
+| secretariat | `/` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T20:25:00Z |
+| secretariat | `/agenda` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T20:25:00Z |
+| secretariat | `/devis` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T20:25:00Z |
+| secretariat | `/salle-attente` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T20:25:00Z |
+| secretariat | `/stock` (**390**, balayage débordements) | — | — | — | — | — | — | 2026-11-28T20:25:00Z |
 
 ## Ronde R184 — 2026-11-17 (12:00–13:3x UTC) — **5/5 apps aux 2 viewports · 83 écrans-viewports · 765 contrôles inventoriés · 0 MORT confirmé · 0 CASSÉ**
 

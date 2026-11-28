@@ -9,7 +9,7 @@ front pour le détail.
 
 
 
-## Ronde R185 — 2026-11-28 (18:00–21:4x UTC) — **4 findings (1 × P0, 1 × P1, 2 × P2)**, 5/5 apps parcourues, **5 écrans design-v2 comparés à LEUR maquette (4 conformes, 1 divergent)**, **34 écrans-viewports / 755 contrôles inventoriés / 683 activés → 1 mort CONFIRMÉ, 3 cassés CONFIRMÉS**, **12/12 lignes de la matrice cross-app**, 5 cas adversariaux joués, **3 correctifs re-vérifiés CORRIGÉS en live avant la clôture**
+## Ronde R185 — 2026-11-28 (18:00–20:3x UTC) — **4 findings (1 × P0, 1 × P1, 2 × P2)**, 5/5 apps parcourues, **5 écrans design-v2 comparés à LEUR maquette (4 conformes, 1 divergent)**, **34 écrans-viewports / 755 contrôles inventoriés / 683 activés → 1 mort CONFIRMÉ, 3 cassés CONFIRMÉS**, **12/12 lignes de la matrice cross-app**, 5 cas adversariaux joués, **4 correctifs re-vérifiés CORRIGÉS en live avant la clôture**
 
 > ⚠️ **LE FAIT MARQUANT DE LA RONDE : la production est figée au 17/11 13:48.** Les 5 fronts servent
 > encore `main.dart.js` du **2026-11-17 13:47–13:50 GMT** ; les deux runs `deploy` suivants ont
@@ -83,7 +83,7 @@ sur `/v1/billing/quotes/:id` (patient-only) → **403**.
 - `POST /v1/pharmacy/quotes` veut **`{order_id, items:[{label, qty, unit_price_cents}]}`** — pas de `patient_account_id`, et la commande d'ancrage doit être `received`/`preparing`/`ready`.
 - Les plans de traitement praticien sont sur **`/patients/:id/treatment-plans`**, pas `/treatment-plans` (qui rend « Page introuvable » — **ce n'est pas un bug**).
 
-### Re-vérifications de clôture — 3 correctifs mergés PENDANT la ronde, tous CONFIRMÉS en live
+### Re-vérifications de clôture — 4 correctifs mergés PENDANT la ronde, tous CONFIRMÉS en live
 
 Le dépôt de **#8688** a déclenché le correctif de CD **#8689** (« ssh/scp timeouts pour éviter un hang
 40min ») : `deploy` **42629** (`f22541d8b`, 18:56:18Z) a réussi, puis **42636** (`6615b7fae`, 19:40:42Z).
@@ -95,6 +95,7 @@ ont donc pu être éprouvés :
 | **#8680 / #8688 (P0)** | ✅ **CORRIGÉ** | même séance `c26cae68-…` rouverte par URL : « Terminer la séance » `aria-disabled=false` (était `true`) ; tap dent 16 → repeint (était inerte) ; « Note de séance » accepte la frappe et émet `PUT /v1/cabinet/consultations/…/note BODY={"note":"QA R185 note de controle"}` (était `value=""` + 0 requête) ; « Code CCAM » accepte la frappe et émet `GET /v1/ccam/acts?q=HBJD` (était `element.disabled=true`) ; l'encart « Actes de la séance » rend la ligne posée en API (`16 · QA R185 Detartrage · HBJD001 · 19:36 · 28,00 €`) ; 0 erreur console |
 | **#8690 (P2)** | ✅ **CORRIGÉ** | en-tête du fil pharmacie : le sous-titre passe de **132 px** à **207 px** et rend « Commande CMD-0744 · Retirée » en entier ; le correctif a replié « Ouvrir la commande » en **icône seule 42×42** (était 161×32) — exactement la piste suggérée |
 | **#8685 (P2)** | ✅ **CORRIGÉ** | annuaire patient 390 px : **11 contrôles interactifs, 0 sans nom accessible** (la carte plein écran `role=button` anonyme a disparu) |
+| **#8692 (P2)** | ✅ **CORRIGÉ** *(déposé puis corrigé pendant la ronde)* | `secretariat /stock` à 390 px : la 1ʳᵉ action passe de **x=69 à x=260**, « Nouvelle demande » se replie en **icône seule (42 px)** et la pastille `⌘N` disparaît sur mobile → le titre « Stock » est rendu en entier |
 
 ### À prendre en premier à R186
 
