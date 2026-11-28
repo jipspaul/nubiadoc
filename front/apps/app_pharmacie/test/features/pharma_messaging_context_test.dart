@@ -118,8 +118,8 @@ void main() {
       expect(find.text('Patient'), findsOneWidget);
       expect(find.text('Commandes'), findsOneWidget);
       expect(find.text("Horaires aujourd'hui"), findsOneWidget);
-      expect(find.byKey(const Key('pharma_messaging_ctx_note')),
-          findsOneWidget);
+      expect(
+          find.byKey(const Key('pharma_messaging_ctx_note')), findsOneWidget);
     });
 
     testWidgets('section Patiente affiche le nom et le téléphone',
@@ -223,8 +223,7 @@ void main() {
       expect(find.textContaining('Actuellement : Fermé'), findsOneWidget);
     });
 
-    testWidgets('pas de fil ouvert → pas de colonne contexte',
-        (tester) async {
+    testWidgets('pas de fil ouvert → pas de colonne contexte', (tester) async {
       await pumpWide(
         tester,
         PharmaMessagingConversationsLoaded([conversation()]),
@@ -292,6 +291,46 @@ void main() {
       expect(find.text('Commande CMD-0542 · Reçue'), findsOneWidget);
       expect(find.byKey(const Key('pharma_messaging_open_order_button')),
           findsNothing);
+    });
+
+    testWidgets(
+        '#8690 — fil réduit (comme en prod à 1280×800 une fois le rail de '
+        'nav et les colonnes liste/contexte déduites) → le bouton « Ouvrir '
+        'la commande » bascule en icône seule pour laisser la place à la '
+        'référence + statut de la commande', (tester) async {
+      when(() => bloc.state).thenReturn(
+        PharmaMessagingThreadLoaded(
+          conversation: conversation(
+            orderRef: 'CMD-0744',
+            orderStatusLabel: 'Retirée',
+          ),
+          messages: const [],
+          patientOrders: [
+            order('o1', PharmacyOrderStatus.pickedUp, orderRef: 'CMD-0744'),
+          ],
+        ),
+      );
+      // Fil < 500 px (seuil `compactOrderButton`), comme en prod à 1280×800
+      // (#8690) une fois le rail de nav et les colonnes liste (344) /
+      // contexte (288) déduites.
+      tester.view.physicalSize = const Size(1100, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpApp(
+        Scaffold(
+          body: BlocProvider<PharmaMessagingBloc>.value(
+            value: bloc,
+            child: const PharmaMessagingView(),
+          ),
+        ),
+      );
+
+      expect(find.text('Commande CMD-0744 · Retirée'), findsOneWidget);
+      expect(find.text('Ouvrir la commande'), findsNothing);
+      expect(find.byKey(const Key('pharma_messaging_open_order_button')),
+          findsOneWidget);
     });
   });
 }
