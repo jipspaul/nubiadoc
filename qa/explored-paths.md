@@ -9,6 +9,75 @@ front pour le détail.
 
 
 
+## Ronde R185 — 2026-11-28 (18:00–19:4x UTC) — **2 findings (1 × P0, 1 × P2)**, 5/5 apps parcourues, **5 écrans design-v2 comparés à LEUR maquette (4 conformes, 1 divergent)**, **19 écrans-viewports / 482 contrôles inventoriés / 416 activés → 0 mort CONFIRMÉ, 3 cassés CONFIRMÉS**, **11/12 lignes de la matrice cross-app**
+
+> ⚠️ **LE FAIT MARQUANT DE LA RONDE : la production est figée au 17/11 13:48.** Les 5 fronts servent
+> encore `main.dart.js` du **2026-11-17 13:47–13:50 GMT** ; les deux runs `deploy` suivants ont
+> **échoué** (`42613` sha `7160cd591` à 13:42:54, `42620` sha `7010f2938` à 14:33:26). Dernier déploiement
+> RÉUSSI : `42606` / `9ae3eb319`. Conséquence directe : **le correctif P0 de #8680 (mergé le 17/11 à
+> 14:33) n'a jamais atteint les utilisateurs** et le P0 se reproduit tel quel 11 jours plus tard → **#8688**.
+> Corollaire méthodologique pour la ronde suivante : **tout jugement UI doit se faire contre le tree
+> `cde8ebaf`** (HEAD − 1 commit), pas contre `main`.
+
+### Ciblage diff-driven (Étape 1bis)
+
+| PR mergée depuis `cde8ebaf` | zone | verdict de la re-vérification en live |
+|---|---|---|
+| **#8687** (fix #8680) — `clinical_session.dart:173` | séance au fauteuil du praticien | ❌ **SANS EFFET EN PRODUCTION** — non déployé (cf. ci-dessus). Séance `in_progress` m'appartenant (`c26cae68-…`, `practitioner.id = c0000000-…-c1` = le praticien connecté), ouverte par URL : « Terminer la séance » `aria-disabled=true`, input « Code CCAM ou libellé » `element.disabled=true`, frappe dans « Note de séance » → `value=""` et 0 requête, tap sur la dent 16 → arbre Semantics inchangé. L'API, elle, **accepte l'écriture** : `POST /v1/cabinet/consultations/c26cae68-…/acts` → **201** `{act_id:85f5c73f-…}`, relu persisté. → **#8688 (P0)** |
+
+### Les 2 findings
+
+| # | prio | titre court | comment il a été trouvé |
+|---|---|---|---|
+| **#8688** | **P0** | Le praticien ne peut RIEN écrire sur **sa propre** séance en cours après un F5 ; le correctif mergé le 17/11 n'est pas déployé (run `deploy` 42620 en échec) | Étape 1bis : contrôle positif du merge #8687. Discriminant décisif : le `localStorage` ne contient que `nubia_access_token`/`nubia_refresh_token`, et le **JWT pro ne porte pas de `practitioner_id`** — `_currentPractitionerId` (`pro_di.dart:51-54`, consommé en instantané par `ConsultationCliniqueBloc` `:179`) est donc `null` jusqu'à la réponse de `GET /v1/me`. Puis vérification du build servi (`last-modified` de `main.dart.js`) contre l'heure du merge, et des runs Forgejo Actions |
+| **#8690** | P2 | design-v2 Messagerie pharmacie : à 1280 px l'en-tête du fil rogne « Commande CMD-0744 · Retirée » en « Commande CMD-… » | comparaison écran ⟷ `Pharmacie Messagerie v2.html` : le texte complet EST dans l'arbre Semantics, mais son rect ne fait que **132 px** à 1280 (vs **207 px** à 1440). Arithmétique du `Row` posée depuis le code (`pharma_messaging_page.dart:819-866`) : `397 − 40 − 36 − 12 − 8 − 161 − 8 ≈ 132` |
+
+### Scénarios cross-rôle exercés — table de suivi
+
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| ordonnance-patient-initiee-bout-en-bout (PRIORITÉ 2) | 2026-11-28T18:11Z | OK | 2a→2e **tous les maillons prouvés** : `POST /cabinet/prescriptions` → 201 `91c4cd41-…` ; RE-GET → persistée `draft` ; **draft ABSENT** de `GET /account/prescriptions` (508 entrées, statuts `sent`/`signed` uniquement) ; `/sign` → `signed_at` + `document_id` ; **signée PRÉSENTE** en tête côté patient avec `prescriber_name:"Dr Hugo Marin"`, `line_count:1` ; détail patient = bons items ; `POST /account/prescriptions/:id/order {pharmacy_id}` → **201** ; 2ᵉ commande → **409 `already_ordered`** ; pharmacie reçoit `status:"received"`, PII minimisée (`Marc D.`) |
+| pharmacie-delivrance-et-scan-de-retrait | 2026-11-28T18:11Z | OK | `accept` → `preparing` ; `ready` sans lignes cochées → **409 `items_not_prepared {prepared:0,total:1}`** ; `items/:id/prepared` → `ready` OK ; patient voit `ready` + `pickup-token` (`short_code J0M6-4DWP`) ; **`expected_order_id` d'une AUTRE commande → 409 `pickup_order_mismatch` sans écriture** ; scan correct → `picked_up` ; re-scan → **409 `invalid_status`** ; `pickup-token` avant `ready` → `invalid_status` |
+| file-attente-rdv-3-vues (PRIORITÉ 1) | 2026-11-28T18:29Z | OK | création créneau + RDV (secrétariat) → `requested` ; `confirm` → `confirmed` (vu côté patient) ; `checkin` patient → `checked_in` + `GET /appointments/:id/queue` = `{position:1,status:"waiting"}` ; waiting-room secrétariat ET praticien = 1 entrée `checked_in` ; `call-next` → `in_consultation` + queue patient `{position:null,status:"in_progress"}` ; **`start` sur un RDV déjà `in_progress` → 200** avec `consultation_id` (le cul-de-sac #8631 ne se reproduit pas) |
+| cloisonnement-kinds-de-token | 2026-11-28T18:11Z | OK | `patient`→`/pharmacy/orders` **403** ; `pro` praticien→`/pharmacy/orders` **403** ; `nurse`→`/pharmacy/orders` **401** ; `nurse`→`/cabinet/patients` **401** ; `pharma`→`/nurse/offers` **403** ; **`pro` NON scopé→`/nurse/offers` 401** (exigence explicite de la mission : vérifiée) ; `pro` praticien→`/nurse/offers` **403** |
+| soins-a-domicile-cycle-de-visite (B13 / X10) | 2026-11-28T18:56Z | OK | `estimate {prise_de_sang,pansement}` → **6000 cts** ; création → `offered`, `estimated_price_cents` **6000 = l'estimation** ; offre visible côté infirmière ; `accept`→`en_route`→`arrived`→`done`, **les 4 horodatages remontent au patient** avec `nurse_display_name:"Camille Infirmière"` ; aucun cul-de-sac |
+| infirmiere-disponibilite-et-fan-out (B13 / X11) | 2026-11-28T18:56Z | OK (avec nuance) | `PATCH /nurse/availability {is_online:false}` → une **nouvelle** demande reste `requested`, `offered_at:null`, `/nurse/offers` **vide** — le fan-out respecte bien `is_online`. ⚠️ `GET /search/nurses` continue de la lister (avec `is_online:false`) : **conforme au code** (`nurse/directory.rs:94-116` borne sur `is_listed`, `online_only` est opt-in) et **sans conséquence UI** — aucun écran Flutter n'appelle cet endpoint (`grep "search/nurses"` sur `front/` = 0 hit). Non déposé. Remise en ligne → la demande en attente a bien été **ré-offerte** par le worker (`offered_at` posé) puis expirée faute de réponse : pas de cul-de-sac |
+| stock cabinet→officine (B5 / X7) | 2026-11-28T19:23Z | OK | `POST /cabinet/stock-requests` → `ae34c3ec-…` ; officine la voit en `sent` ; `accept` puis `fulfill` ; le secrétariat lit l'état final **`fulfilled`** |
+| messagerie patient↔cabinet (B9 / X8) | 2026-11-28T19:24Z | OK | message patient → lu par le secrétariat (`last_message_preview` = le texte envoyé) ; réponse secrétariat créée ; **la pharmacie ne voit pas ce fil** (absent de `/pharmacy/conversations`) et l'accès direct croisé rend **404** |
+| devis d'officine (B2 / X9) | 2026-11-28T19:25Z | OK | `POST /pharmacy/quotes {order_id, items}` → `draft` ; `/send` → `sent` ; le patient le voit `sent` dans `/account/pharmacy-quotes` ; `refuse` → l'officine lit **`refused`** |
+| annulation de RDV par le cabinet (B12 / X12) | 2026-11-28T19:25Z | OK | `POST /cabinet/appointments/:id/cancel {reason}` → `cancelled` ; le patient lit `cancelled` ; **compteur non-lus 17 → 18** et notification `kind:"appointment_cancelled"` / « Rendez-vous annulé » |
+| tunnel SSR de réservation | 2026-11-28T19:12Z | OK | `/` → `/dentiste/lyon` : formulaire (Spécialité / Où / Quand / Rechercher), facettes à compteurs, `H1 Chirurgiens-dentistes à Lyon`, « 2 praticiens trouvés », tri, cartes avec badges Secteur/Nouveaux patients/Accès PMR et **3 jours de créneaux cliquables** ; fiche `/dr-claire-lefevre-omnipratique` avec agenda + « Semaine suivante › ». **#8640 re-vérifié CORRIGÉ** : la facette `Samedi 0` pointe `?available=saturday`, et ce filtre rend bien **0** praticien — compteur et filtre enfin d'accord |
+
+### Matrice cross-app — 11/12 lignes couvertes
+
+X1 ✅ · X2 ✅ · X3 ✅ · X4 ✅ · X5 ✅ · X6 ❌ **non couverte** (plan de traitement → devis → signature : seules les deux extrémités ont été vues — « Générer » par phase côté praticien, « Signer le devis » côté patient — la chaîne n'a pas été exécutée, faute de temps) · X7 ✅ · X8 ✅ · X9 ✅ · X10 ✅ · X11 ✅ (cf. nuance annuaire ci-dessus) · X12 ✅
+
+### Faux positifs démontés (à ne pas re-chasser)
+
+- **7 « CASSÉ » bruts sur `pharmacie /`** (`Préparer` / `Marquer prête` → `409 items_not_prepared`) : l'écran affiche une **snackbar digne et actionnable** — « 0 sur 1 lignes préparées — ouvrez le détail pour les cocher. » (capture `R185_pharma_markready_1.png`). Garde métier correcte, **pas un bug**.
+- **1 « CASSÉ » brut sur `patient /notifications`** (« Voir le devis » → `404 GET /v1/quotes/:id/attestation`) : navigation OK vers `/financial?id=…`, écran de devis rendu avec « Signer le devis ». Le 404 est la réponse **normale** d'une ressource optionnelle (`quote_attestation.rs:205-230` : aucune attestation déposée → 404). Bruit console, pas un défaut d'usage.
+- **24 « MORT » bruts** : tous expliqués, **0 confirmé**. Trois familles — (a) élément de navigation/filtre **déjà actif** (`Tableau de bord` sur `/`, `Agenda` sur `/agenda`, onglet `Accueil`, puce `À venir (57)`, switch `Toutes`…) ; (b) **rect périmé** après qu'un contrôle précédent a modifié la mise en page — rejoué isolément, `Annuler` de `/agenda` ouvre bien l'`alertdialog` « Annuler le rendez-vous ? » et `Accepter` de `pharmacie /stock` ouvre « Accepter la demande » ; (c) **`Exporter (CSV)` de `secretariat /devis`** : aucun appel réseau parce que l'export est un **blob client** — l'événement `download` de Playwright capte bien `suivi_devis.csv` (annotation ⑦ de `Secretariat Encaissements v2.html` satisfaite).
+- **`403 GET /v1/cabinet/audit-log` à chaque écran du secrétariat** : c'est la **sonde de capacité** `AuditLogAccessCubit.probe()` (`dashboard_page.dart:87-88`) ; `audit_log.rs` exige `ProAdminOrManagerClaims` et le compte de démo est `secretary`. Comportement **assumé et documenté** par la maquette (« La sonde de rôle par 403 … C'est une contrainte serveur assumée proprement côté client »).
+
+### Outillage — à reprendre tel quel
+
+- **Flutter web avale la 1ʳᵉ frappe après un `click()`** (course de focus) : `Nubia2026!` partait en `ubia2026!` → `401` sur les 5 apps. Remède : `click` → `waitForTimeout(350)` → `Ctrl+A`/`Delete` → `type` → **relire `element.value` et recommencer si tronqué**.
+- Les champs de saisie Flutter ne sont PAS des `flt-semantics[role=textbox]` : ce sont des **`<input aria-label="…">`** sous `flutter-view`. Les inclure dans le sélecteur d'inventaire, sinon « login fields not found ».
+- `canvases: 0` sur les 5 apps — le détecteur de rendu doit s'appuyer sur `flutter-view` / `window._flutter` / ratio de pixels near-white, **jamais** sur le nombre de `<canvas>`.
+- **Toujours re-résoudre le rect d'un contrôle JUSTE AVANT de cliquer** (`scrollIntoView` + `getBoundingClientRect`), et calculer la signature de repeinture **sans les coordonnées** — sinon un scroll fait passer tout l'écran pour « repeint » (faux OK) et un rect périmé produit un faux MORT.
+- `$PHARMACY_ID` de l'environnement (`f0000000-0000-0000-0000-0000000000f1`) est **périmé** : `select-pharmacy-context` rend `404`. La vraie pharmacie du compte `jean.officine@…` est **`60000000-0000-0000-0000-000000000001`** (`db/seed/seed.sql:523-527`).
+- `POST /v1/auth/refresh` **fait tourner** le refresh token : deux rafraîchissements concurrents sur le même rôle invalident la chaîne (`unauthenticated`). Garder un seul détenteur par rôle, ou retomber sur un login complet.
+- `POST /v1/pharmacy/quotes` veut **`{order_id, items:[{label, qty, unit_price_cents}]}`** — pas de `patient_account_id`, et la commande d'ancrage doit être `received`/`preparing`/`ready`.
+- Les plans de traitement praticien sont sur **`/patients/:id/treatment-plans`**, pas `/treatment-plans` (qui rend « Page introuvable » — **ce n'est pas un bug**).
+
+### À prendre en premier à R186
+
+1. **Vérifier que la production a été redéployée** (`curl -sI https://praticien.doc.nubia-link.com/main.dart.js | grep last-modified`). Tant que la date reste au 17/11, **#8688 est encore vivant** et tout verdict UI porte sur un build périmé.
+2. **Couvrir X6** (plan de traitement → devis → signature patient), la seule ligne de la matrice non exercée cette ronde.
+3. **Cause de fond de #8688, non traitée par #8687** : `pro_di.dart:102` (`DashboardBloc`) et `:179` (`ConsultationCliniqueBloc`) lisent toujours un **instantané** de `_currentPractitionerId`, là où `AgendaBloc` (`:144`) a reçu un `authCubit` réactif au fix #8681. Mesuré cette ronde : le **tableau de bord n'est PAS impacté** (après F5 comme en navigation in-app il rend « 1 RDV · 1 restant » et « Confirmations en attente 1 » alors que le cabinet compte 2 RDV ce jour, 1 pour `c1` + 1 pour `c2`) — seul `ConsultationCliniqueBloc` l'est.
+4. **Écrans design-v2 les moins couverts** (compte d'occurrences dans `qa/design-v2.md`) : `Mesure de protection - depot et verification.html` (14), `Ecrans PC - Praticien et Pharmacie.html` (21), `Patient Invitation proche adulte.html` (24), `Praticien Consultation PC.html` (28), `Secretariat Fiches patients v2.html` (29), `Secretariat Navigation v2.html` (29).
+5. **Hygiène des données de démo** : le cabinet porte `70 495 089,77 €` de devis sans réponse, `86 013 672,22 €` d'impayés et 90 plans de traitement dont 6 titrés par 120 « T ». Conséquence directe de #8492 (toujours ouverte, montants d'acte sans borne haute). Les écrans comptables du secrétariat sont illisibles tant que ce n'est pas purgé.
+
 ## Ronde R184 — 2026-11-17 (12:00–13:3x UTC) — **4 findings (1 × P0, 1 × P1, 2 × P2)**, 5/5 apps aux 2 viewports, **15 écrans design-v2 comparés (15 conformes)**, **83 écrans-viewports / 765 contrôles / 0 mort confirmé / 0 cassé**, **12/12 lignes de la matrice cross-app**
 
 > **Ciblage diff-driven (Étape 1bis)** — 3 PR mergées entre le commit de registre `6d3821ba` (08:51) et

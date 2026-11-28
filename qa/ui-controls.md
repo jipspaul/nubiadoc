@@ -5,6 +5,57 @@
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
 
+## Ronde R185 — 2026-11-28 (18:00–19:4x UTC) — **5/5 apps · 19 écrans-viewports · 482 contrôles inventoriés · 416 activés · 0 MORT confirmé · 3 CASSÉS confirmés**
+
+> ⚠️ **Le build audité n'est PAS `main`** : les 5 fronts servent `main.dart.js` du **17/11 13:47–13:50 GMT**
+> (runs `deploy` 42613 et 42620 en échec). Les verdicts ci-dessous portent donc sur le tree `cde8ebaf`.
+
+> **24 verdicts `MORT` bruts, 24 démontés — 0 survivant.** Trois familles :
+> **(a) déjà actif** — un élément de navigation ou de filtre qu'on clique alors qu'il est la destination
+> courante ne doit RIEN faire (`Tableau de bord` sur `/`, `Agenda` sur `/agenda`, `Consultation` sur
+> `/consultation`, `Stock` sur `/stock`, onglets `Accueil` / `Mes RDV` / `Disponibilité`, puces
+> `À venir (57)`, `À répondre (9)`, `Toutes`, `Tous 258`, `Demandes de créneau`).
+> **(b) rect périmé** — un contrôle activé plus tôt avait décalé la mise en page, le clic suivant tombait
+> dans le vide. Rejoués isolément : `Annuler` (`praticien /agenda`) ouvre l'`alertdialog`
+> « Annuler le rendez-vous ? Le patient Marc Dubois sera notifié… » avec `Garder le rendez-vous` /
+> `Annuler le rendez-vous` ; `Accepter` (`pharmacie /stock`) ouvre « Accepter la demande » avec
+> `Note (optionnelle)` / `Annuler` / `Accepter`. **Correctif outillage appliqué** : on re-résout
+> désormais le rect (`scrollIntoView` + `getBoundingClientRect`) **juste avant** chaque clic, et la
+> signature de repeinture est calculée **sans les coordonnées**.
+> **(c) effet non réseau** — `Exporter (CSV)` (`secretariat /devis`) n'émet aucune requête parce que
+> l'export est un **blob client** : l'événement `download` de Playwright capte `suivi_devis.csv`.
+> Les 8 verdicts `CASSÉ` bruts sont eux aussi des faux positifs (409 `items_not_prepared`
+> avec snackbar digne ; 404 d'une attestation de devis optionnelle) — détail dans `explored-paths.md`.
+
+> **Les 3 CASSÉS confirmés** sont tous sur `praticien /consultation?id=<séance m'appartenant>` et forment
+> le P0 **#8688** : « Terminer la séance » `aria-disabled=true`, `Code CCAM ou libellé` et `Note de séance`
+> inertes (le premier est `element.disabled=true` au DOM, Playwright refuse de le cliquer ; le second
+> accepte le focus mais 24 caractères frappés laissent `value=""` et 0 requête). La dent 16 ne se
+> sélectionne pas non plus (`_onToothTap` sort tôt). L'API, elle, accepte l'écriture : `POST
+> /v1/cabinet/consultations/c26cae68-…/acts` → **201**.
+
+| app | écran/route | inventoriés | activés | OK | morts | cassés | désactivés | last_check |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` (390) | 10 | 9 | 8 | 1 | 0 | 0 | 2026-11-28T19:30:00Z |
+| infirmiere | `/notification-preferences` (390) | 3 | 3 | 3 | 0 | 0 | 0 | 2026-11-28T19:30:00Z |
+| patient | `/` (390) | 15 | 15 | 14 | 1 | 0 | 0 | 2026-11-28T19:30:00Z |
+| patient | `/mes-rdv` (390) | 17 | 17 | 15 | 2 | 0 | 0 | 2026-11-28T19:30:00Z |
+| patient | `/notifications` (390) | 21 | 21 | 20 | 0 | 1 | 0 | 2026-11-28T19:30:00Z |
+| pharmacie | `/` (1280) | 27 | 26 | 19 | 0 | 7 | 0 | 2026-11-28T19:30:00Z |
+| pharmacie | `/stock` (1280) | 31 | 30 | 26 | 4 | 0 | 0 | 2026-11-28T19:30:00Z |
+| pharmacie | `/devis` (1280) | 26 | 25 | 23 | 2 | 0 | 0 | 2026-11-28T19:30:00Z |
+| pharmacie | `/messages` (1280) | 12 | 11 | 9 | 2 | 0 | 0 | 2026-11-28T19:30:00Z |
+| praticien | `/consultation` (1280) | 35 | 34 | 33 | 1 | 0 | 0 | 2026-11-28T19:30:00Z |
+| praticien | `/` (1280) | 29 | 28 | 23 | 5 | 0 | 0 | 2026-11-28T19:30:00Z |
+| praticien | `/` (1280) | 28 | 27 | 26 | 1 | 0 | 0 | 2026-11-28T19:30:00Z |
+| praticien | `/agenda` (1280) | 28 | 27 | 25 | 2 | 0 | 0 | 2026-11-28T19:30:00Z |
+| secretariat | `/` (1280) | 31 | 30 | 29 | 1 | 0 | 0 | 2026-11-28T19:30:00Z |
+| secretariat | `/salle-attente` (1280) | 25 | 24 | 22 | 0 | 0 | 2 | 2026-11-28T19:30:00Z |
+| secretariat | `/liste-attente` (1280) | 22 | 21 | 20 | 1 | 0 | 0 | 2026-11-28T19:30:00Z |
+| secretariat | `/cabinet-payouts` (1280) | 26 | 25 | 23 | 0 | 0 | 2 | 2026-11-28T19:30:00Z |
+| secretariat | `/devis` (1280) | 40 | 39 | 38 | 1 | 0 | 0 | 2026-11-28T19:30:00Z |
+| praticien | `/consultation?id=c26cae68-…` (1280) | 56 | 4 | 0 | 0 | 3 | 2 | 2026-11-28T19:30:00Z |
+
 ## Ronde R184 — 2026-11-17 (12:00–13:3x UTC) — **5/5 apps aux 2 viewports · 83 écrans-viewports · 765 contrôles inventoriés · 0 MORT confirmé · 0 CASSÉ**
 
 > **16 verdicts `MORT` bruts, 16 démontés un par un** (aucun n'a survécu à la contre-épreuve) :

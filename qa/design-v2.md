@@ -4,6 +4,94 @@
 > Rotation : écrans JAMAIS comparés d'abord, puis les plus anciens. Quota dur : ≥5 écrans/ronde.
 
 
+## Ronde R185 — 2026-11-28 (18:40–19:2x UTC) — **5 écrans comparés à LEUR maquette : 4 conformes, 1 divergent** — quota ≥5 atteint
+
+> **Sélection par rotation** : l'Étape 1bis ne désigne qu'un seul merge (`#8687`, `clinical_session.dart`)
+> et son écran — la consultation au fauteuil — est **bloqué par #8688** (colonne de saisie verrouillée),
+> donc non comparable sur sa mécanique cette ronde. La rotation a donc pris les maquettes **les moins
+> comparées** du dossier `v2/` (comptage d'occurrences dans ce fichier) : `Praticien Plan de traitement v2`
+> (29), `Secretariat Tableau de bord v2` (28), `Pharmacie Messagerie v2` (30), `Secretariat Encaissements v2`
+> (30), `Patient Web Tunnel reservation` (28).
+>
+> ⚠️ Rappel : le build comparé est celui du **17/11 13:47–13:50** (déploiement figé), pas `main`.
+
+| app | écran/route | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|
+| praticien | `/patients/:id/treatment-plans` (1280) | `Praticien Plan de traitement v2.html` | **conforme** | — (2 réserves non déposées, cf. ci-dessous) | 2026-11-28T19:30:00Z |
+| secretariat | `/` Tableau de bord (1280) | `Secretariat Tableau de bord v2.html` | **conforme** | — | 2026-11-28T19:30:00Z |
+| pharmacie | `/messages` (1280) | `Pharmacie Messagerie v2.html` | **divergent** | en-tête du fil rogné : « Commande CMD-… » au lieu de « Commande CMD-0744 · Retirée » → **#8690 (P2)** | 2026-11-28T19:30:00Z |
+| secretariat | `/cabinet-payouts` Encaissements (1280) | `Secretariat Encaissements v2.html` | **conforme** | — | 2026-11-28T19:30:00Z |
+| patient | tunnel SSR `/` → `/dentiste/lyon` → `/dr-claire-lefevre-omnipratique` (390) | `Patient Web Tunnel reservation.html` | **conforme** | — | 2026-11-28T19:30:00Z |
+
+### Détail des comparaisons
+
+**praticien `/patients/:id/treatment-plans` ⟷ `Praticien Plan de traitement v2.html` — conforme.**
+*Rendu* : colonne gauche « Plans du patient » + pastille de compte, cartes de plan avec statut, nombre de
+phases, barre d'avancement et montant ; « Nouveau plan » **en pied de colonne** et non en FAB (annotation ⑨
+levée) ; panneau droit avec en-tête `titre · pastille de statut · N phase · Créé le JJ/MM/AAAA`, triptyque
+`TOTAL DU PLAN / DEVIS SIGNÉ / RESTE À DEVISER` (annotation ②), rail chronologique à pastilles numérotées
+(annotation ⑤), « Ajouter une phase », bloc `Séances` + « Proposer des séances », pied
+`Réalisé : … · Engagé (devis signé) : …`.
+*Mécanique exécutée* : sélection du plan « QA R178 plan X6 » (1 phase, 1 200,00 €) → la phase rend
+`Planifiée · QA R178 Phase 1 · 1 200,00 €` avec sa ligne d'acte `26 · Couronne céramo-métallique QA R178 ·
+HBLD038 · À programmer · 1 200,00 €` (annotation ②, « chaque phase porte ses actes avec dent, code CCAM et
+montant »), **le lien avec le devis est là** — bandeau ambre « Aucun devis — le patient n'a pas encore
+accepté cette phase » + action `Générer` (annotation ③) — et le pied porte l'alerte
+« 1 200,00 € du plan ne sont couverts par aucun devis ».
+*2 réserves mesurées, volontairement NON déposées (micro-écarts)* : (1) le titre d'écran
+« Plans de traitement » s'arrête à `right=1276` alors que tous les autres éléments de la page s'alignent
+sur `right=1248` (gouttière de 32 px) ; (2) la maquette porte un CTA principal « Générer le devis » au
+niveau du **plan**, le live ne l'offre qu'au niveau de la **phase** — le chemin existe donc, il est
+seulement situé ailleurs.
+
+**secretariat `/` ⟷ `Secretariat Tableau de bord v2.html` — conforme.** Les 4 cartes de la colonne droite
+prescrites par la maquette sont **toutes présentes** (vérifié en capture pleine page, elles sont sous la
+ligne de flottaison) : `Salle d'attente` (annotation ⑥), `Encaissements du jour` avec
+`Encaissé aujourd'hui / Reste à encaisser / Impayés du cabinet` (annotation ③), `Occupation de la semaine`
+avec l'histogramme Lun→Sam et « Créneaux libres cette semaine : 84 · dont 0 demain matin » (annotation ⑤),
+`Praticiens aujourd'hui` (`Dr Claire Lefèvre · 1 RDV · termine à 20h · Départ 20h`, `Dr Hugo Marin`)
+(annotation ④). `À traiter maintenant` rend les trois lignes de la maquette au gabarit exact
+(« Marc Dubois n'a pas confirmé son RDV » + `Appeler`, « 16 devis expirent cette semaine » + `Relancer`,
+« 83 messages patients non lus » + `Ouvrir`) — annotation ①. `Flux du jour` + « Ouvrir l'agenda → »
+(annotation ②). Le rail porte bien « Demandes de créneau » et non « Liste d'attente » (annotation ⑦).
+*Réserve non déposée* : la carte `Salle d'attente` affiche « 0 personne présente » alors que le
+`Flux du jour` montre le même patient en pastille « En salle » — mais `_statusLabel`
+(`today_flow_card.dart:209`) regroupe volontairement `checked_in` et `in_progress` sous « En salle »
+(mapping verbatim de la maquette #5380), et le patient est en réalité `in_consultation`. Les deux lectures
+sont défendables ; pas de symptôme reproductible côté métier.
+
+**pharmacie `/messages` ⟷ `Pharmacie Messagerie v2.html` — DIVERGENT → #8690.** Tout le reste est
+conforme et a été exécuté : 3 colonnes liste/fil/contexte (annotation ③), colonne de contexte complète
+(`Patient`, `Commandes` avec pastilles `Retirée`/`Reçue`/`En préparation`, `Horaires aujourd'hui`
+`09:00 – 19:00` + `Actuellement Fermé`, encart « Cette messagerie sert à l'organisation d'une
+délivrance… » au mot près), réponses prêtes `Nous fermons à 19h30` / `Votre commande est prête` /
+`Joindre la commande` (annotation ⑥), facettes `Toutes` / `Non lues` / `Urgentes` (annotation ⑦), pastille
+d'urgence dans la **liste** (annotation ④), horodatage par message (annotation ⑤), pied de composer
+« ⏎ envoyer · ⇧⏎ nouvelle ligne · Aucun conseil médical par écrit ». **Seul écart** : l'en-tête du fil
+n'obtient que **132 px** à 1280 (vs 207 px à 1440) et rogne la référence de commande — le sujet même de
+l'écran selon l'annotation ②.
+
+**secretariat `/cabinet-payouts` ⟷ `Secretariat Encaissements v2.html` — conforme.** Titre
+« Rapprochement bancaire » + sélecteur de mois `‹ Novembre 2026 ›` (annotation ④), les 4 agrégats
+`virements reçus / virements rapprochés / à vérifier / écart cumulé` (annotation ④), **bandeau `warning`
+pleine largeur** « Aucun compte de paiement connecté… » portant l'action `Connecter Stripe`
+(annotation ①), `Exporter (CSV)` dans la barre d'outils (annotation ⑦ — désactivé à bon droit, 0 virement
+sur le mois), `EmptyState` « Aucun virement ». Les colonnes du tableau et le volet de rapprochement ne
+sont pas comparables ce mois-ci (aucun virement) ; 26 contrôles inventoriés, 25 activés, 0 mort, 0 cassé.
+
+**patient tunnel SSR ⟷ `Patient Web Tunnel reservation.html` — conforme.** Page ① (`/dentiste/lyon`) :
+formulaire `Spécialité ou nom` / `Où` / `Quand` / `Rechercher`, facettes à compteurs
+(`DISPONIBILITÉ` Sous 48 h 2, Cette semaine 2, Samedi 0 ; `TARIFS` Secteur 1 1, Secteur 2 1, Tiers payant 0 ;
+`CONSULTATION` Nouveaux patients 2 ; `ACCESSIBILITÉ` Accès PMR 2), `H1 Chirurgiens-dentistes à Lyon`,
+« 2 praticiens trouvés », tri « Disponibilité la plus proche », cartes avec nom/spécialité/adresse/distance,
+badges, et **3 jours de créneaux cliquables** (`Lun. 30 nov` / `Mar. 1 déc` / `Mer. 2 déc`) +
+« Voir plus de créneaux » — annotation ① satisfaite. Paragraphe SEO et liens connexes présents.
+Page ② (`/dr-claire-lefevre-omnipratique`) : `H1`, `Présentation`, `Choisissez un créneau` avec grille
+multi-jours et « Semaine suivante › », `Accès`, CTA « Prendre rendez-vous » — URL descriptive
+(annotation ②). **#8640 re-vérifié CORRIGÉ** : la facette `Samedi` porte `href="/dentiste/lyon?available=saturday"`
+et son compteur `0` correspond bien au résultat du filtre (0 praticien rendu) — compteur et filtre
+enfin cohérents.
+
 ## Ronde R184 — 2026-11-17 (12:00–13:5x UTC) — **15 écrans comparés à LEUR maquette, 15 conformes** — quota ≥5 triplé
 
 > **Sélection** : (1) l'Étape 1bis désigne les 3 PR mergées depuis le commit de registre `6d3821ba` —
