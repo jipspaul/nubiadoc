@@ -9,7 +9,7 @@ front pour le détail.
 
 
 
-## Ronde R185 — 2026-11-28 (18:00–19:4x UTC) — **2 findings (1 × P0, 1 × P2)**, 5/5 apps parcourues, **5 écrans design-v2 comparés à LEUR maquette (4 conformes, 1 divergent)**, **19 écrans-viewports / 482 contrôles inventoriés / 416 activés → 0 mort CONFIRMÉ, 3 cassés CONFIRMÉS**, **11/12 lignes de la matrice cross-app**
+## Ronde R185 — 2026-11-28 (18:00–21:3x UTC) — **3 findings (1 × P0, 2 × P2)**, 5/5 apps parcourues, **5 écrans design-v2 comparés à LEUR maquette (4 conformes, 1 divergent)**, **26 écrans-viewports / 591 contrôles inventoriés / 525 activés → 0 mort CONFIRMÉ, 3 cassés CONFIRMÉS**, **12/12 lignes de la matrice cross-app**, 5 cas adversariaux joués
 
 > ⚠️ **LE FAIT MARQUANT DE LA RONDE : la production est figée au 17/11 13:48.** Les 5 fronts servent
 > encore `main.dart.js` du **2026-11-17 13:47–13:50 GMT** ; les deux runs `deploy` suivants ont
@@ -30,6 +30,7 @@ front pour le détail.
 | # | prio | titre court | comment il a été trouvé |
 |---|---|---|---|
 | **#8688** | **P0** | Le praticien ne peut RIEN écrire sur **sa propre** séance en cours après un F5 ; le correctif mergé le 17/11 n'est pas déployé (run `deploy` 42620 en échec) | Étape 1bis : contrôle positif du merge #8687. Discriminant décisif : le `localStorage` ne contient que `nubia_access_token`/`nubia_refresh_token`, et le **JWT pro ne porte pas de `practitioner_id`** — `_currentPractitionerId` (`pro_di.dart:51-54`, consommé en instantané par `ConsultationCliniqueBloc` `:179`) est donc `null` jusqu'à la réponse de `GET /v1/me`. Puis vérification du build servi (`last-modified` de `main.dart.js`) contre l'heure du merge, et des runs Forgejo Actions |
+| **#8692** | P2 | Secrétariat `/stock` à 390 px : le titre d'écran « Stock » est rogné en « St… » | balayage de débordements au 2ᵉ viewport : la 1ʳᵉ action de l'`AppBar` démarre à **x=69**, les 4 actions occupant 305 des 390 px. Vérifié en contre-épreuve que le **tableau**, lui, défile bien horizontalement (pouce de `Scrollbar` rendu) — seul le titre est perdu |
 | **#8690** | P2 | design-v2 Messagerie pharmacie : à 1280 px l'en-tête du fil rogne « Commande CMD-0744 · Retirée » en « Commande CMD-… » | comparaison écran ⟷ `Pharmacie Messagerie v2.html` : le texte complet EST dans l'arbre Semantics, mais son rect ne fait que **132 px** à 1280 (vs **207 px** à 1440). Arithmétique du `Row` posée depuis le code (`pharma_messaging_page.dart:819-866`) : `397 − 40 − 36 − 12 − 8 − 161 − 8 ≈ 132` |
 
 ### Scénarios cross-rôle exercés — table de suivi
@@ -50,7 +51,18 @@ front pour le détail.
 
 ### Matrice cross-app — 11/12 lignes couvertes
 
-X1 ✅ · X2 ✅ · X3 ✅ · X4 ✅ · X5 ✅ · X6 ❌ **non couverte** (plan de traitement → devis → signature : seules les deux extrémités ont été vues — « Générer » par phase côté praticien, « Signer le devis » côté patient — la chaîne n'a pas été exécutée, faute de temps) · X7 ✅ · X8 ✅ · X9 ✅ · X10 ✅ · X11 ✅ (cf. nuance annuaire ci-dessus) · X12 ✅
+X1 ✅ · X2 ✅ · X3 ✅ · X4 ✅ · X5 ✅ · X6 ✅ · X7 ✅ · X8 ✅ · X9 ✅ · X10 ✅ · X11 ✅ (cf. nuance annuaire ci-dessus) · X12 ✅ — **12/12**
+
+**X6 (devis cabinet → secrétariat → signature patient)**, exercée en fin de ronde :
+`POST /v1/cabinet/quotes {patient_id, items:[{label, amount_cents, ccam_code, tooth}], deposit_pct:30}`
+→ **201** `{quote_id:5451eb70-…, total_amount_cents:58000}` ; `/send` → `sent` ; **le secrétariat le voit
+au suivi** (`DEV-3863`, `sent`, `total_amount: 58000`) ; **le patient le voit** avec son acompte calculé
+(`deposit_pct 30.0`, `deposit_amount_cents 17400`, `practitioner_name "Dr Hugo Marin"`) ;
+`POST /v1/quotes/:id/sign` (token patient) → `{signed:true, signed_at:…}` ; **les TROIS vues lisent
+`signed` avec le MÊME `signed_at`** (`2026-11-28T19:30:06.274754+00:00`). Cloisonnement : un token pro
+sur `/v1/billing/quotes/:id` (patient-only) → **403**.
+*Détail de contrat relevé* : la liste cabinet rend le montant sous `total_amount`, le détail patient sous
+`total_amount_cents` — même valeur (58000), noms différents entre liste et détail.
 
 ### Faux positifs démontés (à ne pas re-chasser)
 
