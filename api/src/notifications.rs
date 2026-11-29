@@ -22,13 +22,19 @@ pub struct ListNotificationsQuery {
     pub unread_only: Option<bool>,
     /// Famille de notification (#8342) — mêmes 3 valeurs que les puces de
     /// facette de l'écran Notifications patient (`appointment`/`document`/
-    /// `payment`), cf. `type_filter_sql`. Restreint `data` ET `page.total` à
-    /// cette famille ; une valeur hors de ces 3 ne matche aucune ligne
-    /// (`type_filter_sql` → `None`), même convention que `VALID_CATEGORIES`
-    /// (`documents.rs`).
+    /// `payment`), cf. `VALID_NOTIFICATION_TYPES`/`type_filter_sql`. Restreint
+    /// `data` ET `page.total` à cette famille ; une valeur hors de ces 3 →
+    /// `400 invalid_type_filter` (#8724), même convention que
+    /// `VALID_CATEGORIES` (`documents.rs`).
     #[serde(rename = "type")]
     pub r#type: Option<String>,
 }
+
+/// Vocabulaire fermé de `?type=` (#8342/#8724) — mêmes 3 familles exposées
+/// par les puces de facette de l'écran Notifications patient. Validée en
+/// amont de la requête, même convention que `documents::VALID_CATEGORIES`
+/// (#8635).
+const VALID_NOTIFICATION_TYPES: [&str; 3] = ["appointment", "document", "payment"];
 
 /// Traduit une famille de notification (`?type=`, #8342) en clause SQL sur
 /// `n.kind` — même règle de préfixe que `NotificationDto._parseType`
@@ -36,11 +42,11 @@ pub struct ListNotificationsQuery {
 /// deux endroits qui doivent rester synchronisés, déjà le cas pour
 /// `derive_deep_link` ci-dessus. `starts_with` plutôt que `LIKE` : pas de
 /// wildcard `_`/`%` à échapper dans les préfixes (`waiting_room`, `rdv_`…).
-/// `None` si `type_` n'est aucune des 3 familles exposées par les puces de
-/// facette (`message`/`other` ne sont pas câblées : aucune puce ne les
-/// utilise).
-fn type_filter_sql(type_: &str) -> Option<String> {
-    let clause = match type_ {
+/// Panique si `type_` n'est pas dans `VALID_NOTIFICATION_TYPES` — l'appelant
+/// doit valider en amont (#8724, cf. `list_notifications`) ; `message`/`other`
+/// ne sont pas câblées (aucune puce de facette ne les utilise).
+fn type_filter_sql(type_: &str) -> String {
+    match type_ {
         "appointment" => {
             "(starts_with(n.kind, 'appointment') OR starts_with(n.kind, 'visit') \
              OR starts_with(n.kind, 'waiting_room') OR starts_with(n.kind, 'waiting_list') \
@@ -52,9 +58,9 @@ fn type_filter_sql(type_: &str) -> Option<String> {
              OR n.kind = 'unpaid_invoice' OR starts_with(n.kind, 'invoice') \
              OR starts_with(n.kind, 'pharmacy_quote'))"
         }
-        _ => return None,
-    };
-    Some(clause.to_string())
+        _ => unreachable!("params.type validé contre VALID_NOTIFICATION_TYPES plus haut"),
+    }
+    .to_string()
 }
 
 /// Une notification in-app.
@@ -267,8 +273,9 @@ fn decode_cursor(s: &str) -> Option<(chrono::DateTime<chrono::Utc>, Uuid)> {
 /// RLS `notification_owner_select` (migration 0053) : filtre sur `app.current_user_id`.
 /// Pagination cursor-based (`?cursor=`, `?limit=` défaut 20, max 100).
 /// Filtre optionnel `?unread_only=true`.
-/// Filtre optionnel `?type=` (#8342, cf. `type_filter_sql`) : restreint
-/// `data` et `page.total` à une famille de notification.
+/// Filtre optionnel `?type=` (#8342, cf. `VALID_NOTIFICATION_TYPES`) :
+/// restreint `data` et `page.total` à une famille de notification ; valeur
+/// hors vocabulaire → `400 invalid_type_filter` (#8724).
 /// `page.unread_count` (#6279) : total réel des non-lus du porteur du token,
 /// indépendant de `limit`/`cursor`/`unread_only` — à utiliser pour tout badge
 /// de compteur plutôt que `data.len()`, qui plafonne à `limit`.
@@ -299,21 +306,23 @@ pub async fn list_notifications(
     };
     let unread_only = params.unread_only.unwrap_or(false);
 
+    // `?type=` (#8342) : valeur hors des 3 familles connues → `400
+    // invalid_type_filter` (#8724), même convention que `?category=`
+    // (documents.rs, #8635) — avant ce fix, `type_filter_sql` retombait sur
+    // `None` et l'appelant l'interprétait comme « aucune ligne ne matche ».
+    if let Some(ref t) = params.r#type {
+        if !VALID_NOTIFICATION_TYPES.contains(&t.as_str()) {
+            return Err(AppError::InvalidTypeFilter);
+        }
+    }
+
     let unread_clause = if unread_only {
         " AND n.is_read = false"
     } else {
         ""
     };
-    // `?type=` (#8342) : valeur hors des 3 familles connues → `1=0`, aucune
-    // ligne ne matche (même convention que les catégories de document
-    // inconnues en #8318/documents.rs, sans le court-circuit avant requête
-    // DB qui n'a pas la même valeur ici — `total` doit rester à 0 pour cette
-    // famille plutôt que de ne pas répondre).
     let type_clause = match params.r#type.as_deref() {
-        Some(t) => format!(
-            " AND {}",
-            type_filter_sql(t).unwrap_or_else(|| "1=0".to_string())
-        ),
+        Some(t) => format!(" AND {}", type_filter_sql(t)),
         None => String::new(),
     };
     let cursor_clause = if cursor.is_some() {
