@@ -14250,3 +14250,41 @@ CORS. **À corriger dans le harnais** : attendre la fin du chargement (ou `reque
 restaurer l'écran, et ne pas compter une `console.error` CORS comme CASSÉ quand le clic a navigué.
 
 **28 verdicts bruts MORT/CASSÉ sur la ronde, 28 réfutés.**
+
+### Piège de harnais n°11 — et un finding P1 déposé à tort, puis retiré (#8738)
+À 390×844, l'audit de l'app **pharmacie** a classé MORTS « Préparer », « Marquer prête »,
+« Accepter », « Refuser » et deux facettes : tous sont rendus **hors viewport** (x = 673 → 827,
+bord droit jusqu'à 892) parce que les tableaux back-office forcent `minTotalWidth`
+(816 px pour `OrdersTable`) dans un viewport de 390 — par conception
+(`orders_table.dart:92` : « défilement horizontal plutôt que d'écraser les colonnes »).
+
+**L'auditeur ne défile que verticalement** (`mouse.wheel(0, …)`) et clique à des coordonnées
+absolues : il ne révèle jamais ces contrôles, et les compte MORTS.
+
+J'ai ensuite cru établir qu'ils étaient **inatteignables**, et déposé **#8738 (P1)** avec une
+root cause précise (`physics: AlwaysScrollableScrollPhysics` sur la `ListView` verticale,
+`orders_table.dart:137`, absente de `devis_table.dart`). **C'était faux, et l'issue est retirée
+et fermée.** Mes « balayages tactiles » étaient des `TouchEvent` **fabriqués à la main** et émis
+depuis `page.evaluate` — or Flutter web alimente son arène de gestes avec les **PointerEvents**
+d'une vraie entrée navigateur, pas avec ces objets-là. Le geste n'atteignait donc jamais le
+`SingleChildScrollView` horizontal.
+
+**Contre-épreuve avec une vraie entrée tactile (CDP `Input.dispatchTouchEvent`), un seul balayage :**
+
+| écran | bouton | x avant | x après | bord droit | verdict |
+|---|---|---|---|---|---|
+| pharmacie `/` | « Marquer prête » | 673 | **271** | 387 ≤ 390 | atteignable |
+| pharmacie `/devis` | « Préparer » | 704 | **280** | 374 ≤ 390 | atteignable |
+| pharmacie `/stock` | « Accepter » | 744 | **294** | 371 ≤ 390 | atteignable |
+
+**Le signal d'alerte que j'ai laissé passer** : `/devis` avait défilé dans une exécution
+(704 → 145) puis **pas** dans la suivante, à code identique. Une mesure qui varie sans que
+l'objet change désigne l'instrument.
+
+**À corriger dans le harnais avant la prochaine ronde :**
+1. tactile piloté **uniquement** par CDP `Input.dispatchTouchEvent` / `page.touchscreen` ;
+2. **révélation horizontale** (comme la verticale) avant de juger un contrôle hors viewport ;
+3. un contrôle dont le bord droit dépasse la largeur du viewport est **« non révélé »**, pas MORT ;
+4. résultat non reproductible d'une exécution à l'autre ⇒ suspecter l'instrument d'abord.
+
+**Bilan honnête de la ronde : 6 findings déposés, 1 retiré (#8738) — 5 tiennent.**
