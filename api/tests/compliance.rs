@@ -764,6 +764,61 @@ async fn create_compliance_item_rejects_extended_year_due_date() {
     cleanup(&db, &f).await;
 }
 
+// ── due_date hors de l'horizon métier ±100 ans, comme cabinet/tasks (#8187) et
+//    payment-schedules (#8253) ──────────────────────────────────────────────
+
+#[tokio::test]
+async fn create_compliance_item_rejects_due_date_beyond_business_horizon() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_jwt(f.user_id, f.cabinet_id, "secretary");
+
+    // `validate_due_date` seul ne borne que le *format* (1900-9999) : une
+    // échéance en l'an 9999, valide au format, traversait quand même (#8733).
+    let (status, resp) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/compliance-items",
+        &token,
+        Some(json!({
+            "kind": "other",
+            "label": "QA R189 borne 9999-12-31",
+            "due_date": "9999-12-31"
+        })),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "une due_date hors de l'horizon métier doit être rejetée à la création : {resp}"
+    );
+
+    // Horizon large (100 ans, comme `MAX_RECURRENCE_MONTHS` = 1200 mois) :
+    // une échéance de conformité à quelques décennies reste acceptée.
+    let (status, resp) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/compliance-items",
+        &token,
+        Some(json!({
+            "kind": "other",
+            "label": "QA échéance lointaine mais plausible",
+            "due_date": (chrono::Utc::now().date_naive() + chrono::Months::new(600)).to_string()
+        })),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "une due_date dans l'horizon métier (50 ans) doit être acceptée : {resp}"
+    );
+
+    cleanup(&db, &f).await;
+}
+
 // ── Test 10 : clôture d'un item hérité dont due_date+recurrence déborde ──────
 // (#7656 — donnée créée avant ce correctif, hors de portée de la validation
 // à la création ; la clôture doit dégrader proprement plutôt qu'échouer.)
