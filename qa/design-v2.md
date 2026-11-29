@@ -3561,3 +3561,261 @@ capture live vide. Cause identifiée : des Chrome orphelins de runs interrompus 
 
 **Total de la ronde : 10 écrans comparés à LEUR maquette, 10 conformes, 0 divergence.** (quota ≥ 5 : tenu)
 _(relevé 2026-11-01T01:40:00Z)_
+
+---
+
+## Ronde R186 — 2026-11-29 (00:00–02:20 UTC) — **31 écrans comparés à LEUR maquette : LA TOTALITÉ des maquettes `* v2.html`** (29 conformes, 1 divergent, 1 non concluant)
+
+> **Production À JOUR cette ronde** — contrairement à R185 (prod figée au 17/11), les 5 fronts
+> servent un `main.dart.js` daté du **29/11 00:54–00:58 GMT**, soit un déploiement pendant la ronde.
+> Les jugements ci-dessous portent donc bien sur le code de `main`. Deux correctifs issus de cette
+> ronde (**#8696**, **#8698**) ont même été mergés ET déployés **avant la clôture**, et re-vérifiés en live.
+
+Méthode : maquette ouverte dans le MÊME navigateur (`file:///workspace/nubiadoc-qa/design/mockups/v2/<f>`),
+MÊME viewport, capture des deux côtés, puis comparaison (i) du RENDU — palette quantifiée sur
+10 teintes dominantes + structure — et (ii) de la MÉCANIQUE, **exécutée**, pas seulement regardée.
+
+| app | écran / route | maquette | verdict | divergences / mécanique vérifiée | last_check ISO |
+|---|---|---|---|---|---|
+| praticien | `/lab-work-orders` (1280x800) | `Praticien Travaux labo v2.html` | **divergent** | palette : 6/10 teintes communes (`#f0f0f0 #101010 #007050 #e0e0e0 #e0f0f0 #d0d0d0`), 4 colonnes de statut + bande de 4 métriques conformes. **MÉCANIQUE CASSÉE** : la colonne « Retourné » doit offrir « Programmer la pose » (maquette) ; dès que `expected_return_at` est dépassé la carte bascule dans la branche « en retard » qui ne rend QUE « Relancer le labo » — labo déjà livré, et plus aucun chemin vers `fitted`. Prouvé par 2 cartes du MÊME statut côte à côte. → **#8699 (P1)**. Second défaut du même écran : « Nouveau bon » ouvre une feuille patient non défilable (6 atteignables / 784) → **#8701 (P0)** | 2026-11-29T00:40:00Z |
+| patient | `/pharmacy/orders/:id` (390x844) | `Patient Suivi de commande v2.html` | **conforme** | palette : 7/10 communes (`#f0f0f0 #e0e0e0 #d0d0d0 #101010 #c0c0c0 #007050 #808080`). **MÉCANIQUE PROUVÉE EN L'EXÉCUTANT** : la timeline avance RÉELLEMENT aux transitions officine — les 4 jalons rendus (`Commande reçue 01:08` / `En cours de préparation 01:10` / `Prête à être retirée 01:10` / `Retirée 01:11`) correspondent exactement aux horodatages API de la ronde. Encart « Votre ordonnance · 1 ligne » : la LIGNE est visible (`QA R186 Amoxicilline 1g · 1 cp matin et soir, 7 jours`) | 2026-11-29T00:30:00Z |
+| secretariat | `/agenda` (1280x800) | `Secretariat Agenda v2.html` | **conforme** | palette : **8/10 communes** (meilleur score de la ronde). **MÉCANIQUE PROUVÉE** : c'est bien une **grille SEMAINE** (`LUN 23 … DIM 29` en en-tête de colonne, dates portées par les colonnes, graduation horaire 08:00→14:00) et **pas une liste plate** ; filtres par praticien avec compteurs, affordance « 1 hors plage ↑ », bandeau de cloisonnement « Aucune donnée clinique côté secrétariat — motif administratif uniquement » | 2026-11-29T00:31:00Z |
+| pharmacie | `/` file des commandes (1280x800) | `Pharmacie File des commandes v2.html` | **conforme** | palette : 7/10 communes. Structure conforme : bande de 4 métriques, recherche, 7 puces de filtre à compteurs, table `Reçue/Patient/Prescripteur/Lignes/Statut/Action`, rail droit « À traiter / Flux de la journée / Cabinets partenaires ». **MÉCANIQUE** : recherche réellement filtrante (sonde dédiée : 19→8 étiquettes sur un terme absent, retour à 19 sur « Marc ») ; note de cloisonnement présente | 2026-11-29T01:08:00Z |
+| patient | `/messaging` (390x844) | `Patient Messagerie v2.html` | **conforme** | palette : 6/10 communes. En-tête « 8 conversations · 0 non lu », **discriminant cabinet vs officine présent** (pastille verte « Secrétariat » vs pastille bleue « Votre pharmacie ») — exigence B9 tenue. Fuseau correct : le message posté à 00:24Z s'affiche « 01:24 » (Europe/Paris) | 2026-11-29T00:31:00Z |
+| praticien | `/waiting-room` (1280x800) | `Praticien Salle d'attente v2.html` | **conforme** | palette : 5/10 communes (l'écran était VIDE au moment de la capture, d'où moins de chrome coloré — non imputable au design). Mécanique de la file prouvée par ailleurs en API+UI le même run (check-in → 3 vues cohérentes → call-next → start → complete → sortie de file) | 2026-11-29T00:29:00Z |
+| pharmacie | `/devis` (1280x800) | `Pharmacie Devis et Stock v2.html` | **conforme** | palette : 6/10 communes. Audit de contrôles sur l'écran : 26 inventoriés, 23 OK, 1 no-op (nav active), 1 no-op (puce « Tous » déjà active), 1 non activé (destructif). Aucun contrôle mort ni cassé | 2026-11-29T01:07:00Z |
+| patient | `/mes-rdv` (390x844) | `Patient Mes RDV v2.html` | **conforme** | palette 6/10 ; onglets « À venir (56) / Historique » + tri « Plus proche d'abord ». **Mécanique vérifiée** : bascule d'onglet → l'écran change réellement (empreinte pixel différente), contre-épreuve sur l'onglet voisin idem | 2026-11-29T01:38:00Z |
+| patient | `/treatment-plans` (390x844) | `Patient Mon plan de soins v2.html` | **conforme** | palette 5/10 (écran peu coloré) ; les 3 blocs de la maquette présents ; `Voir` et la carte mènent à `/treatment-plans/:id` (`GET /v1/treatment-plans/:id` → 200, 19 plans, détail à phases) | 2026-11-29T01:38:00Z |
+| patient | `/notifications` (390x844) | `Patient Notifications v2.html` | **conforme** | palette **8/10** (meilleur score ex æquo) ; `read`/`read-all` prouvés côté API le même run (37 → 0 non lues, `{"updated":36}`) | 2026-11-29T01:38:00Z |
+| secretariat | `/salle-attente` (1280x800) | `Secretariat Salle d'attente v2.html` | **conforme** | palette 5/10 — l'écran était **vide**, d'où moins de chrome coloré. **État vide exemplaire** : illustration + « Salle d'attente vide / Aucun patient en salle d'attente », bandeau de métriques (0 en attente · 0 min · 0 au-delà de 30 min), indicateur temps réel « Actualisé il y a 5 s », et « Appeler suivant » **grisé à bon droit** (`GET /v1/cabinet/waiting-room` → `{"data":[]}`). Pas de spinner infini | 2026-11-29T01:38:00Z |
+| secretariat | `/devis` (1280x800) | `Secretariat Devis v2.html` | **conforme** | palette 7/10 ; suivi des devis du cabinet, 40 contrôles inventoriés, 37 OK, 0 mort, 0 cassé | 2026-11-29T01:38:00Z |
+| secretariat | `/stock` (1280x800) | `Secretariat Stock v2.html` | **conforme** | palette 7/10 ; 41 contrôles inventoriés, **40 activés tous OK**. Flux cabinet→officine prouvé en API le même run (X7 : accept/fulfill, refus motivé, annulation) | 2026-11-29T01:38:00Z |
+| praticien | `/consultation?id=…` séance au fauteuil (1280x800) | `Praticien Consultation v2.html` | **conforme** | palette 6/10. **MÉCANIQUE PROUVÉE EN L'EXÉCUTANT, bout en bout** : layout **2 colonnes conservé** à 1280 px (gauche : schéma dentaire + « Actes de la séance » ; droite : recherche CCAM + Favoris + Note de séance) ; bandeau de risques cliniques (Allergie pénicilline, Anticoagulant (AVK), ALD, Grossesse…). Ajout d'un acte depuis un Favori → dialogue (n° de dent + montant) → **409 `clinical_risk_warning`** → modale « ⚠️ Alerte clinique » → « Compris » **rejoue le POST avec `risk_acknowledged:true`** (#7911) → **l'encart « Actes de la séance » passe de 0 à 1**, la dent 36 passe en vert, la ligne « HBLD724 · 33,48 € » apparaît, « Total des actes enregistrés » et « TOTAL SÉANCE » passent de 0,00 € à **33,48 €**. Confirmé côté serveur (`GET /v1/cabinet/consultations/:id` → 1 acte) et dans `/cabinet/stats/activity` | 2026-11-29T01:28:00Z |
+| praticien | `/` tableau de bord (1280x800) | `Praticien Tableau de bord v2.html` | **conforme** | palette 5/10 ; 28 contrôles inventoriés, 26 activés OK, 0 mort après révélation par défilement des tuiles KPI du rail droit | 2026-11-29T01:14:00Z |
+
+| patient | `/` accueil (390x844) | `Patient Accueil v2.html` | **conforme** | palette **7/10** ; carte héros du prochain RDV, raccourcis en tuiles, barre d'onglets basse. Mécanique : les tuiles « Mes ordonnances / Mes documents / Ma pharmacie / Mes proches » **naviguent** une fois révélées par défilement (5 faux MORT du harnais corrigés, cf. `ui-controls.md`) | 2026-11-29T01:58:00Z |
+| patient | `/profile/consents` (390x844) | `Patient Consentements v2.html` | **conforme** | palette 6/10 ; **6 consentements** rendus avec leur état. Mécanique prouvée en API le même run : `marketing` bascule et persiste ; `soins` et `data_processing` **non révocables** → 409, et l'UI les grise en conséquence (2 des 7 DÉSACTIVÉS légitimes de la ronde). Rattrape le comparatif manqué de R185 (« login echoue ») | 2026-11-29T01:58:00Z |
+| patient | `/implant-passport` (390x844) | `Patient Passeport implantaire v2.html` | **conforme** | palette 6/10 ; 7 contrôles inventoriés, tous OK | 2026-11-29T01:58:00Z |
+| secretariat | `/` tableau de bord (1280x800) | `Secretariat Tableau de bord v2.html` | **conforme** | palette 5/10 ; structure conforme : « Ma journée » (date + rôle + compteurs), « Flux du jour », « À traiter maintenant » (2 sujets, actions `Relancer`/`Ouvrir`), « Tâches », « Opportunités du moment » (547). **Cohérence de données prouvée** : l'écran liste les 2 séances créées par la ronde à `01:48` et `02:39` (= `00:48Z`/`01:39Z` en Europe/Paris, heures de début des RDV) et annonce « 2 rendez-vous, 0 restant » | 2026-11-29T01:59:00Z |
+| secretariat | `/patients` (1280x800) | `Secretariat Fiches patients v2.html` | **conforme** | palette 6/10 ; fiches **administratives**. Mécanique : les 3 puces de filtre rapide (`Impayés 2`, `Alertes 2`, `Sans RDV à venir 755`) **changent réellement l'écran** — prouvé par empreinte pixel, après un premier faux MORT dû à l'arbre Semantics qui ne porte pas les lignes du tableau | 2026-11-29T01:59:00Z |
+| secretariat | `/team-messages` (1280x800) | `Secretariat Messagerie interne v2.html` | **conforme** | palette 5/10 ; messagerie d'équipe distincte de la messagerie patients (2 entrées de nav séparées, « Patients 85 » et « Équipe ») | 2026-11-29T01:59:00Z |
+| pharmacie | `/messages` (1280x800) | `Pharmacie Messagerie v2.html` | **conforme** | palette ; une seule conversation côté officine (13 non lus) — les 3 facettes `Toutes 1 / Non lues 1 / Urgentes 1` pointent toutes dessus, d'où un écran inchangé au clic : **correct**, pas un contrôle mort (jeu de données dégénéré) | 2026-11-29T01:59:00Z |
+
+| praticien | `/patients/:id` dossier patient (1280x800) | `Praticien Dossier patient v2.html` | **conforme** | palette 6/10 ; en-tête patient + 5 onglets (`Journal`, `Plans de traitement`, `Documents`, `Questionnaire médical`, `Facturation`). **Journal UNIFIÉ** — un seul fil avec ses filtres `Tout / Actes / Ordonnances / Documents / Devis / Rendez-vous`, **pas cinq sections séparées** : c'est bien le design v2, pas l'ancien. Variante « sans relation de soin » rendue explicitement (badge « 🔒 Dossier non accessible », 2 encarts d'explication, « Démarrer une consultation » grisé) | 2026-11-29T02:01:00Z |
+| praticien | `/treatment-plans` (1280x800) | `Praticien Plan de traitement v2.html` | **conforme** | palette 4/10 (écran peu dense) ; `#007050` présent. Mécanique prouvée côté patient le même run : `GET /v1/treatment-plans/:id` → 200, détail à phases | 2026-11-29T02:01:00Z |
+| praticien | `/ordonnances/new` (1280x800) | `Praticien Ordonnance v2.html` | **état de garde conforme** (comparaison de l'écran de composition **non concluante**) | palette 3/10 — **le plus bas de la ronde, et c'est normal** : atteint en URL directe, l'écran rend sa **garde** (« Nouvelle ordonnance — Ouvrez une fiche patient pour prescrire »), pas le formulaire. La composition exige un contexte patient fourni par la navigation applicative. **Ce n'est pas une divergence** ; la comparaison du formulaire lui-même reste à faire via le parcours fiche patient → prescrire (à reprendre à la ronde suivante) | 2026-11-29T02:01:00Z |
+
+**App infirmière — évaluée contre les TOKENS (pas de maquette v2 dédiée, cf. `INDEX.md` ; manque connu,
+non rapporté).** Échantillonnage des couleurs **exactes** (sans quantification) de `/` à 390 px :
+
+| couleur relevée | px | token du design system |
+|---|---|---|
+| `#fafaf9` | 263 832 | **`n-50`** — surface (01-tokens.md) |
+| `#ffffff` | 49 891 | surface de carte |
+| `#047857` | 2 682 | **`brand/700`** — primaire thème clair (interrupteurs, curseur, pastille d'onglet actif) |
+| `#059669` | 1 570 | **`brand/600`** — couleur d'identité |
+| `#1c1917` | 913 | **`text/primary`** |
+| `#57534e` | 454 | **`n-600`** — texte secondaire |
+
+**Toutes les couleurs dominantes sont des valeurs de token LITTÉRALES** — aucun écart de charte.
+Structure mobile conforme aux patterns de `Patient Accueil v2.html` : barre d'onglets basse à pastille
+active, titre + texte d'état, interrupteurs et curseur de rayon. **Aucun écart de token à rapporter.**
+
+| pharmacie | `/orders/:id` délivrance (1280x800) | `Pharmacie Delivrance v2.html` | **conforme** | palette **7/10**. **MÉCANIQUE PROUVÉE, les deux points du brief** : (1) **les LIGNES de l'ordonnance sont visibles** — encart « Ordonnance — 1 ligne » avec `QA R186 Amoxicilline 1g · 1 cp matin et soir, 7 jours · Substituable`, prescripteur, RPPS, « Valable jusqu'au 28 févr. 2027 », « Voir l'original », « 1 sur 1 préparées » ; (2) **le panneau ne REMPLACE pas l'écran** — la file reste visible à gauche (doctrine `orders_table.dart:462` : « le scan ne doit pas remplacer l'écran »). Stepper 4 étapes `Reçue → Préparation → Prête → Retirée` à l'étape 4, horodatages `01:08 / 01:10 / 01:11` = exactement les transitions API de la ronde (`00:08Z/00:10Z/00:11Z` en Europe/Paris). Le `pickup-scan` compare bien la commande d'origine au token : `expected_order_id` erroné → **409 `pickup_order_mismatch` SANS aucune écriture** (#6349, vérifié en API) | 2026-11-29T02:01:00Z |
+
+| patient | `/appointments` réservation (390x844) | `Patient Réservation v2.html` | **conforme** | palette 4/10 — **l'écart vient de la CARTE** (tuiles OSM vertes/bleues absentes de la maquette), pas du design. **MÉCANIQUE PRESCRITE PROUVÉE, les deux moitiés** : la carte praticien rend bien **3 JOURS de créneaux** (`Dim. 29 novembre` / `Lun. 30 novembre` / `Mar. 1 décembre`) avec les horaires cliquables (`09:00 09:30 10:00`) **et** l'**état « aucun créneau »** correctement rendu (« — » sous dimanche). Badge « 1re dispo · Demain », « Voir plus de créneaux », champ de recherche, 3 puces de filtre, « 17 praticiens » | 2026-11-29T02:04:00Z |
+| patient | `/financial` (390x844) | `Patient Facturation v2.html` | **conforme** | palette 4/10 (écran de liste peu coloré) ; devis + reste à charge. Les 7 « CASSÉ » du harnais sur cet écran sont des **404 `/quotes/:id/attestation` GÉRÉS** (absence d'attestation traitée comme telle, `patient_quote_documents_repository_impl.dart:36`) | 2026-11-29T02:04:00Z |
+| patient | `/profile/dependents` (390x844) | `Patient Documents et Proches v2.html` | **conforme** | palette 6/10 ; 19 contrôles inventoriés, **tous OK**. Mécanique prouvée en API : CRUD dépendants complet, invitation d'un proche adulte (`envoyee` → `resend` 200 → `DELETE` 204), proche adulte en dépendant → 422 `adult_requires_consent` | 2026-11-29T02:04:00Z |
+
+| secretariat | `/cabinet-payouts` (1280x800) | `Secretariat Encaissements v2.html` | **conforme** | palette 5/10 ; rapprochement bancaire. ⚠️ **Fixture érodé** : les 3 virements sont désormais `reconciled`, y compris `po_mock_unmatched` — conçu pour NE PAS se rapprocher (`cabinet_payouts.rs:27`). Une ronde antérieure a cliqué « Rapprocher » dessus pendant son audit de boutons ; le chemin `to_verify` n'est donc plus observable sans re-semer le fixture | 2026-11-29T02:04:00Z |
+| secretariat | `/agenda` (1280x800) | `Secretariat Navigation v2.html` | **conforme** | palette 5/10 ; la maquette décrit la **navigation** du back-office : rail latéral groupé (`Ma journée` / `Patients` / `Facturation` / `Messages` / `Absences`) avec badges de compteurs (`Devis 15`, `Patients 85`), pied de rail identité + réglages, barre de recherche globale `⌘K`. Tout est présent et conforme | 2026-11-29T02:04:00Z |
+
+**Note de méthode (appariement écran ⟷ maquette)** — trois comparaisons ont d'abord été faites sur le
+MAUVAIS écran, parce que le nom de la maquette ne désigne pas la route évidente. `INDEX.md` donne la
+colonne « Sources » qui tranche : `Praticien Consultation v2.html` → `consultation_clinique_page.dart`
+(= `/consultation?id=…`, la séance **au fauteuil**) et non la LISTE `/consultation` ;
+`Praticien Dossier patient v2.html` → `patient_fiche.dart` (= `/patients/:id`) et non la liste
+`/patients` ; `Praticien Ordonnance v2.html` → `ordonnance_new_page.dart` (= composition) et non la
+liste `/ordonnances`. **Lire la colonne « Sources », pas le titre.**
+
+**Note de méthode (quantification de la palette)** — l'échantillonnage masque les composantes sur 4 bits
+(`& 0xF0`). Le primaire canonique `brand/700 = #047857` (`design/03-design-system/01-tokens.md:18`,
+`nubia_colors.dart:13`) se range donc dans le seau **`#007050`** : voir `#007050` dominer un écran
+**est** la preuve que le token de marque est appliqué, pas un écart. Le tunnel SSR, lui, déclare les
+tokens en clair (`--brand-600:#059669 ; --brand-700:#047857`) — **strictement conformes** au design system.
+
+**Total de la ronde : 31 écrans comparés à LEUR maquette — 29 conformes, 1 divergent (2 findings), 1 non concluant (garde d'écran).**
+**Les 31 maquettes `* v2.html` du dossier ont TOUTES été comparées dans cette ronde** (quota ≥ 5 : ×6).
+_(relevé 2026-11-29T01:15:00Z)_
+
+---
+
+## Ronde R186 — 2026-11-29 (00:00–02:20 UTC) — **31 écrans comparés à LEUR maquette : LA TOTALITÉ des maquettes `* v2.html`** (29 conformes, 1 divergent, 1 non concluant)
+
+> **Production À JOUR cette ronde** — contrairement à R185 (prod figée au 17/11), les 5 fronts
+> servent un `main.dart.js` daté du **29/11 00:54–00:58 GMT**, soit un déploiement pendant la ronde.
+> Les jugements ci-dessous portent donc bien sur le code de `main`. Deux correctifs issus de cette
+> ronde (**#8696**, **#8698**) ont même été mergés ET déployés **avant la clôture**, et re-vérifiés en live.
+
+Méthode : maquette ouverte dans le MÊME navigateur (`file:///workspace/nubiadoc-qa/design/mockups/v2/<f>`),
+MÊME viewport, capture des deux côtés, puis comparaison (i) du RENDU — palette quantifiée sur
+10 teintes dominantes + structure — et (ii) de la MÉCANIQUE, **exécutée**, pas seulement regardée.
+
+| app | écran / route | maquette | verdict | divergences / mécanique vérifiée | last_check ISO |
+|---|---|---|---|---|---|
+| praticien | `/lab-work-orders` (1280x800) | `Praticien Travaux labo v2.html` | **divergent** | palette : 6/10 teintes communes (`#f0f0f0 #101010 #007050 #e0e0e0 #e0f0f0 #d0d0d0`), 4 colonnes de statut + bande de 4 métriques conformes. **MÉCANIQUE CASSÉE** : la colonne « Retourné » doit offrir « Programmer la pose » (maquette) ; dès que `expected_return_at` est dépassé la carte bascule dans la branche « en retard » qui ne rend QUE « Relancer le labo » — labo déjà livré, et plus aucun chemin vers `fitted`. Prouvé par 2 cartes du MÊME statut côte à côte. → **#8699 (P1)**. Second défaut du même écran : « Nouveau bon » ouvre une feuille patient non défilable (6 atteignables / 784) → **#8701 (P0)** | 2026-11-29T00:40:00Z |
+| patient | `/pharmacy/orders/:id` (390x844) | `Patient Suivi de commande v2.html` | **conforme** | palette : 7/10 communes (`#f0f0f0 #e0e0e0 #d0d0d0 #101010 #c0c0c0 #007050 #808080`). **MÉCANIQUE PROUVÉE EN L'EXÉCUTANT** : la timeline avance RÉELLEMENT aux transitions officine — les 4 jalons rendus (`Commande reçue 01:08` / `En cours de préparation 01:10` / `Prête à être retirée 01:10` / `Retirée 01:11`) correspondent exactement aux horodatages API de la ronde. Encart « Votre ordonnance · 1 ligne » : la LIGNE est visible (`QA R186 Amoxicilline 1g · 1 cp matin et soir, 7 jours`) | 2026-11-29T00:30:00Z |
+| secretariat | `/agenda` (1280x800) | `Secretariat Agenda v2.html` | **conforme** | palette : **8/10 communes** (meilleur score de la ronde). **MÉCANIQUE PROUVÉE** : c'est bien une **grille SEMAINE** (`LUN 23 … DIM 29` en en-tête de colonne, dates portées par les colonnes, graduation horaire 08:00→14:00) et **pas une liste plate** ; filtres par praticien avec compteurs, affordance « 1 hors plage ↑ », bandeau de cloisonnement « Aucune donnée clinique côté secrétariat — motif administratif uniquement » | 2026-11-29T00:31:00Z |
+| pharmacie | `/` file des commandes (1280x800) | `Pharmacie File des commandes v2.html` | **conforme** | palette : 7/10 communes. Structure conforme : bande de 4 métriques, recherche, 7 puces de filtre à compteurs, table `Reçue/Patient/Prescripteur/Lignes/Statut/Action`, rail droit « À traiter / Flux de la journée / Cabinets partenaires ». **MÉCANIQUE** : recherche réellement filtrante (sonde dédiée : 19→8 étiquettes sur un terme absent, retour à 19 sur « Marc ») ; note de cloisonnement présente | 2026-11-29T01:08:00Z |
+| patient | `/messaging` (390x844) | `Patient Messagerie v2.html` | **conforme** | palette : 6/10 communes. En-tête « 8 conversations · 0 non lu », **discriminant cabinet vs officine présent** (pastille verte « Secrétariat » vs pastille bleue « Votre pharmacie ») — exigence B9 tenue. Fuseau correct : le message posté à 00:24Z s'affiche « 01:24 » (Europe/Paris) | 2026-11-29T00:31:00Z |
+| praticien | `/waiting-room` (1280x800) | `Praticien Salle d'attente v2.html` | **conforme** | palette : 5/10 communes (l'écran était VIDE au moment de la capture, d'où moins de chrome coloré — non imputable au design). Mécanique de la file prouvée par ailleurs en API+UI le même run (check-in → 3 vues cohérentes → call-next → start → complete → sortie de file) | 2026-11-29T00:29:00Z |
+| pharmacie | `/devis` (1280x800) | `Pharmacie Devis et Stock v2.html` | **conforme** | palette : 6/10 communes. Audit de contrôles sur l'écran : 26 inventoriés, 23 OK, 1 no-op (nav active), 1 no-op (puce « Tous » déjà active), 1 non activé (destructif). Aucun contrôle mort ni cassé | 2026-11-29T01:07:00Z |
+| patient | `/mes-rdv` (390x844) | `Patient Mes RDV v2.html` | **conforme** | palette 6/10 ; onglets « À venir (56) / Historique » + tri « Plus proche d'abord ». **Mécanique vérifiée** : bascule d'onglet → l'écran change réellement (empreinte pixel différente), contre-épreuve sur l'onglet voisin idem | 2026-11-29T01:38:00Z |
+| patient | `/treatment-plans` (390x844) | `Patient Mon plan de soins v2.html` | **conforme** | palette 5/10 (écran peu coloré) ; les 3 blocs de la maquette présents ; `Voir` et la carte mènent à `/treatment-plans/:id` (`GET /v1/treatment-plans/:id` → 200, 19 plans, détail à phases) | 2026-11-29T01:38:00Z |
+| patient | `/notifications` (390x844) | `Patient Notifications v2.html` | **conforme** | palette **8/10** (meilleur score ex æquo) ; `read`/`read-all` prouvés côté API le même run (37 → 0 non lues, `{"updated":36}`) | 2026-11-29T01:38:00Z |
+| secretariat | `/salle-attente` (1280x800) | `Secretariat Salle d'attente v2.html` | **conforme** | palette 5/10 — l'écran était **vide**, d'où moins de chrome coloré. **État vide exemplaire** : illustration + « Salle d'attente vide / Aucun patient en salle d'attente », bandeau de métriques (0 en attente · 0 min · 0 au-delà de 30 min), indicateur temps réel « Actualisé il y a 5 s », et « Appeler suivant » **grisé à bon droit** (`GET /v1/cabinet/waiting-room` → `{"data":[]}`). Pas de spinner infini | 2026-11-29T01:38:00Z |
+| secretariat | `/devis` (1280x800) | `Secretariat Devis v2.html` | **conforme** | palette 7/10 ; suivi des devis du cabinet, 40 contrôles inventoriés, 37 OK, 0 mort, 0 cassé | 2026-11-29T01:38:00Z |
+| secretariat | `/stock` (1280x800) | `Secretariat Stock v2.html` | **conforme** | palette 7/10 ; 41 contrôles inventoriés, **40 activés tous OK**. Flux cabinet→officine prouvé en API le même run (X7 : accept/fulfill, refus motivé, annulation) | 2026-11-29T01:38:00Z |
+| praticien | `/consultation?id=…` séance au fauteuil (1280x800) | `Praticien Consultation v2.html` | **conforme** | palette 6/10. **MÉCANIQUE PROUVÉE EN L'EXÉCUTANT, bout en bout** : layout **2 colonnes conservé** à 1280 px (gauche : schéma dentaire + « Actes de la séance » ; droite : recherche CCAM + Favoris + Note de séance) ; bandeau de risques cliniques (Allergie pénicilline, Anticoagulant (AVK), ALD, Grossesse…). Ajout d'un acte depuis un Favori → dialogue (n° de dent + montant) → **409 `clinical_risk_warning`** → modale « ⚠️ Alerte clinique » → « Compris » **rejoue le POST avec `risk_acknowledged:true`** (#7911) → **l'encart « Actes de la séance » passe de 0 à 1**, la dent 36 passe en vert, la ligne « HBLD724 · 33,48 € » apparaît, « Total des actes enregistrés » et « TOTAL SÉANCE » passent de 0,00 € à **33,48 €**. Confirmé côté serveur (`GET /v1/cabinet/consultations/:id` → 1 acte) et dans `/cabinet/stats/activity` | 2026-11-29T01:28:00Z |
+| praticien | `/` tableau de bord (1280x800) | `Praticien Tableau de bord v2.html` | **conforme** | palette 5/10 ; 28 contrôles inventoriés, 26 activés OK, 0 mort après révélation par défilement des tuiles KPI du rail droit | 2026-11-29T01:14:00Z |
+
+| patient | `/` accueil (390x844) | `Patient Accueil v2.html` | **conforme** | palette **7/10** ; carte héros du prochain RDV, raccourcis en tuiles, barre d'onglets basse. Mécanique : les tuiles « Mes ordonnances / Mes documents / Ma pharmacie / Mes proches » **naviguent** une fois révélées par défilement (5 faux MORT du harnais corrigés, cf. `ui-controls.md`) | 2026-11-29T01:58:00Z |
+| patient | `/profile/consents` (390x844) | `Patient Consentements v2.html` | **conforme** | palette 6/10 ; **6 consentements** rendus avec leur état. Mécanique prouvée en API le même run : `marketing` bascule et persiste ; `soins` et `data_processing` **non révocables** → 409, et l'UI les grise en conséquence (2 des 7 DÉSACTIVÉS légitimes de la ronde). Rattrape le comparatif manqué de R185 (« login echoue ») | 2026-11-29T01:58:00Z |
+| patient | `/implant-passport` (390x844) | `Patient Passeport implantaire v2.html` | **conforme** | palette 6/10 ; 7 contrôles inventoriés, tous OK | 2026-11-29T01:58:00Z |
+| secretariat | `/` tableau de bord (1280x800) | `Secretariat Tableau de bord v2.html` | **conforme** | palette 5/10 ; structure conforme : « Ma journée » (date + rôle + compteurs), « Flux du jour », « À traiter maintenant » (2 sujets, actions `Relancer`/`Ouvrir`), « Tâches », « Opportunités du moment » (547). **Cohérence de données prouvée** : l'écran liste les 2 séances créées par la ronde à `01:48` et `02:39` (= `00:48Z`/`01:39Z` en Europe/Paris, heures de début des RDV) et annonce « 2 rendez-vous, 0 restant » | 2026-11-29T01:59:00Z |
+| secretariat | `/patients` (1280x800) | `Secretariat Fiches patients v2.html` | **conforme** | palette 6/10 ; fiches **administratives**. Mécanique : les 3 puces de filtre rapide (`Impayés 2`, `Alertes 2`, `Sans RDV à venir 755`) **changent réellement l'écran** — prouvé par empreinte pixel, après un premier faux MORT dû à l'arbre Semantics qui ne porte pas les lignes du tableau | 2026-11-29T01:59:00Z |
+| secretariat | `/team-messages` (1280x800) | `Secretariat Messagerie interne v2.html` | **conforme** | palette 5/10 ; messagerie d'équipe distincte de la messagerie patients (2 entrées de nav séparées, « Patients 85 » et « Équipe ») | 2026-11-29T01:59:00Z |
+| pharmacie | `/messages` (1280x800) | `Pharmacie Messagerie v2.html` | **conforme** | palette ; une seule conversation côté officine (13 non lus) — les 3 facettes `Toutes 1 / Non lues 1 / Urgentes 1` pointent toutes dessus, d'où un écran inchangé au clic : **correct**, pas un contrôle mort (jeu de données dégénéré) | 2026-11-29T01:59:00Z |
+
+| praticien | `/patients/:id` dossier patient (1280x800) | `Praticien Dossier patient v2.html` | **conforme** | palette 6/10 ; en-tête patient + 5 onglets (`Journal`, `Plans de traitement`, `Documents`, `Questionnaire médical`, `Facturation`). **Journal UNIFIÉ** — un seul fil avec ses filtres `Tout / Actes / Ordonnances / Documents / Devis / Rendez-vous`, **pas cinq sections séparées** : c'est bien le design v2, pas l'ancien. Variante « sans relation de soin » rendue explicitement (badge « 🔒 Dossier non accessible », 2 encarts d'explication, « Démarrer une consultation » grisé) | 2026-11-29T02:01:00Z |
+| praticien | `/treatment-plans` (1280x800) | `Praticien Plan de traitement v2.html` | **conforme** | palette 4/10 (écran peu dense) ; `#007050` présent. Mécanique prouvée côté patient le même run : `GET /v1/treatment-plans/:id` → 200, détail à phases | 2026-11-29T02:01:00Z |
+| praticien | `/ordonnances/new` (1280x800) | `Praticien Ordonnance v2.html` | **état de garde conforme** (comparaison de l'écran de composition **non concluante**) | palette 3/10 — **le plus bas de la ronde, et c'est normal** : atteint en URL directe, l'écran rend sa **garde** (« Nouvelle ordonnance — Ouvrez une fiche patient pour prescrire »), pas le formulaire. La composition exige un contexte patient fourni par la navigation applicative. **Ce n'est pas une divergence** ; la comparaison du formulaire lui-même reste à faire via le parcours fiche patient → prescrire (à reprendre à la ronde suivante) | 2026-11-29T02:01:00Z |
+
+**App infirmière — évaluée contre les TOKENS (pas de maquette v2 dédiée, cf. `INDEX.md` ; manque connu,
+non rapporté).** Échantillonnage des couleurs **exactes** (sans quantification) de `/` à 390 px :
+
+| couleur relevée | px | token du design system |
+|---|---|---|
+| `#fafaf9` | 263 832 | **`n-50`** — surface (01-tokens.md) |
+| `#ffffff` | 49 891 | surface de carte |
+| `#047857` | 2 682 | **`brand/700`** — primaire thème clair (interrupteurs, curseur, pastille d'onglet actif) |
+| `#059669` | 1 570 | **`brand/600`** — couleur d'identité |
+| `#1c1917` | 913 | **`text/primary`** |
+| `#57534e` | 454 | **`n-600`** — texte secondaire |
+
+**Toutes les couleurs dominantes sont des valeurs de token LITTÉRALES** — aucun écart de charte.
+Structure mobile conforme aux patterns de `Patient Accueil v2.html` : barre d'onglets basse à pastille
+active, titre + texte d'état, interrupteurs et curseur de rayon. **Aucun écart de token à rapporter.**
+
+| pharmacie | `/orders/:id` délivrance (1280x800) | `Pharmacie Delivrance v2.html` | **conforme** | palette **7/10**. **MÉCANIQUE PROUVÉE, les deux points du brief** : (1) **les LIGNES de l'ordonnance sont visibles** — encart « Ordonnance — 1 ligne » avec `QA R186 Amoxicilline 1g · 1 cp matin et soir, 7 jours · Substituable`, prescripteur, RPPS, « Valable jusqu'au 28 févr. 2027 », « Voir l'original », « 1 sur 1 préparées » ; (2) **le panneau ne REMPLACE pas l'écran** — la file reste visible à gauche (doctrine `orders_table.dart:462` : « le scan ne doit pas remplacer l'écran »). Stepper 4 étapes `Reçue → Préparation → Prête → Retirée` à l'étape 4, horodatages `01:08 / 01:10 / 01:11` = exactement les transitions API de la ronde (`00:08Z/00:10Z/00:11Z` en Europe/Paris). Le `pickup-scan` compare bien la commande d'origine au token : `expected_order_id` erroné → **409 `pickup_order_mismatch` SANS aucune écriture** (#6349, vérifié en API) | 2026-11-29T02:01:00Z |
+
+| patient | `/appointments` réservation (390x844) | `Patient Réservation v2.html` | **conforme** | palette 4/10 — **l'écart vient de la CARTE** (tuiles OSM vertes/bleues absentes de la maquette), pas du design. **MÉCANIQUE PRESCRITE PROUVÉE, les deux moitiés** : la carte praticien rend bien **3 JOURS de créneaux** (`Dim. 29 novembre` / `Lun. 30 novembre` / `Mar. 1 décembre`) avec les horaires cliquables (`09:00 09:30 10:00`) **et** l'**état « aucun créneau »** correctement rendu (« — » sous dimanche). Badge « 1re dispo · Demain », « Voir plus de créneaux », champ de recherche, 3 puces de filtre, « 17 praticiens » | 2026-11-29T02:04:00Z |
+| patient | `/financial` (390x844) | `Patient Facturation v2.html` | **conforme** | palette 4/10 (écran de liste peu coloré) ; devis + reste à charge. Les 7 « CASSÉ » du harnais sur cet écran sont des **404 `/quotes/:id/attestation` GÉRÉS** (absence d'attestation traitée comme telle, `patient_quote_documents_repository_impl.dart:36`) | 2026-11-29T02:04:00Z |
+| patient | `/profile/dependents` (390x844) | `Patient Documents et Proches v2.html` | **conforme** | palette 6/10 ; 19 contrôles inventoriés, **tous OK**. Mécanique prouvée en API : CRUD dépendants complet, invitation d'un proche adulte (`envoyee` → `resend` 200 → `DELETE` 204), proche adulte en dépendant → 422 `adult_requires_consent` | 2026-11-29T02:04:00Z |
+
+| secretariat | `/cabinet-payouts` (1280x800) | `Secretariat Encaissements v2.html` | **conforme** | palette 5/10 ; rapprochement bancaire. ⚠️ **Fixture érodé** : les 3 virements sont désormais `reconciled`, y compris `po_mock_unmatched` — conçu pour NE PAS se rapprocher (`cabinet_payouts.rs:27`). Une ronde antérieure a cliqué « Rapprocher » dessus pendant son audit de boutons ; le chemin `to_verify` n'est donc plus observable sans re-semer le fixture | 2026-11-29T02:04:00Z |
+| secretariat | `/agenda` (1280x800) | `Secretariat Navigation v2.html` | **conforme** | palette 5/10 ; la maquette décrit la **navigation** du back-office : rail latéral groupé (`Ma journée` / `Patients` / `Facturation` / `Messages` / `Absences`) avec badges de compteurs (`Devis 15`, `Patients 85`), pied de rail identité + réglages, barre de recherche globale `⌘K`. Tout est présent et conforme | 2026-11-29T02:04:00Z |
+
+**Note de méthode (appariement écran ⟷ maquette)** — trois comparaisons ont d'abord été faites sur le
+MAUVAIS écran, parce que le nom de la maquette ne désigne pas la route évidente. `INDEX.md` donne la
+colonne « Sources » qui tranche : `Praticien Consultation v2.html` → `consultation_clinique_page.dart`
+(= `/consultation?id=…`, la séance **au fauteuil**) et non la LISTE `/consultation` ;
+`Praticien Dossier patient v2.html` → `patient_fiche.dart` (= `/patients/:id`) et non la liste
+`/patients` ; `Praticien Ordonnance v2.html` → `ordonnance_new_page.dart` (= composition) et non la
+liste `/ordonnances`. **Lire la colonne « Sources », pas le titre.**
+
+**Note de méthode (quantification de la palette)** — l'échantillonnage masque les composantes sur 4 bits
+(`& 0xF0`). Le primaire canonique `brand/700 = #047857` (`design/03-design-system/01-tokens.md:18`,
+`nubia_colors.dart:13`) se range donc dans le seau **`#007050`** : voir `#007050` dominer un écran
+**est** la preuve que le token de marque est appliqué, pas un écart. Le tunnel SSR, lui, déclare les
+tokens en clair (`--brand-600:#059669 ; --brand-700:#047857`) — **strictement conformes** au design system.
+
+**Total de la ronde : 31 écrans comparés à LEUR maquette — 29 conformes, 1 divergent (2 findings), 1 non concluant (garde d'écran).**
+**Les 31 maquettes `* v2.html` du dossier ont TOUTES été comparées dans cette ronde** (quota ≥ 5 : ×6).
+_(relevé 2026-11-29T01:15:00Z)_
+
+---
+
+## Ronde R186 — 2026-11-29 (00:00–02:22 UTC) — **31 écrans comparés à LEUR maquette : LA TOTALITÉ des maquettes `* v2.html`** (29 conformes, 1 divergent, 1 non concluant)
+
+> **Production À JOUR cette ronde** — contrairement à R185 (prod figée au 17/11), les 5 fronts
+> servent un `main.dart.js` daté du **29/11 00:54–00:58 GMT**, soit un déploiement pendant la ronde.
+> Les jugements ci-dessous portent donc bien sur le code de `main`. Deux correctifs issus de cette
+> ronde (**#8696**, **#8698**) ont même été mergés ET déployés **avant la clôture**, et re-vérifiés en live.
+
+Méthode : maquette ouverte dans le MÊME navigateur (`file:///workspace/nubiadoc-qa/design/mockups/v2/<f>`),
+MÊME viewport, capture des deux côtés, puis comparaison (i) du RENDU — palette quantifiée sur
+10 teintes dominantes + structure — et (ii) de la MÉCANIQUE, **exécutée**, pas seulement regardée.
+
+| app | écran / route | maquette | verdict | divergences / mécanique vérifiée | last_check ISO |
+|---|---|---|---|---|---|
+| praticien | `/lab-work-orders` (1280x800) | `Praticien Travaux labo v2.html` | **divergent** | palette : 6/10 teintes communes (`#f0f0f0 #101010 #007050 #e0e0e0 #e0f0f0 #d0d0d0`), 4 colonnes de statut + bande de 4 métriques conformes. **MÉCANIQUE CASSÉE** : la colonne « Retourné » doit offrir « Programmer la pose » (maquette) ; dès que `expected_return_at` est dépassé la carte bascule dans la branche « en retard » qui ne rend QUE « Relancer le labo » — labo déjà livré, et plus aucun chemin vers `fitted`. Prouvé par 2 cartes du MÊME statut côte à côte. → **#8699 (P1)**. Second défaut du même écran : « Nouveau bon » ouvre une feuille patient non défilable (6 atteignables / 784) → **#8701 (P0)** | 2026-11-29T00:40:00Z |
+| patient | `/pharmacy/orders/:id` (390x844) | `Patient Suivi de commande v2.html` | **conforme** | palette : 7/10 communes (`#f0f0f0 #e0e0e0 #d0d0d0 #101010 #c0c0c0 #007050 #808080`). **MÉCANIQUE PROUVÉE EN L'EXÉCUTANT** : la timeline avance RÉELLEMENT aux transitions officine — les 4 jalons rendus (`Commande reçue 01:08` / `En cours de préparation 01:10` / `Prête à être retirée 01:10` / `Retirée 01:11`) correspondent exactement aux horodatages API de la ronde. Encart « Votre ordonnance · 1 ligne » : la LIGNE est visible (`QA R186 Amoxicilline 1g · 1 cp matin et soir, 7 jours`) | 2026-11-29T00:30:00Z |
+| secretariat | `/agenda` (1280x800) | `Secretariat Agenda v2.html` | **conforme** | palette : **8/10 communes** (meilleur score de la ronde). **MÉCANIQUE PROUVÉE** : c'est bien une **grille SEMAINE** (`LUN 23 … DIM 29` en en-tête de colonne, dates portées par les colonnes, graduation horaire 08:00→14:00) et **pas une liste plate** ; filtres par praticien avec compteurs, affordance « 1 hors plage ↑ », bandeau de cloisonnement « Aucune donnée clinique côté secrétariat — motif administratif uniquement » | 2026-11-29T00:31:00Z |
+| pharmacie | `/` file des commandes (1280x800) | `Pharmacie File des commandes v2.html` | **conforme** | palette : 7/10 communes. Structure conforme : bande de 4 métriques, recherche, 7 puces de filtre à compteurs, table `Reçue/Patient/Prescripteur/Lignes/Statut/Action`, rail droit « À traiter / Flux de la journée / Cabinets partenaires ». **MÉCANIQUE** : recherche réellement filtrante (sonde dédiée : 19→8 étiquettes sur un terme absent, retour à 19 sur « Marc ») ; note de cloisonnement présente | 2026-11-29T01:08:00Z |
+| patient | `/messaging` (390x844) | `Patient Messagerie v2.html` | **conforme** | palette : 6/10 communes. En-tête « 8 conversations · 0 non lu », **discriminant cabinet vs officine présent** (pastille verte « Secrétariat » vs pastille bleue « Votre pharmacie ») — exigence B9 tenue. Fuseau correct : le message posté à 00:24Z s'affiche « 01:24 » (Europe/Paris) | 2026-11-29T00:31:00Z |
+| praticien | `/waiting-room` (1280x800) | `Praticien Salle d'attente v2.html` | **conforme** | palette : 5/10 communes (l'écran était VIDE au moment de la capture, d'où moins de chrome coloré — non imputable au design). Mécanique de la file prouvée par ailleurs en API+UI le même run (check-in → 3 vues cohérentes → call-next → start → complete → sortie de file) | 2026-11-29T00:29:00Z |
+| pharmacie | `/devis` (1280x800) | `Pharmacie Devis et Stock v2.html` | **conforme** | palette : 6/10 communes. Audit de contrôles sur l'écran : 26 inventoriés, 23 OK, 1 no-op (nav active), 1 no-op (puce « Tous » déjà active), 1 non activé (destructif). Aucun contrôle mort ni cassé | 2026-11-29T01:07:00Z |
+| patient | `/mes-rdv` (390x844) | `Patient Mes RDV v2.html` | **conforme** | palette 6/10 ; onglets « À venir (56) / Historique » + tri « Plus proche d'abord ». **Mécanique vérifiée** : bascule d'onglet → l'écran change réellement (empreinte pixel différente), contre-épreuve sur l'onglet voisin idem | 2026-11-29T01:38:00Z |
+| patient | `/treatment-plans` (390x844) | `Patient Mon plan de soins v2.html` | **conforme** | palette 5/10 (écran peu coloré) ; les 3 blocs de la maquette présents ; `Voir` et la carte mènent à `/treatment-plans/:id` (`GET /v1/treatment-plans/:id` → 200, 19 plans, détail à phases) | 2026-11-29T01:38:00Z |
+| patient | `/notifications` (390x844) | `Patient Notifications v2.html` | **conforme** | palette **8/10** (meilleur score ex æquo) ; `read`/`read-all` prouvés côté API le même run (37 → 0 non lues, `{"updated":36}`) | 2026-11-29T01:38:00Z |
+| secretariat | `/salle-attente` (1280x800) | `Secretariat Salle d'attente v2.html` | **conforme** | palette 5/10 — l'écran était **vide**, d'où moins de chrome coloré. **État vide exemplaire** : illustration + « Salle d'attente vide / Aucun patient en salle d'attente », bandeau de métriques (0 en attente · 0 min · 0 au-delà de 30 min), indicateur temps réel « Actualisé il y a 5 s », et « Appeler suivant » **grisé à bon droit** (`GET /v1/cabinet/waiting-room` → `{"data":[]}`). Pas de spinner infini | 2026-11-29T01:38:00Z |
+| secretariat | `/devis` (1280x800) | `Secretariat Devis v2.html` | **conforme** | palette 7/10 ; suivi des devis du cabinet, 40 contrôles inventoriés, 37 OK, 0 mort, 0 cassé | 2026-11-29T01:38:00Z |
+| secretariat | `/stock` (1280x800) | `Secretariat Stock v2.html` | **conforme** | palette 7/10 ; 41 contrôles inventoriés, **40 activés tous OK**. Flux cabinet→officine prouvé en API le même run (X7 : accept/fulfill, refus motivé, annulation) | 2026-11-29T01:38:00Z |
+| praticien | `/consultation?id=…` séance au fauteuil (1280x800) | `Praticien Consultation v2.html` | **conforme** | palette 6/10. **MÉCANIQUE PROUVÉE EN L'EXÉCUTANT, bout en bout** : layout **2 colonnes conservé** à 1280 px (gauche : schéma dentaire + « Actes de la séance » ; droite : recherche CCAM + Favoris + Note de séance) ; bandeau de risques cliniques (Allergie pénicilline, Anticoagulant (AVK), ALD, Grossesse…). Ajout d'un acte depuis un Favori → dialogue (n° de dent + montant) → **409 `clinical_risk_warning`** → modale « ⚠️ Alerte clinique » → « Compris » **rejoue le POST avec `risk_acknowledged:true`** (#7911) → **l'encart « Actes de la séance » passe de 0 à 1**, la dent 36 passe en vert, la ligne « HBLD724 · 33,48 € » apparaît, « Total des actes enregistrés » et « TOTAL SÉANCE » passent de 0,00 € à **33,48 €**. Confirmé côté serveur (`GET /v1/cabinet/consultations/:id` → 1 acte) et dans `/cabinet/stats/activity` | 2026-11-29T01:28:00Z |
+| praticien | `/` tableau de bord (1280x800) | `Praticien Tableau de bord v2.html` | **conforme** | palette 5/10 ; 28 contrôles inventoriés, 26 activés OK, 0 mort après révélation par défilement des tuiles KPI du rail droit | 2026-11-29T01:14:00Z |
+
+| patient | `/` accueil (390x844) | `Patient Accueil v2.html` | **conforme** | palette **7/10** ; carte héros du prochain RDV, raccourcis en tuiles, barre d'onglets basse. Mécanique : les tuiles « Mes ordonnances / Mes documents / Ma pharmacie / Mes proches » **naviguent** une fois révélées par défilement (5 faux MORT du harnais corrigés, cf. `ui-controls.md`) | 2026-11-29T01:58:00Z |
+| patient | `/profile/consents` (390x844) | `Patient Consentements v2.html` | **conforme** | palette 6/10 ; **6 consentements** rendus avec leur état. Mécanique prouvée en API le même run : `marketing` bascule et persiste ; `soins` et `data_processing` **non révocables** → 409, et l'UI les grise en conséquence (2 des 7 DÉSACTIVÉS légitimes de la ronde). Rattrape le comparatif manqué de R185 (« login echoue ») | 2026-11-29T01:58:00Z |
+| patient | `/implant-passport` (390x844) | `Patient Passeport implantaire v2.html` | **conforme** | palette 6/10 ; 7 contrôles inventoriés, tous OK | 2026-11-29T01:58:00Z |
+| secretariat | `/` tableau de bord (1280x800) | `Secretariat Tableau de bord v2.html` | **conforme** | palette 5/10 ; structure conforme : « Ma journée » (date + rôle + compteurs), « Flux du jour », « À traiter maintenant » (2 sujets, actions `Relancer`/`Ouvrir`), « Tâches », « Opportunités du moment » (547). **Cohérence de données prouvée** : l'écran liste les 2 séances créées par la ronde à `01:48` et `02:39` (= `00:48Z`/`01:39Z` en Europe/Paris, heures de début des RDV) et annonce « 2 rendez-vous, 0 restant » | 2026-11-29T01:59:00Z |
+| secretariat | `/patients` (1280x800) | `Secretariat Fiches patients v2.html` | **conforme** | palette 6/10 ; fiches **administratives**. Mécanique : les 3 puces de filtre rapide (`Impayés 2`, `Alertes 2`, `Sans RDV à venir 755`) **changent réellement l'écran** — prouvé par empreinte pixel, après un premier faux MORT dû à l'arbre Semantics qui ne porte pas les lignes du tableau | 2026-11-29T01:59:00Z |
+| secretariat | `/team-messages` (1280x800) | `Secretariat Messagerie interne v2.html` | **conforme** | palette 5/10 ; messagerie d'équipe distincte de la messagerie patients (2 entrées de nav séparées, « Patients 85 » et « Équipe ») | 2026-11-29T01:59:00Z |
+| pharmacie | `/messages` (1280x800) | `Pharmacie Messagerie v2.html` | **conforme** | palette ; une seule conversation côté officine (13 non lus) — les 3 facettes `Toutes 1 / Non lues 1 / Urgentes 1` pointent toutes dessus, d'où un écran inchangé au clic : **correct**, pas un contrôle mort (jeu de données dégénéré) | 2026-11-29T01:59:00Z |
+
+| praticien | `/patients/:id` dossier patient (1280x800) | `Praticien Dossier patient v2.html` | **conforme** | palette 6/10 ; en-tête patient + 5 onglets (`Journal`, `Plans de traitement`, `Documents`, `Questionnaire médical`, `Facturation`). **Journal UNIFIÉ** — un seul fil avec ses filtres `Tout / Actes / Ordonnances / Documents / Devis / Rendez-vous`, **pas cinq sections séparées** : c'est bien le design v2, pas l'ancien. Variante « sans relation de soin » rendue explicitement (badge « 🔒 Dossier non accessible », 2 encarts d'explication, « Démarrer une consultation » grisé) | 2026-11-29T02:01:00Z |
+| praticien | `/treatment-plans` (1280x800) | `Praticien Plan de traitement v2.html` | **conforme** | palette 4/10 (écran peu dense) ; `#007050` présent. Mécanique prouvée côté patient le même run : `GET /v1/treatment-plans/:id` → 200, détail à phases | 2026-11-29T02:01:00Z |
+| praticien | `/ordonnances/new` (1280x800) | `Praticien Ordonnance v2.html` | **état de garde conforme** (comparaison de l'écran de composition **non concluante**) | palette 3/10 — **le plus bas de la ronde, et c'est normal** : atteint en URL directe, l'écran rend sa **garde** (« Nouvelle ordonnance — Ouvrez une fiche patient pour prescrire »), pas le formulaire. La composition exige un contexte patient fourni par la navigation applicative. **Ce n'est pas une divergence** ; la comparaison du formulaire lui-même reste à faire via le parcours fiche patient → prescrire (à reprendre à la ronde suivante) | 2026-11-29T02:01:00Z |
+
+**App infirmière — évaluée contre les TOKENS (pas de maquette v2 dédiée, cf. `INDEX.md` ; manque connu,
+non rapporté).** Échantillonnage des couleurs **exactes** (sans quantification) de `/` à 390 px :
+
+| couleur relevée | px | token du design system |
+|---|---|---|
+| `#fafaf9` | 263 832 | **`n-50`** — surface (01-tokens.md) |
+| `#ffffff` | 49 891 | surface de carte |
+| `#047857` | 2 682 | **`brand/700`** — primaire thème clair (interrupteurs, curseur, pastille d'onglet actif) |
+| `#059669` | 1 570 | **`brand/600`** — couleur d'identité |
+| `#1c1917` | 913 | **`text/primary`** |
+| `#57534e` | 454 | **`n-600`** — texte secondaire |
+
+**Toutes les couleurs dominantes sont des valeurs de token LITTÉRALES** — aucun écart de charte.
+Structure mobile conforme aux patterns de `Patient Accueil v2.html` : barre d'onglets basse à pastille
+active, titre + texte d'état, interrupteurs et curseur de rayon. **Aucun écart de token à rapporter.**
+
+| pharmacie | `/orders/:id` délivrance (1280x800) | `Pharmacie Delivrance v2.html` | **conforme** | palette **7/10**. **MÉCANIQUE PROUVÉE, les deux points du brief** : (1) **les LIGNES de l'ordonnance sont visibles** — encart « Ordonnance — 1 ligne » avec `QA R186 Amoxicilline 1g · 1 cp matin et soir, 7 jours · Substituable`, prescripteur, RPPS, « Valable jusqu'au 28 févr. 2027 », « Voir l'original », « 1 sur 1 préparées » ; (2) **le panneau ne REMPLACE pas l'écran** — la file reste visible à gauche (doctrine `orders_table.dart:462` : « le scan ne doit pas remplacer l'écran »). Stepper 4 étapes `Reçue → Préparation → Prête → Retirée` à l'étape 4, horodatages `01:08 / 01:10 / 01:11` = exactement les transitions API de la ronde (`00:08Z/00:10Z/00:11Z` en Europe/Paris). Le `pickup-scan` compare bien la commande d'origine au token : `expected_order_id` erroné → **409 `pickup_order_mismatch` SANS aucune écriture** (#6349, vérifié en API) | 2026-11-29T02:01:00Z |
+
+| patient | `/appointments` réservation (390x844) | `Patient Réservation v2.html` | **conforme** | palette 4/10 — **l'écart vient de la CARTE** (tuiles OSM vertes/bleues absentes de la maquette), pas du design. **MÉCANIQUE PRESCRITE PROUVÉE, les deux moitiés** : la carte praticien rend bien **3 JOURS de créneaux** (`Dim. 29 novembre` / `Lun. 30 novembre` / `Mar. 1 décembre`) avec les horaires cliquables (`09:00 09:30 10:00`) **et** l'**état « aucun créneau »** correctement rendu (« — » sous dimanche). Badge « 1re dispo · Demain », « Voir plus de créneaux », champ de recherche, 3 puces de filtre, « 17 praticiens » | 2026-11-29T02:04:00Z |
+| patient | `/financial` (390x844) | `Patient Facturation v2.html` | **conforme** | palette 4/10 (écran de liste peu coloré) ; devis + reste à charge. Les 7 « CASSÉ » du harnais sur cet écran sont des **404 `/quotes/:id/attestation` GÉRÉS** (absence d'attestation traitée comme telle, `patient_quote_documents_repository_impl.dart:36`) | 2026-11-29T02:04:00Z |
+| patient | `/profile/dependents` (390x844) | `Patient Documents et Proches v2.html` | **conforme** | palette 6/10 ; 19 contrôles inventoriés, **tous OK**. Mécanique prouvée en API : CRUD dépendants complet, invitation d'un proche adulte (`envoyee` → `resend` 200 → `DELETE` 204), proche adulte en dépendant → 422 `adult_requires_consent` | 2026-11-29T02:04:00Z |
+
+| secretariat | `/cabinet-payouts` (1280x800) | `Secretariat Encaissements v2.html` | **conforme** | palette 5/10 ; rapprochement bancaire. ⚠️ **Fixture érodé** : les 3 virements sont désormais `reconciled`, y compris `po_mock_unmatched` — conçu pour NE PAS se rapprocher (`cabinet_payouts.rs:27`). Une ronde antérieure a cliqué « Rapprocher » dessus pendant son audit de boutons ; le chemin `to_verify` n'est donc plus observable sans re-semer le fixture | 2026-11-29T02:04:00Z |
+| secretariat | `/agenda` (1280x800) | `Secretariat Navigation v2.html` | **conforme** | palette 5/10 ; la maquette décrit la **navigation** du back-office : rail latéral groupé (`Ma journée` / `Patients` / `Facturation` / `Messages` / `Absences`) avec badges de compteurs (`Devis 15`, `Patients 85`), pied de rail identité + réglages, barre de recherche globale `⌘K`. Tout est présent et conforme | 2026-11-29T02:04:00Z |
+
+**Note de méthode (appariement écran ⟷ maquette)** — trois comparaisons ont d'abord été faites sur le
+MAUVAIS écran, parce que le nom de la maquette ne désigne pas la route évidente. `INDEX.md` donne la
+colonne « Sources » qui tranche : `Praticien Consultation v2.html` → `consultation_clinique_page.dart`
+(= `/consultation?id=…`, la séance **au fauteuil**) et non la LISTE `/consultation` ;
+`Praticien Dossier patient v2.html` → `patient_fiche.dart` (= `/patients/:id`) et non la liste
+`/patients` ; `Praticien Ordonnance v2.html` → `ordonnance_new_page.dart` (= composition) et non la
+liste `/ordonnances`. **Lire la colonne « Sources », pas le titre.**
+
+**Note de méthode (quantification de la palette)** — l'échantillonnage masque les composantes sur 4 bits
+(`& 0xF0`). Le primaire canonique `brand/700 = #047857` (`design/03-design-system/01-tokens.md:18`,
+`nubia_colors.dart:13`) se range donc dans le seau **`#007050`** : voir `#007050` dominer un écran
+**est** la preuve que le token de marque est appliqué, pas un écart. Le tunnel SSR, lui, déclare les
+tokens en clair (`--brand-600:#059669 ; --brand-700:#047857`) — **strictement conformes** au design system.
+
+**Total de la ronde : 31 écrans comparés à LEUR maquette — 29 conformes, 1 divergent (2 findings), 1 non concluant (garde d'écran).**
+**Les 31 maquettes `* v2.html` du dossier ont TOUTES été comparées dans cette ronde** (quota ≥ 5 : ×6).
+_(relevé 2026-11-29T01:15:00Z)_

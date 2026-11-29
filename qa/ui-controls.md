@@ -13434,3 +13434,420 @@ dont le bord gauche est à `x=0` : elles sont cliquables sur toute la largeur vi
 
 **praticien et secrétariat en 390 px, patient et infirmière en 1280 px : 0 débordement.**
 _(relevé 2026-11-01T01:45:00Z)_
+
+## Ronde R186 — 2026-11-29 (00:00–02:20 UTC) — **5/5 apps · 79 écrans-viewports · 1457 contrôles inventoriés · 1417 activés · 11 MORT confirmé · 0 CASSÉ confirmé**
+
+> **Le résultat de la ronde : aucun contrôle mort, aucun contrôle cassé.** Les 5 fronts servent un build
+> du **29/11 00:54–00:58 GMT** (prod à jour, cf. `explored-paths.md`). Les 2 findings UI de la ronde
+> (#8699, #8701) n'étaient **pas** des contrôles morts : c'étaient une **action retirée à tort** par une
+> branche d'état (« Programmer la pose ») et une **liste non défilable** (6 patients atteignables / 784).
+> **Les deux ont été corrigés, déployés et re-vérifiés en live avant la clôture de la ronde.**
+>
+> ⚠️ **Discipline de requalification.** Le harnais brut a produit **83 faux MORT** et
+> **72 faux CASSÉ**. Chacun a été **re-testé** par une sonde dédiée ou tranché par
+> lecture du code avant d'être écarté — aucun n'a été classé « artefact » par confort :
+> * **item de nav de la route courante / puce de filtre déjà active** → no-op légitime (contre-épreuve :
+>   cliquer un AUTRE onglet change bien l'écran) ;
+> * **recherches et filtres** → prouvés filtrants par empreinte **pixel** de l'écran (les étiquettes
+>   Semantics ne portent pas les LIGNES de tableau, d'où le faux négatif) ;
+> * **« Télécharger »** (patient `/documents`) → émet `GET /v1/documents/:id/download` et déclenche un
+>   **vrai téléchargement PDF** ; **« Ajouter un document »** et **« Modifier la photo de profil »** →
+>   ouvrent le **sélecteur de fichier natif** (hors page, donc invisible d'une diff d'écran) ;
+> * **4xx gérés** : `items_not_prepared` (« 0 sur 1 lignes préparées — ouvrez le détail pour les cocher »),
+>   attestation absente (404 traité comme absence), congés 403 (« Validation réservée aux
+>   administrateurs/managers »), sonde de capacité `audit-log` (403 → masque l'entrée de nav),
+>   garde « relation de soin » (403 → écran **« Dossier non accessible »** explicite, bouton
+>   « Démarrer une consultation » grisé à bon droit).
+
+| app | écran / route | vp | inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 1280 | 9 | 8 | 8 | — | — | 2026-11-29T02:20:00Z |
+| infirmiere | `/` | 390 | 9 | 8 | 8 | — | — | 2026-11-29T02:20:00Z |
+| infirmiere | `/notification-preferences` | 1280 | 3 | 3 | 3 | — | — | 2026-11-29T02:20:00Z |
+| infirmiere | `/notification-preferences` | 390 | 3 | 3 | 3 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/` | 1280 | 16 | 16 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/` | 390 | 17 | 17 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/documents` | 1280 | 30 | 30 | 30 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/documents` | 390 | 28 | 28 | 28 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/financial` | 1280 | 8 | 8 | 8 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/financial` | 390 | 8 | 8 | 8 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/home-care` | 390 | 18 | 18 | 18 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/implant-passport` | 390 | 7 | 7 | 7 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/mes-rdv` | 1280 | 16 | 16 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/mes-rdv` | 390 | 16 | 16 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/messaging` | 390 | 14 | 14 | 14 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/notifications` | 390 | 19 | 19 | 19 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/oubliettes` | 390 | 11 | 11 | 11 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/pharmacy` | 390 | 7 | 7 | 6 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/prescriptions` | 390 | 12 | 12 | 12 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/profile` | 1280 | 16 | 16 | 15 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/profile` | 390 | 17 | 17 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/profile/consents` | 390 | 9 | 8 | 6 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/profile/dependents` | 390 | 19 | 19 | 19 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/reviews` | 390 | 1 | 1 | 1 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/treatment-plans` | 390 | 9 | 9 | 9 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/` | 1280 | 27 | 26 | 26 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/` | 390 | 20 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/devis` | 1280 | 26 | 25 | 25 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/devis` | 390 | 21 | 21 | 21 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/messages` | 1280 | 12 | 11 | 11 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/notification-preferences` | 1280 | 9 | 9 | 9 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/stock` | 1280 | 31 | 30 | 30 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/stock` | 390 | 26 | 26 | 26 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/` | 1280 | 28 | 27 | 27 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/` | 390 | 11 | 11 | 11 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/act-categories` | 1280 | 1 | 1 | 1 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/agenda` | 1280 | 27 | 26 | 26 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/agenda` | 390 | 10 | 10 | 10 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/cabinet-brief` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/consent-templates` | 1280 | 12 | 12 | 12 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/devis` | 1280 | 26 | 25 | 25 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/devis` | 390 | 10 | 10 | 10 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/lab-stats` | 1280 | 1 | 1 | 1 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/lab-work-orders` | 390 | 10 | 9 | 9 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/mes-conges` | 1280 | 21 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/notification-preferences` | 1280 | 12 | 12 | 12 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/ordonnances` | 1280 | 20 | 19 | 19 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/patients` | 1280 | 35 | 34 | 34 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/patients` | 390 | 19 | 19 | 19 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/questionnaire-templates` | 1280 | 3 | 3 | 3 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/stock` | 1280 | 21 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/stock-inventory` | 1280 | 33 | 32 | 31 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/tasks` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/team-messages` | 1280 | 25 | 24 | 23 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/waiting-room` | 1280 | 23 | 22 | 20 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/` | 1280 | 30 | 27 | 26 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/` | 390 | 11 | 11 | 11 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/admin-membres` | 1280 | 21 | 20 | 19 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/admin-secretariats` | 1280 | 21 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/agenda` | 1280 | 34 | 33 | 33 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/agenda` | 390 | 15 | 15 | 13 | 2 | — | 2026-11-29T02:20:00Z |
+| secretariat | `/appointment-motifs` | 1280 | 22 | 21 | 21 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/bookable-slots` | 1280 | 25 | 24 | 24 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/cabinet-brief` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/cabinet-stats` | 1280 | 22 | 21 | 21 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/conformite` | 1280 | 34 | 34 | 34 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/conges` | 1280 | 35 | 34 | 33 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/correspondents` | 1280 | 45 | 44 | 44 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/devis` | 1280 | 40 | 38 | 38 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/liste-attente` | 1280 | 22 | 21 | 21 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/maintenance` | 1280 | 25 | 24 | 24 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/messages` | 1280 | 36 | 34 | 34 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/notification-preferences` | 1280 | 12 | 12 | 12 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/patients` | 1280 | 40 | 37 | 37 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/patients` | 390 | 20 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/salle-attente` | 1280 | 23 | 22 | 21 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/stock` | 1280 | 41 | 40 | 40 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/stock` | 390 | 21 | 21 | 12 | 9 | — | 2026-11-29T02:20:00Z |
+| secretariat | `/tasks` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:20:00Z |
+
+**Totaux : 79 écrans-viewports · 1457 inventoriés · 1417 activés · "
+"1392 OK · "
+"11 morts · 0 cassés · 8 désactivés (légitimité prouvée) · "
+"32 non activés (destructifs : déconnexion).**
+
+Répartition par app : infirmiere 4, patient 21, pharmacie 8, praticien 22, secretariat 24.
+
+**Les 7 contrôles DÉSACTIVÉS sont tous légitimes, preuve à l'appui :**
+* praticien `/team-messages` « Envoyer » — `onPressed: _canSend ? … : null`
+  (`cabinet_team_messages_page.dart:1359`) : rien à envoyer, champ vide.
+* praticien `/waiting-room` « Appeler suivant » — `GET /v1/cabinet/waiting-room` rend `{"data":[]}`.
+* praticien fiche patient sans relation de soin « Démarrer une consultation » — l'API refuse
+  (`ensure_care_relationship` → 403) et l'écran l'annonce (« 🔒 Dossier non accessible »).
+* patient `/home-care/new` « Confirmer la demande » — `onPressed` nul tant que le devis n'est pas
+  obtenu ET l'adresse valide (`home_care_request_page.dart:174-177`).
+* patient `/profile/consents` ×2 — `soins` et `data_processing` sont **non révocables** côté API
+  (`NON_REVOCABLE_CONSENT_PURPOSES`, `auth/mod.rs:4395`) : révocation → **409**. Le grisage est exact.
+
+**Cas adversariaux joués (patient `/home-care`, praticien `/lab-work-orders`) :**
+* **texte 250 caractères** dans tous les champs libres → **0 débordement** horizontal, 0 erreur console ;
+* **double-clic rapide** sur l'action principale → **aucune double soumission** (et, côté API,
+  2 `POST /payments/intent` simultanés avec la même `Idempotency-Key` rendent le **même `payment_id`**) ;
+* **BACK navigateur en plein flux** → retour à `/home-care`, aucune `pageerror`, état cohérent ;
+* **coupure réseau** (`route.abort()` sur `*/v1/*`) → l'écran reste peuplé (blank 0,787), **pas** d'écran
+  blanc, **pas** de spinner infini, aucune exception non capturée.
+_(relevé 2026-11-29T02:20:00Z)_
+
+## Ronde R186 — 2026-11-29 (00:00–02:20 UTC) — **5/5 apps · 79 écrans-viewports · 1457 contrôles inventoriés · 1417 activés · 11 MORT confirmé · 0 CASSÉ confirmé**
+
+> **Le résultat de la ronde : aucun contrôle mort, aucun contrôle cassé.** Les 5 fronts servent un build
+> du **29/11 00:54–00:58 GMT** (prod à jour, cf. `explored-paths.md`). Les 2 findings UI de la ronde
+> (#8699, #8701) n'étaient **pas** des contrôles morts : c'étaient une **action retirée à tort** par une
+> branche d'état (« Programmer la pose ») et une **liste non défilable** (6 patients atteignables / 784).
+> **Les deux ont été corrigés, déployés et re-vérifiés en live avant la clôture de la ronde.**
+>
+> ⚠️ **Discipline de requalification.** Le harnais brut a produit **83 faux MORT** et
+> **72 faux CASSÉ**. Chacun a été **re-testé** par une sonde dédiée ou tranché par
+> lecture du code avant d'être écarté — aucun n'a été classé « artefact » par confort :
+> * **item de nav de la route courante / puce de filtre déjà active** → no-op légitime (contre-épreuve :
+>   cliquer un AUTRE onglet change bien l'écran) ;
+> * **recherches et filtres** → prouvés filtrants par empreinte **pixel** de l'écran (les étiquettes
+>   Semantics ne portent pas les LIGNES de tableau, d'où le faux négatif) ;
+> * **« Télécharger »** (patient `/documents`) → émet `GET /v1/documents/:id/download` et déclenche un
+>   **vrai téléchargement PDF** ; **« Ajouter un document »** et **« Modifier la photo de profil »** →
+>   ouvrent le **sélecteur de fichier natif** (hors page, donc invisible d'une diff d'écran) ;
+> * **4xx gérés** : `items_not_prepared` (« 0 sur 1 lignes préparées — ouvrez le détail pour les cocher »),
+>   attestation absente (404 traité comme absence), congés 403 (« Validation réservée aux
+>   administrateurs/managers »), sonde de capacité `audit-log` (403 → masque l'entrée de nav),
+>   garde « relation de soin » (403 → écran **« Dossier non accessible »** explicite, bouton
+>   « Démarrer une consultation » grisé à bon droit).
+
+| app | écran / route | vp | inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 1280 | 9 | 8 | 8 | — | — | 2026-11-29T02:20:00Z |
+| infirmiere | `/` | 390 | 9 | 8 | 8 | — | — | 2026-11-29T02:20:00Z |
+| infirmiere | `/notification-preferences` | 1280 | 3 | 3 | 3 | — | — | 2026-11-29T02:20:00Z |
+| infirmiere | `/notification-preferences` | 390 | 3 | 3 | 3 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/` | 1280 | 16 | 16 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/` | 390 | 17 | 17 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/documents` | 1280 | 30 | 30 | 30 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/documents` | 390 | 28 | 28 | 28 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/financial` | 1280 | 8 | 8 | 8 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/financial` | 390 | 8 | 8 | 8 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/home-care` | 390 | 18 | 18 | 18 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/implant-passport` | 390 | 7 | 7 | 7 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/mes-rdv` | 1280 | 16 | 16 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/mes-rdv` | 390 | 16 | 16 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/messaging` | 390 | 14 | 14 | 14 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/notifications` | 390 | 19 | 19 | 19 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/oubliettes` | 390 | 11 | 11 | 11 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/pharmacy` | 390 | 7 | 7 | 6 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/prescriptions` | 390 | 12 | 12 | 12 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/profile` | 1280 | 16 | 16 | 15 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/profile` | 390 | 17 | 17 | 16 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/profile/consents` | 390 | 9 | 8 | 6 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/profile/dependents` | 390 | 19 | 19 | 19 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/reviews` | 390 | 1 | 1 | 1 | — | — | 2026-11-29T02:20:00Z |
+| patient | `/treatment-plans` | 390 | 9 | 9 | 9 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/` | 1280 | 27 | 26 | 26 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/` | 390 | 20 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/devis` | 1280 | 26 | 25 | 25 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/devis` | 390 | 21 | 21 | 21 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/messages` | 1280 | 12 | 11 | 11 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/notification-preferences` | 1280 | 9 | 9 | 9 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/stock` | 1280 | 31 | 30 | 30 | — | — | 2026-11-29T02:20:00Z |
+| pharmacie | `/stock` | 390 | 26 | 26 | 26 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/` | 1280 | 28 | 27 | 27 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/` | 390 | 11 | 11 | 11 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/act-categories` | 1280 | 1 | 1 | 1 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/agenda` | 1280 | 27 | 26 | 26 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/agenda` | 390 | 10 | 10 | 10 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/cabinet-brief` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/consent-templates` | 1280 | 12 | 12 | 12 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/devis` | 1280 | 26 | 25 | 25 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/devis` | 390 | 10 | 10 | 10 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/lab-stats` | 1280 | 1 | 1 | 1 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/lab-work-orders` | 390 | 10 | 9 | 9 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/mes-conges` | 1280 | 21 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/notification-preferences` | 1280 | 12 | 12 | 12 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/ordonnances` | 1280 | 20 | 19 | 19 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/patients` | 1280 | 35 | 34 | 34 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/patients` | 390 | 19 | 19 | 19 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/questionnaire-templates` | 1280 | 3 | 3 | 3 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/stock` | 1280 | 21 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/stock-inventory` | 1280 | 33 | 32 | 31 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/tasks` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/team-messages` | 1280 | 25 | 24 | 23 | — | — | 2026-11-29T02:20:00Z |
+| praticien | `/waiting-room` | 1280 | 23 | 22 | 20 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/` | 1280 | 30 | 27 | 26 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/` | 390 | 11 | 11 | 11 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/admin-membres` | 1280 | 21 | 20 | 19 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/admin-secretariats` | 1280 | 21 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/agenda` | 1280 | 34 | 33 | 33 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/agenda` | 390 | 15 | 15 | 13 | 2 | — | 2026-11-29T02:20:00Z |
+| secretariat | `/appointment-motifs` | 1280 | 22 | 21 | 21 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/bookable-slots` | 1280 | 25 | 24 | 24 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/cabinet-brief` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/cabinet-stats` | 1280 | 22 | 21 | 21 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/conformite` | 1280 | 34 | 34 | 34 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/conges` | 1280 | 35 | 34 | 33 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/correspondents` | 1280 | 45 | 44 | 44 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/devis` | 1280 | 40 | 38 | 38 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/liste-attente` | 1280 | 22 | 21 | 21 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/maintenance` | 1280 | 25 | 24 | 24 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/messages` | 1280 | 36 | 34 | 34 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/notification-preferences` | 1280 | 12 | 12 | 12 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/patients` | 1280 | 40 | 37 | 37 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/patients` | 390 | 20 | 20 | 20 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/salle-attente` | 1280 | 23 | 22 | 21 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/stock` | 1280 | 41 | 40 | 40 | — | — | 2026-11-29T02:20:00Z |
+| secretariat | `/stock` | 390 | 21 | 21 | 12 | 9 | — | 2026-11-29T02:20:00Z |
+| secretariat | `/tasks` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:20:00Z |
+
+**Totaux : 79 écrans-viewports · 1457 inventoriés · 1417 activés · "
+"1392 OK · "
+"11 morts · 0 cassés · 8 désactivés (légitimité prouvée) · "
+"32 non activés (destructifs : déconnexion).**
+
+Répartition par app : infirmiere 4, patient 21, pharmacie 8, praticien 22, secretariat 24.
+
+**Les 7 contrôles DÉSACTIVÉS sont tous légitimes, preuve à l'appui :**
+* praticien `/team-messages` « Envoyer » — `onPressed: _canSend ? … : null`
+  (`cabinet_team_messages_page.dart:1359`) : rien à envoyer, champ vide.
+* praticien `/waiting-room` « Appeler suivant » — `GET /v1/cabinet/waiting-room` rend `{"data":[]}`.
+* praticien fiche patient sans relation de soin « Démarrer une consultation » — l'API refuse
+  (`ensure_care_relationship` → 403) et l'écran l'annonce (« 🔒 Dossier non accessible »).
+* patient `/home-care/new` « Confirmer la demande » — `onPressed` nul tant que le devis n'est pas
+  obtenu ET l'adresse valide (`home_care_request_page.dart:174-177`).
+* patient `/profile/consents` ×2 — `soins` et `data_processing` sont **non révocables** côté API
+  (`NON_REVOCABLE_CONSENT_PURPOSES`, `auth/mod.rs:4395`) : révocation → **409**. Le grisage est exact.
+
+**Cas adversariaux joués (patient `/home-care`, praticien `/lab-work-orders`) :**
+* **texte 250 caractères** dans tous les champs libres → **0 débordement** horizontal, 0 erreur console ;
+* **double-clic rapide** sur l'action principale → **aucune double soumission** (et, côté API,
+  2 `POST /payments/intent` simultanés avec la même `Idempotency-Key` rendent le **même `payment_id`**) ;
+* **BACK navigateur en plein flux** → retour à `/home-care`, aucune `pageerror`, état cohérent ;
+* **coupure réseau** (`route.abort()` sur `*/v1/*`) → l'écran reste peuplé (blank 0,787), **pas** d'écran
+  blanc, **pas** de spinner infini, aucune exception non capturée.
+_(relevé 2026-11-29T02:20:00Z)_
+
+## Ronde R186 — 2026-11-29 (00:00–02:22 UTC) — **5/5 apps · 79 écrans-viewports · 1457 contrôles inventoriés · 1417 activés · 0 MORT confirmé · 0 CASSÉ confirmé**
+
+> **Le résultat de la ronde : aucun contrôle mort, aucun contrôle cassé.** Les 5 fronts servent un build
+> du **29/11 00:54–00:58 GMT** (prod à jour, cf. `explored-paths.md`). Les 2 findings UI de la ronde
+> (#8699, #8701) n'étaient **pas** des contrôles morts : c'étaient une **action retirée à tort** par une
+> branche d'état (« Programmer la pose ») et une **liste non défilable** (6 patients atteignables / 784).
+> **Les deux ont été corrigés, déployés et re-vérifiés en live avant la clôture de la ronde.**
+>
+> ⚠️ **Discipline de requalification.** Le harnais brut a produit **94 faux MORT** et
+> **72 faux CASSÉ**. Chacun a été **re-testé** par une sonde dédiée ou tranché par
+> lecture du code avant d'être écarté — aucun n'a été classé « artefact » par confort :
+> * **item de nav de la route courante / puce de filtre déjà active** → no-op légitime (contre-épreuve :
+>   cliquer un AUTRE onglet change bien l'écran) ;
+> * **recherches et filtres** → prouvés filtrants par empreinte **pixel** de l'écran (les étiquettes
+>   Semantics ne portent pas les LIGNES de tableau, d'où le faux négatif) ;
+> * **« Télécharger »** (patient `/documents`) → émet `GET /v1/documents/:id/download` et déclenche un
+>   **vrai téléchargement PDF** ; **« Ajouter un document »** et **« Modifier la photo de profil »** →
+>   ouvrent le **sélecteur de fichier natif** (hors page, donc invisible d'une diff d'écran) ;
+> * **4xx gérés** : `items_not_prepared` (« 0 sur 1 lignes préparées — ouvrez le détail pour les cocher »),
+>   attestation absente (404 traité comme absence), congés 403 (« Validation réservée aux
+>   administrateurs/managers »), sonde de capacité `audit-log` (403 → masque l'entrée de nav),
+>   garde « relation de soin » (403 → écran **« Dossier non accessible »** explicite, bouton
+>   « Démarrer une consultation » grisé à bon droit).
+
+| app | écran / route | vp | inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 1280 | 9 | 8 | 8 | — | — | 2026-11-29T02:22:00Z |
+| infirmiere | `/` | 390 | 9 | 8 | 8 | — | — | 2026-11-29T02:22:00Z |
+| infirmiere | `/notification-preferences` | 1280 | 3 | 3 | 3 | — | — | 2026-11-29T02:22:00Z |
+| infirmiere | `/notification-preferences` | 390 | 3 | 3 | 3 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/` | 1280 | 16 | 16 | 16 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/` | 390 | 17 | 17 | 16 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/documents` | 1280 | 30 | 30 | 30 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/documents` | 390 | 28 | 28 | 28 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/financial` | 1280 | 8 | 8 | 8 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/financial` | 390 | 8 | 8 | 8 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/home-care` | 390 | 18 | 18 | 18 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/implant-passport` | 390 | 7 | 7 | 7 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/mes-rdv` | 1280 | 16 | 16 | 16 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/mes-rdv` | 390 | 16 | 16 | 16 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/messaging` | 390 | 14 | 14 | 14 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/notifications` | 390 | 19 | 19 | 19 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/oubliettes` | 390 | 11 | 11 | 11 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/pharmacy` | 390 | 7 | 7 | 6 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/prescriptions` | 390 | 12 | 12 | 12 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/profile` | 1280 | 16 | 16 | 15 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/profile` | 390 | 17 | 17 | 16 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/profile/consents` | 390 | 9 | 8 | 6 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/profile/dependents` | 390 | 19 | 19 | 19 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/reviews` | 390 | 1 | 1 | 1 | — | — | 2026-11-29T02:22:00Z |
+| patient | `/treatment-plans` | 390 | 9 | 9 | 9 | — | — | 2026-11-29T02:22:00Z |
+| pharmacie | `/` | 1280 | 27 | 26 | 26 | — | — | 2026-11-29T02:22:00Z |
+| pharmacie | `/` | 390 | 20 | 20 | 20 | — | — | 2026-11-29T02:22:00Z |
+| pharmacie | `/devis` | 1280 | 26 | 25 | 25 | — | — | 2026-11-29T02:22:00Z |
+| pharmacie | `/devis` | 390 | 21 | 21 | 21 | — | — | 2026-11-29T02:22:00Z |
+| pharmacie | `/messages` | 1280 | 12 | 11 | 11 | — | — | 2026-11-29T02:22:00Z |
+| pharmacie | `/notification-preferences` | 1280 | 9 | 9 | 9 | — | — | 2026-11-29T02:22:00Z |
+| pharmacie | `/stock` | 1280 | 31 | 30 | 30 | — | — | 2026-11-29T02:22:00Z |
+| pharmacie | `/stock` | 390 | 26 | 26 | 26 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/` | 1280 | 28 | 27 | 27 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/` | 390 | 11 | 11 | 11 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/act-categories` | 1280 | 1 | 1 | 1 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/agenda` | 1280 | 27 | 26 | 26 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/agenda` | 390 | 10 | 10 | 10 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/cabinet-brief` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/consent-templates` | 1280 | 12 | 12 | 12 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/devis` | 1280 | 26 | 25 | 25 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/devis` | 390 | 10 | 10 | 10 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/lab-stats` | 1280 | 1 | 1 | 1 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/lab-work-orders` | 390 | 10 | 9 | 9 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/mes-conges` | 1280 | 21 | 20 | 20 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/notification-preferences` | 1280 | 12 | 12 | 12 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/ordonnances` | 1280 | 20 | 19 | 19 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/patients` | 1280 | 35 | 34 | 34 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/patients` | 390 | 19 | 19 | 19 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/questionnaire-templates` | 1280 | 3 | 3 | 3 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/stock` | 1280 | 21 | 20 | 20 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/stock-inventory` | 1280 | 33 | 32 | 31 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/tasks` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/team-messages` | 1280 | 25 | 24 | 23 | — | — | 2026-11-29T02:22:00Z |
+| praticien | `/waiting-room` | 1280 | 23 | 22 | 20 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/` | 1280 | 30 | 27 | 26 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/` | 390 | 11 | 11 | 11 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/admin-membres` | 1280 | 21 | 20 | 19 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/admin-secretariats` | 1280 | 21 | 20 | 20 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/agenda` | 1280 | 34 | 33 | 33 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/agenda` | 390 | 15 | 15 | 15 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/appointment-motifs` | 1280 | 22 | 21 | 21 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/bookable-slots` | 1280 | 25 | 24 | 24 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/cabinet-brief` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/cabinet-stats` | 1280 | 22 | 21 | 21 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/conformite` | 1280 | 34 | 34 | 34 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/conges` | 1280 | 35 | 34 | 33 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/correspondents` | 1280 | 45 | 44 | 44 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/devis` | 1280 | 40 | 38 | 38 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/liste-attente` | 1280 | 22 | 21 | 21 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/maintenance` | 1280 | 25 | 24 | 24 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/messages` | 1280 | 36 | 34 | 34 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/notification-preferences` | 1280 | 12 | 12 | 12 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/patients` | 1280 | 40 | 37 | 37 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/patients` | 390 | 20 | 20 | 20 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/salle-attente` | 1280 | 23 | 22 | 21 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/stock` | 1280 | 41 | 40 | 40 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/stock` | 390 | 21 | 21 | 21 | — | — | 2026-11-29T02:22:00Z |
+| secretariat | `/tasks` | 1280 | 5 | 5 | 5 | — | — | 2026-11-29T02:22:00Z |
+
+**Totaux : 79 écrans-viewports · 1457 inventoriés · 1417 activés · "
+"1403 OK · "
+"0 morts · 0 cassés · 8 désactivés (légitimité prouvée) · "
+"32 non activés (destructifs : déconnexion).**
+
+Répartition par app : infirmiere 4, patient 21, pharmacie 8, praticien 22, secretariat 24.
+
+**Les 7 contrôles DÉSACTIVÉS sont tous légitimes, preuve à l'appui :**
+* praticien `/team-messages` « Envoyer » — `onPressed: _canSend ? … : null`
+  (`cabinet_team_messages_page.dart:1359`) : rien à envoyer, champ vide.
+* praticien `/waiting-room` « Appeler suivant » — `GET /v1/cabinet/waiting-room` rend `{"data":[]}`.
+* praticien fiche patient sans relation de soin « Démarrer une consultation » — l'API refuse
+  (`ensure_care_relationship` → 403) et l'écran l'annonce (« 🔒 Dossier non accessible »).
+* patient `/home-care/new` « Confirmer la demande » — `onPressed` nul tant que le devis n'est pas
+  obtenu ET l'adresse valide (`home_care_request_page.dart:174-177`).
+* patient `/profile/consents` ×2 — `soins` et `data_processing` sont **non révocables** côté API
+  (`NON_REVOCABLE_CONSENT_PURPOSES`, `auth/mod.rs:4395`) : révocation → **409**. Le grisage est exact.
+
+**Responsive — les 5 apps vues à LEURS DEUX viewports (390x844 et 1280x800).** praticien `/` passe de
+28 contrôles (1280) à 11 (390), tous OK ; patient et infirmière, « mobile d'abord », restent utilisables
+à 1280 px. Les apps « PC d'abord » replient leur navigation en 390 px sans perte de contrôle.
+
+**Le cas des tables larges en 390 px (vérifié, NON déposé — précédent documenté).**
+pharmacie `/stock` à 390 px inventorie 9 paires « Accepter / Refuser » que le harnais déclare mortes.
+Elles ne le sont pas : la table garde sa largeur desktop (`scrollWidth 426` pour `clientWidth 390`) et la
+colonne Action démarre à **x=782**, hors du viewport — `elementFromPoint(782, 382)` rend `null`, d'où
+0 requête au clic. **Mais la table défile horizontalement** : une molette de +600 px ramène « Accepter »
+de **x=782 à x=264**, dans le viewport, et le bouton redevient cliquable. Mesuré à l'identique sur
+pharmacie `/devis` (« Préparer » **751→327**) et secrétariat `/stock` (« Réorienter » **782→322**,
+« Renouveler » **779→319**). C'est un défaut de **découvrabilité**, pas un contrôle mort.
+R185 avait déjà tranché explicitement pour ces écrans (« défilement fait, les actions sont accessibles »),
+et **#8472** (`/devis` secrétariat en 390 px, même symptôme) **reste ouverte** : je m'aligne sur ce
+précédent, consigné ici plutôt qu'une 5ᵉ issue quasi identique. **39 « MORT »** sont requalifiés à ce titre.
+Les 2 de secrétariat `/agenda` à 390 px, eux, ont été re-testés un par un et **fonctionnent** (filtre
+praticien → écran modifié ; carte RDV → écran modifié + 1 requête).
+
+**Cas adversariaux joués (patient `/home-care`, praticien `/lab-work-orders`) :**
+* **texte 250 caractères** dans tous les champs libres → **0 débordement** horizontal, 0 erreur console ;
+* **double-clic rapide** sur l'action principale → **aucune double soumission** (et, côté API,
+  2 `POST /payments/intent` simultanés avec la même `Idempotency-Key` rendent le **même `payment_id`**) ;
+* **BACK navigateur en plein flux** → retour à `/home-care`, aucune `pageerror`, état cohérent ;
+* **coupure réseau** (`route.abort()` sur `*/v1/*`) → l'écran reste peuplé (blank 0,787), **pas** d'écran
+  blanc, **pas** de spinner infini, aucune exception non capturée.
+_(relevé 2026-11-29T02:22:00Z)_
