@@ -156,3 +156,75 @@ async fn search_page_with_results_stays_index_follow() {
         .await
         .ok();
 }
+
+/// #8705 — régression de #8698 : `search_providers` rejette désormais un
+/// `?sort=` hors vocabulaire en `400 invalid_sort_filter`, mais le tunnel
+/// avalait cette erreur en « 0 résultat ». Une ville avec des praticiens
+/// doit rester `index, follow` avec des résultats même avec un `sort`
+/// invalide dans l'URL (repli silencieux sur le tri par défaut).
+#[tokio::test]
+async fn search_page_with_invalid_sort_filter_keeps_results() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let suffix = Uuid::new_v4().to_string();
+
+    let cabinet_id = Uuid::new_v4();
+    let user_id = Uuid::new_v4();
+    let provider_id = Uuid::new_v4();
+
+    sqlx::query("INSERT INTO cabinet (id, raison_sociale, specialite) VALUES ($1, $2, 'dentaire')")
+        .bind(cabinet_id)
+        .bind(format!("Cabinet SEO Sort Test {suffix}"))
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'pro')",
+    )
+    .bind(user_id)
+    .bind(format!("seo-sort-pro-{suffix}@nubia.test"))
+    .execute(&db)
+    .await
+    .unwrap();
+    let omnipratique_id: Uuid = "d2000000-0000-0000-0000-000000000001".parse().unwrap();
+    sqlx::query(
+        "INSERT INTO provider (id, cabinet_id, user_id, display_name, specialty_id, rpps_verified, is_listed) \
+         VALUES ($1, $2, $3, $4, $5, true, true)",
+    )
+    .bind(provider_id)
+    .bind(cabinet_id)
+    .bind(user_id)
+    .bind(format!("Dr SEO Sort {suffix}"))
+    .bind(omnipratique_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE provider SET geo = ST_SetSRID(ST_MakePoint(3.0573, 50.6292), 4326)::geography \
+         WHERE id = $1",
+    )
+    .bind(provider_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let response = get("/dentiste/lille?sort=bogus").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(
+        html.contains(r#"<meta name="robots" content="index, follow">"#),
+        "{html}"
+    );
+    assert!(
+        !html.contains("n'est actuellement référencé"),
+        "{html}"
+    );
+
+    sqlx::query("DELETE FROM provider WHERE id = $1")
+        .bind(provider_id)
+        .execute(&db)
+        .await
+        .ok();
+}

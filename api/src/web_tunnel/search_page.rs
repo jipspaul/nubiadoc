@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use crate::marketplace::{
     is_known_place, search_providers, search_slots, ProviderItem, SearchProvidersQuery, SlotRef,
+    VALID_AVAILABLE_VALUES, VALID_SECTORS, VALID_SORT_VALUES,
 };
 use crate::AppState;
 
@@ -551,6 +552,27 @@ pub async fn search_page(
     let query_terms = query_slug.replace('-', " ");
 
     let (near, place, radius_km) = geo_params_for(&loc);
+
+    // #8705 (régression de #8698/#8675/#8655) : `search_providers` rejette
+    // désormais toute valeur de `sector`/`available`/`sort` hors vocabulaire
+    // en `400 invalid_*_filter`, mais ce tunnel SSR avalait `Err(_)` en
+    // « 0 résultat » (ligne plus bas) — une faute de frappe dans l'URL
+    // transformait silencieusement une page pleine en page « Aucun
+    // praticien référencé ». On ignore ici une valeur hors vocabulaire
+    // (repli sur l'absence de filtre / tri par défaut) plutôt que de la
+    // transmettre telle quelle à l'API.
+    let filters = SearchPageFilters {
+        sector: filters
+            .sector
+            .filter(|v| VALID_SECTORS.contains(&v.as_str())),
+        available: filters
+            .available
+            .filter(|v| VALID_AVAILABLE_VALUES.contains(&v.as_str())),
+        sort: filters
+            .sort
+            .filter(|v| VALID_SORT_VALUES.contains(&v.as_str())),
+        ..filters
+    };
 
     let params = SearchProvidersQuery {
         q: Some(query_terms.clone()),
