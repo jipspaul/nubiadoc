@@ -63,6 +63,17 @@ use crate::{
 /// resservie telle quelle dans « Actes de la séance ».
 const MAX_CONSULTATION_ACT_LABEL_LEN: usize = 500;
 
+/// Borne haute de plausibilité métier (#8709), même doctrine et même valeur
+/// que ses trois voisins monétaires du dépôt : devis
+/// (`cabinet_quotes::MAX_ITEM_AMOUNT_CENTS`), encaissement manuel
+/// (`cabinet_payments_manual::MAX_MANUAL_AMOUNT_CENTS`) et grille tarifaire
+/// labo (`lab_price_list::MAX_ITEM_PRICE_CENTS`, #8495). Sans cette borne,
+/// un `amount_cents` saisi manuellement (mode `ccam_code`) aberrant (faute de
+/// frappe, euros saisis au lieu de centimes) était accepté tel quel et
+/// remontait directement dans l'agrégat `SUM(amount_cents)` du KPI « CA du
+/// mois » du praticien.
+const MAX_CONSULTATION_ACT_AMOUNT_CENTS: i32 = 100_000_000;
+
 /// Seuil de sous-cotation (#4162, Pilier 5 §4.2) : un `amount_cents` saisi
 /// sous 80% du tarif de référence applicable (`select_applicable_tariff`,
 /// OPTAM-aware) déclenche un avertissement NON BLOQUANT dans la réponse.
@@ -462,8 +473,9 @@ async fn insert_one_act(
 /// - Insère dans `consultation_act` (RLS garantit le scope tenant).
 /// - Retourne `201`.
 /// - Body invalide (ni/les deux de ccam_code+bundle_code, label vide en mode
-///   ccam_code, amount_cents < 0 ou absent en mode ccam_code (#4404),
-///   bundle_code inconnu ou sans ligne) → 422.
+///   ccam_code, amount_cents < 0, > MAX_CONSULTATION_ACT_AMOUNT_CENTS (#8709)
+///   ou absent en mode ccam_code (#4404), bundle_code inconnu ou sans ligne)
+///   → 422.
 /// - Séance inexistante ou hors tenant → 404.
 /// - `phase_id` (#4120) fourni mais n'appartenant pas au patient de cette
 ///   séance (autre patient ou inexistant) → 404.
@@ -508,7 +520,7 @@ pub async fn add_consultation_act(
         validate_max_len(label, MAX_CONSULTATION_ACT_LABEL_LEN)?;
     }
     if let Some(cents) = body.amount_cents {
-        if cents < 0 {
+        if cents < 0 || cents > MAX_CONSULTATION_ACT_AMOUNT_CENTS {
             return Err(AppError::ValidationError);
         }
     }
