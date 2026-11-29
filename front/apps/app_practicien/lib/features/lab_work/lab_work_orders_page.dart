@@ -198,10 +198,16 @@ class _LabWorkOrdersPageState extends State<LabWorkOrdersPage> {
         .add(LabWorkOrdersRelaunchRequested(order.id));
   }
 
-  /// Bon actif (non `fitted`) dont la date de retour attendue est dépassée —
-  /// même prédicat que [computeLabWorkOrderMetrics] (#5063).
+  /// Bon encore chez/en route vers le labo (`sent`/`try_in`, hors `returned`
+  /// et `fitted`) dont la date de retour attendue est dépassée (#8699) : un
+  /// bon `returned` est déjà physiquement au cabinet, le labo a livré — le
+  /// relancer n'a pas de sens, et la carte doit garder son action
+  /// d'avancement (« Programmer la pose ») plutôt que basculer sur
+  /// « Relancer le labo ».
   bool _isOverdue(LabWorkOrder order, DateTime now) {
-    if (order.status == _kStatusOrder.last) return false;
+    if (order.status == 'returned' || order.status == _kStatusOrder.last) {
+      return false;
+    }
     final expectedReturnAt = order.expectedReturnAt;
     if (expectedReturnAt == null) return false;
     return DateTime.parse(expectedReturnAt).isBefore(now);

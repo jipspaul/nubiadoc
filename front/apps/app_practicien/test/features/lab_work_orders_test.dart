@@ -494,6 +494,44 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+        'un bon "returned" dont le retour attendu est dépassé garde '
+        '"Programmer la pose", pas "Relancer le labo" (#8699)',
+        (tester) async {
+      await _setSurface(tester);
+      final returnedLateOrder = LabWorkOrder(
+        id: 'order-7',
+        patientId: 'patient-7',
+        patientDisplayName: 'Chloé Fabre',
+        labName: 'Labo Dentaire Eta',
+        purchasePriceCents: 52000,
+        status: 'returned',
+        sentAt: '2026-01-07T09:00:00Z',
+        expectedReturnAt:
+            DateTime.now().subtract(const Duration(days: 19)).toIso8601String(),
+      );
+      final bloc = MockLabWorkOrdersBloc();
+      when(() => bloc.state)
+          .thenReturn(LabWorkOrdersLoaded([returnedLateOrder]));
+      await tester.pumpWidget(_wrap(bloc));
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('lab_work_order_order-7')),
+          matching: find.text('Programmer la pose'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('lab_work_order_advance_order-7')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('lab_work_order_relaunch_order-7')),
+        findsNothing,
+      );
+    });
   });
 
   group('LabWorkOrdersPage — chips de statut d\'expédition (#7207)', () {
