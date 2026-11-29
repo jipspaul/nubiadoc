@@ -36,8 +36,6 @@ const _kExpeditionStatuses = ['sent', 'in_progress', 'shipped', 'received'];
 
 const _kStatusLabels = kLabWorkOrderStatusLabels;
 
-const _kStatusVariants = kLabWorkOrderStatusVariants;
-
 /// Colonne d'affichage d'un statut : les statuts d'expédition rejoignent
 /// tous la colonne "sent" (RDV pas encore essayé), les autres sont leur
 /// propre colonne.
@@ -56,8 +54,7 @@ Iterable<String> _remainingExpeditionStatuses(String status) {
 
 /// Couleur de la pastille d'en-tête de colonne (maquette design-v2, point 3) :
 /// `--infoFg`, `--warnFg`, `--brand600`, `--n400` dans l'ordre de
-/// `_kStatusOrder`. Distinct de [_kStatusVariants] (couleur du `StatusPill`
-/// affiché sur chaque carte), qui suit une autre convention.
+/// `_kStatusOrder`.
 Color _statusDotColor(BuildContext context, String status) {
   final tokens = Theme.of(context).extension<NubiaTokens>()!;
   switch (status) {
@@ -610,6 +607,7 @@ class _LabWorkStatusColumn extends StatelessWidget {
         : '${orders.length}';
 
     return Column(
+      key: Key('lab_work_column_$status'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -811,9 +809,9 @@ class _LabWorkArchiveNote extends StatelessWidget {
 /// de bouton "Avancer" fonctionnel (ces statuts sont hors de
 /// `_kStatusOrder`) : ces chips permettent de choisir le statut exact. Seuls
 /// les statuts encore atteignables (cf. [_remainingExpeditionStatuses]) sont
-/// proposés — ni le statut courant (déjà affiché par le `StatusPill` de
-/// [_LabWorkOrderInfo]), ni les statuts déjà franchis (409 garanti côté API,
-/// #7349). `Wrap` plutôt que `Row` — évite tout débordement horizontal dans
+/// proposés — ni le statut courant (déjà porté par la colonne elle-même,
+/// #8708), ni les statuts déjà franchis (409 garanti côté API, #7349).
+/// `Wrap` plutôt que `Row` — évite tout débordement horizontal dans
 /// une colonne étroite (guide-fou CI Flutter).
 class _ExpeditionStatusChips extends StatelessWidget {
   const _ExpeditionStatusChips({
@@ -847,8 +845,10 @@ class _ExpeditionStatusChips extends StatelessWidget {
   }
 }
 
-/// Bloc labo + statut + pied de carte (date d'envoi, prix), commun aux deux
-/// rendus de carte (bon en retard ou non, #5062).
+/// Bloc nature du travail + labo + pied de carte (date d'envoi, prix),
+/// commun aux deux rendus de carte (bon en retard ou non, #5062). Pas de
+/// pastille de statut ici : la colonne porte déjà le statut, point ③ de la
+/// maquette design-v2 (#8708).
 class _LabWorkOrderInfo extends StatelessWidget {
   const _LabWorkOrderInfo({
     required this.order,
@@ -910,22 +910,10 @@ class _LabWorkOrderInfo extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                order.workNature ?? 'Non rattaché à un devis',
-                style: Theme.of(context).textTheme.titleSmall,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8),
-            StatusPill(
-              key: Key('lab_work_order_status_${order.id}'),
-              label: _kStatusLabels[order.status] ?? order.status,
-              variant: _kStatusVariants[order.status] ?? StatusPillVariant.info,
-            ),
-          ],
+        Text(
+          order.workNature ?? 'Non rattaché à un devis',
+          style: Theme.of(context).textTheme.titleSmall,
+          overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 4),
         Row(
