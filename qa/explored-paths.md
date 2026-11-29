@@ -11948,6 +11948,28 @@ la même réponse). Il reste une **incohérence de contrat** : la ressource pare
 sous-ressources rendent `200` vide. Le handler ne vérifie pas l'appartenance du devis avant de répondre ;
 c'est la RLS seule qui protège. Consigné, **non déposé** (pas de défaut observable à l'usage).
 
+### Re-vérification finale de la matrice cross-app (fin de ronde)
+
+Les 12 lignes rejouées **une dernière fois à 02:38Z**, ~2 h 30 après leur première exécution, pour
+s'assurer qu'aucun état n'avait dérivé pendant la ronde (4 déploiements front, 4 merges API) :
+
+| ligne | contrôle | verdict |
+|---|---|---|
+| X1 | ordonnance signée visible du patient | OK |
+| X2 | commande reçue par l'officine, **441 commandes toutes à elle** | OK |
+| X3 | suivi patient `picked_up` + les 4 horodatages | OK |
+| X4 | RDV confirmé visible du patient | OK |
+| X5 | file d'attente vide, RDV `done` | OK |
+| X6 | devis `signed` vu des 3 rôles | OK |
+| X7 | demande de stock `rejected` + `response_note` restitué | OK |
+| X8 | fil cabinet → **403** pour l'officine | OK |
+| X9 | devis d'officine `accepted` | OK |
+| X10 | visite à domicile `done` | OK |
+| X11 | infirmière en ligne ⇒ présente dans `/v1/search/nurses` | OK |
+| X12 | RDV `cancelled` + `cancel_reason` + notification | OK |
+
+**12/12 toujours vertes.** Aucune régression sur la durée de la ronde.
+
 ### Hygiène d'état laissée aux rondes suivantes
 
 La ronde a **hérité** d'un patient bloqué **358 minutes** en salle d'attente (`6c6c4599-…`, statut
