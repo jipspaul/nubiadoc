@@ -48,6 +48,9 @@ class _MockAppointmentsBloc
 
 class MockAuthCubit extends MockCubit<AuthState> implements AuthCubit {}
 
+class MockListDependentsUseCase extends Mock
+    implements ListDependentsUseCase {}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -2320,6 +2323,148 @@ void main() {
       verifyNever(() => bloc.add(any()));
       expect(loaded.selectedSlot, slot);
       expect(loaded.holdToken, 'hold-1');
+    });
+  });
+
+  // #8728 — un compte avec de nombreux dépendants ne doit plus rendre une
+  // puce par proche sans borne : le motif obligatoire et le CTA de
+  // confirmation doivent rester atteignables sans traverser une liste non
+  // bornée de puces.
+  group('sélecteur de bénéficiaire borné (#8728)', () {
+    final provider = const ProviderResult(
+      id: 'p1',
+      displayName: 'Dr Martin',
+      specialty: 'Dentiste',
+    );
+    final slot = Slot(
+      id: 's1',
+      cabinetId: 'cab-1',
+      practitionerId: 'prac-1',
+      startsAt: DateTime(2026, 7, 10, 9, 0),
+      endsAt: DateTime(2026, 7, 10, 9, 30),
+      isAvailable: true,
+    );
+    final dependents = [
+      for (var i = 1; i <= 10; i++)
+        Dependent(
+          id: 'dep-$i',
+          firstName: 'Proche',
+          lastName: '$i',
+          relationship: DependentRelationship.enfant,
+        ),
+    ];
+    late MockListDependentsUseCase listDependents;
+
+    setUp(() {
+      listDependents = MockListDependentsUseCase();
+      when(() => listDependents()).thenAnswer((_) async => Right(dependents));
+      GetIt.instance
+          .registerFactory<ListDependentsUseCase>(() => listDependents);
+    });
+
+    tearDown(() {
+      if (GetIt.instance.isRegistered<ListDependentsUseCase>()) {
+        GetIt.instance.unregister<ListDependentsUseCase>();
+      }
+    });
+
+    testWidgets(
+        'replie les dépendants au-delà de la limite inline derrière '
+        '« + N autres »', (tester) async {
+      final bloc = _MockAppointmentsBloc();
+      when(() => bloc.state).thenReturn(
+        AppointmentsSlotsLoaded(
+          provider: provider,
+          slots: [slot],
+          selectedSlot: slot,
+          holdToken: 'hold-1',
+        ),
+      );
+      when(() => bloc.stream).thenAnswer((_) => const Stream.empty());
+
+      await tester.pumpWidget(_wrap(bloc));
+      await tester.pumpAndSettle();
+      await _tapContinue(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pour qui est ce rendez-vous ?'), findsOneWidget);
+      expect(
+          find.byKey(const Key('booking_beneficiary_self')), findsOneWidget);
+      for (var i = 1; i <= 6; i++) {
+        expect(find.byKey(Key('booking_beneficiary_dep-$i')), findsOneWidget);
+      }
+      for (var i = 7; i <= 10; i++) {
+        expect(find.byKey(Key('booking_beneficiary_dep-$i')), findsNothing);
+      }
+      expect(find.byKey(const Key('booking_beneficiary_more')), findsOneWidget);
+      expect(find.text('+ 4 autres'), findsOneWidget);
+    });
+
+    testWidgets(
+        '« + N autres » ouvre une feuille avec recherche et liste complète',
+        (tester) async {
+      final bloc = _MockAppointmentsBloc();
+      when(() => bloc.state).thenReturn(
+        AppointmentsSlotsLoaded(
+          provider: provider,
+          slots: [slot],
+          selectedSlot: slot,
+          holdToken: 'hold-1',
+        ),
+      );
+      when(() => bloc.stream).thenAnswer((_) => const Stream.empty());
+
+      await tester.pumpWidget(_wrap(bloc));
+      await tester.pumpAndSettle();
+      await _tapContinue(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('booking_beneficiary_more')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('booking_beneficiary_picker_search')),
+        findsOneWidget,
+      );
+      // Un dépendant replié derrière « + N autres » reste joignable via la
+      // feuille, qui porte la liste complète (pas seulement les 6 inline) —
+      // au prix d'un défilement, la liste y étant volontairement bornée en
+      // hauteur plutôt que déroulée d'un bloc.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('booking_beneficiary_dep-10')),
+        50,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+          find.byKey(const Key('booking_beneficiary_dep-10')), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('booking_beneficiary_picker_search')),
+        'Proche 10',
+      );
+      await tester.pumpAndSettle();
+
+      // dep-7 est repliée inline (hors des 6 premières) et filtrée ici : elle
+      // ne doit apparaître nulle part, contrairement à dep-1 qui reste
+      // joignable derrière la feuille via sa puce inline — on ne teste donc
+      // pas dep-1 ici, sa présence ne dirait rien du filtre de la feuille.
+      expect(find.byKey(const Key('booking_beneficiary_dep-7')), findsNothing);
+      expect(
+          find.byKey(const Key('booking_beneficiary_dep-10')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('booking_beneficiary_dep-10')));
+      await tester.pumpAndSettle();
+
+      // La feuille se referme et la puce choisie apparaît désormais inline,
+      // sélectionnée.
+      expect(
+        find.byKey(const Key('booking_beneficiary_picker_search')),
+        findsNothing,
+      );
+      final chip = tester.widget<NubiaChip>(
+        find.byKey(const Key('booking_beneficiary_dep-10')),
+      );
+      expect(chip.selected, isTrue);
     });
   });
 }
