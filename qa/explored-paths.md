@@ -107,6 +107,60 @@ mécanique), cas adversariaux, et re-vérification des 4 correctifs.
   `17d0b268-…` (`fulfilled`) ; visite `3641fd71-…` (`done`) ; import `2a8279e3-…` (dry-run seul,
   **jamais exécuté** — aucun patient créé).
 
+### Complément de fin de ronde (07:4x–08:1x UTC)
+
+**9ᵉ finding — balayage 5xx.** 182 routes `GET` sans paramètre de chemin × 3 rôles × 4 jeux de
+paramètres malformés (`?limit=-1`, `?cursor=%00%ff`, `?q=%27%22%3C%3E%00`,
+`?from=notadate&to=notadate&status=%00`) = **2 184 requêtes**, **1 seule réponse 5xx** :
+`GET /v1/documents?q=%00` → **500 `internal_error`** (3/3, déterministe ; seul l'octet NUL
+déclenche, `'`/`"`/`<>` passent en 200) → **#8716**. `documents.rs` est le seul module du dépôt
+exposant un `q` sans `reject_nul_byte` (168 appels ailleurs).
+
+**B10 — sécurité/auth (re-vérifié, OK).**
+- Anti-énumération : `POST /v1/auth/password/forgot` rend **204** pour un compte inexistant **comme**
+  pour un compte existant.
+- Entrées malformées sur `/auth/login` (`null`, `[]`/`{}`, `{}`, e-mail sans mot de passe) → **422**
+  systématique, **aucun 500**.
+- Rate-limit `/auth/login` : **429 `too_many_requests`**, et il est **par e-mail** — un rôle limité
+  n'empêche pas les autres de s'authentifier.
+- Rotation du refresh : `POST /v1/auth/refresh` rend un refresh **différent**, le rejeu de l'ancien
+  → **401 `unauthenticated`**, un refresh bidon → **401**.
+
+**Cloisonnement — matrice 10 ressources × 6 porteurs de jeton (praticien / secrétaire / patient /
+pharma / nurse / anonyme), toutes créées pendant la ronde : aucune fuite.** Le secrétariat est bien
+exclu du clinique (`/cabinet/consultations/:id`, `/cabinet/prescriptions/:id`,
+`/cabinet/patients/:id/medical-record` → 403) tout en gardant la facturation
+(`/cabinet/quotes/:id` → 200). Anonyme → 401 partout.
+
+**Écrans supplémentaires audités.** patient `/treatment-plans` (20 contrôles, 0 mort),
+`/profile/referring-doctor` (2), `/messaging` (9), `/prescriptions` 1280 (26) ; praticien
+`/stock-inventory` 390 (1), `/notification-preferences` 390 (14), `/consent-templates` 390 (11).
+
+**2 « MORT » bruts de plus, tous deux RÉFUTÉS** : les tuiles de `praticien /consent-templates` à
+390 px **se déplient bien** — le chevron bascule et l'aperçu « # Consentement éclairé — … / Je
+soussigné(e) reconnais avoir été informé(e)… » s'affiche (vérifié à la capture). Le faux verdict
+vient encore du fait que `screenText()` n'agrège que `textContent` : **le corps du modèle est porté
+par un `aria-label`**. C'est le même piège que l'onglet Offres de l'infirmière — à retenir.
+
+**Re-vérifications de clôture (3/3 CORRIGÉS en live).**
+| issue | correctif | preuve live |
+|---|---|---|
+| **#8704** | #8706 | picker + `ZZZQQQ` → « **Aucun patient ne correspond à « ZZZQQQ ». »** |
+| **#8708** | #8710 | la carte labo n'a plus de pastille de statut ; « QA R186 Couronne cerami… » lisible |
+| **#8711** | #8712 | nouvelle entrée en salle d'attente (motif vide) → la ligne porte « **RDV 10:10** » |
+
+**X1 et X3 re-vérifiés dans l'UI patient** (pas seulement en API) : `/prescriptions` liste bien
+« Ordonnance du 29 nov. 2026 — Dr Hugo Marin · 1 ligne · Transmise à une pharmacie » ; et
+`/pharmacy/orders/d829d76b-…` déroule la timeline complète « Commande reçue 07:56 → En cours de
+préparation 07:56 · 1 médicament → Prête à être retirée 07:57 · vous avez reçu une notification →
+Retirée 07:57 » avec la ligne « QA R187 Amoxicilline 500mg · 1 cp x3/j, 7 jours ». C'est la
+mécanique prescrite par `Patient Suivi de commande v2.html`, vérifiée de bout en bout.
+
+**État final** : salle d'attente **vide** (le RDV `75a2909b-…` créé pour re-vérifier #8711 a été
+annulé), aucune consultation ouverte par cette ronde, disponibilité infirmière restaurée. Les 2
+consultations `in_progress` restantes (`80f79b61-…` du 15/08, `3758c60e-…` du 04/07, toutes deux
+Dr Claire Lefèvre) sont **antérieures** à cette ronde.
+
 ### Pièges de harnais rencontrés (à ne pas refaire)
 
 1. **`R.allSem()` rend des OBJETS, pas des chaînes** : `filter(s => /Relanc/.test(s))` teste
