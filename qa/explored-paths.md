@@ -215,6 +215,30 @@ reconcluantes**, à re-tester en priorité.
 **Derniers écrans audités** : praticien `/agenda`, `/patients` (20 contrôles, 0 mort), `/devis`,
 `/ordonnances` — **0 MORT, 0 CASSÉ**.
 
+### Re-vérifications finales (08:3x–08:4x UTC) — **5 des 9 findings CORRIGÉS et re-vérifiés EN LIVE dans la ronde**
+
+| issue | correctif mergé | re-vérification en live | verdict |
+|---|---|---|---|
+| **#8704** | #8706 | picker du bon labo + `ZZZQQQ` → « **Aucun patient ne correspond à « ZZZQQQ ». »** | ✅ CORRIGÉ |
+| **#8708** | #8710 | la carte labo n'a plus de pastille de statut ; « QA R186 Couronne cerami… » est lisible sur sa ligne | ✅ CORRIGÉ |
+| **#8711** | #8712 | nouvelle entrée en salle d'attente avec motif vide → la ligne porte « **RDV 10:10** » | ✅ CORRIGÉ |
+| **#8713** | #8715 | groupe « Réglages du cabinet » déplié **et défilé** → « **Reprise de données** » présente (avec Motifs de RDV, Stock, Maintenance) | ✅ CORRIGÉ |
+| **#8716** | #8717 | `GET /v1/documents?q=%00` → **422** `validation_error` (3 essais sur 3) ; `?q=abc` toujours **200** | ✅ CORRIGÉ |
+
+> ⚠️ **Piège de vérification à retenir** : la barre latérale du secrétariat **défile**. Un premier
+> contrôle de #8713 a conclu à tort « entrée toujours absente » parce que l'inventaire ne voyait que
+> les items dans le cadre après dépliage du groupe — « Reprise de données » était **sous la ligne de
+> flottaison**. Toujours défiler la nav avant de conclure à l'absence d'une entrée.
+
+**Restent ouverts en fin de ronde** : **#8705** (P1, tunnel SSR), **#8709** (P1, borne haute des
+actes), **#8707** (P2, `?scope=`), **#8714** (P2, course du picker).
+
+**État de clôture vérifié** : salle d'attente **vide** · aucune consultation ouverte par la ronde ·
+aucune offre ni visite infirmière en cours · profil infirmier restauré (`is_online:true`,
+`is_listed:true`, `service_radius_m:20000`) · `GET /v1/me/kpis` `month.billed_cents` revenu à
+`6641643054`, soit **exactement** sa valeur d'avant la ronde · tous les RDV créés pour les fixtures
+sont `cancelled` ou `done`.
+
 ### Pièges de harnais rencontrés (à ne pas refaire)
 
 1. **`R.allSem()` rend des OBJETS, pas des chaînes** : `filter(s => /Relanc/.test(s))` teste
