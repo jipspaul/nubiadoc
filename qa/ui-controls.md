@@ -268,6 +268,14 @@ Double-clic **rapide (60 ms)** sur « **Commencer la préparation** » du détai
 transition appliquée (`status:"preparing"`, `preparing_at` posé, `ready_at` vide). La garde anti-double-clic
 tient.
 
+* **infirmière** — double-bascule rapide de « En ligne » (action métier) → **exactement 1**
+  `PATCH /v1/nurse/availability`, aucune double soumission, aucun 4xx ; bascule **hors ligne** → pas
+  d'écran blanc (blank 0,899), aucune exception non capturée. État remis au nominal en fin de ronde
+  (`is_online:true, is_listed:true, service_radius_m:20000`, visible dans `/v1/search/nurses`).
+* **secrétariat** — formulaire « Nouveau patient » avec 250 caractères dans chaque champ libre :
+  **0 débordement** horizontal (les champs défilent en interne), aucune exception ; BACK en plein flux →
+  retour sur `/patients`, contenu identique, aucune `pageerror`.
+
 _(relevé 2026-11-17T13:35:00Z)_
 
 ## Ronde R183 — 2026-11-17 (06:00–09:0x UTC) — **5/5 apps parcourues aux 2 viewports**, **71 écrans-viewports audités, 1 170 contrôles inventoriés, 780 jugés + ≈60 activations ciblées à la main**, **21 verdicts bruts MORT — 21/21 faux positifs démontés**, **0 CASSÉ**
@@ -13559,7 +13567,7 @@ Répartition par app : infirmiere 4, patient 21, pharmacie 8, praticien 22, secr
 * patient `/profile/consents` ×2 — `soins` et `data_processing` sont **non révocables** côté API
   (`NON_REVOCABLE_CONSENT_PURPOSES`, `auth/mod.rs:4395`) : révocation → **409**. Le grisage est exact.
 
-**Cas adversariaux joués (patient `/home-care`, praticien `/lab-work-orders`) :**
+**Cas adversariaux joués — sur les 5 apps** (patient `/home-care`, praticien `/lab-work-orders`, secrétariat `/patients`, pharmacie `/stock`, infirmière `/`) :
 * **texte 250 caractères** dans tous les champs libres → **0 débordement** horizontal, 0 erreur console ;
 * **double-clic rapide** sur l'action principale → **aucune double soumission**, et le mécanisme est
   identifié : sur pharmacie `/stock`, « Accepter » **n'émet rien** au clic — il ouvre une **modale de
