@@ -161,6 +161,28 @@ annulé), aucune consultation ouverte par cette ronde, disponibilité infirmièr
 consultations `in_progress` restantes (`80f79b61-…` du 15/08, `3758c60e-…` du 04/07, toutes deux
 Dr Claire Lefèvre) sont **antérieures** à cette ronde.
 
+### Second complément (08:0x–08:2x UTC) — blocs B1/B3/B6/B8 balayés, tous CLEAN
+
+| bloc | last_check | last_status | brief |
+|---|---|---|---|
+| **B1** devis/paiement | 2026-11-29T08:15Z | OK | détail d'un devis `signed` complet ; `PATCH` d'un devis signé → **409 `quote_locked`** ; devis d'un autre patient → 404 ; `POST /v1/payments/intent` **exige l'en-tête `Idempotency-Key`** (sinon 422) ; avec clé → **201** `{payment_id, client_secret}` ; **rejeu même clé + même corps → même `payment_id`** ; **rejeu même clé + corps différent → 409 `idempotency_key_conflict`** (le correctif #3547 tient) ; `amount_cents ≤ 0` → 422 ; montant > reste à charge → 422 ; `kind`/`method` hors vocabulaire → 422 |
+| **B3** documents / coffre-fort | 2026-11-29T07:55Z | OK | upload PNG → **201** avec `sha256` ; `GET /documents/:id/download` rend une **URL présignée** (expiration ~5 min) ; le contenu téléchargé a **exactement le sha256 de l'upload** ; signature altérée → **403** ; accès croisé : praticien **403**, secrétariat **403**, pharmacie **401**, anonyme **401** ; MIME hors `{pdf,jpeg,png}` → 422 ; **MIME menti** (texte déclaré `image/png`) → 422 (`file_scan::verify_content_matches_declared_mime`) ; `filename=../../etc/passwd` → assaini en `passwd` (201) ; `DELETE /documents/:id` → **405** (suppression par les oubliettes, pas par cette route) |
+| **B6** dépendants + couverture | 2026-11-29T07:50Z | OK | CRUD complet : create **201** → update **200** (relu persisté) → delete **204** (absent ensuite) ; `relationship` : vocabulaire fermé `{enfant, conjoint, parent, autre}` → 422 hors liste, **champ requis** → 422 si absent ; enfant **majeur** → 422 `adult_requires_consent` (#8485) ; date de naissance **future** → 422 ; prénom vide → 422 ; dépendant d'un autre compte → 404 ; `GET /account/coverage` rend le régime + NSS **masqué** (`1 79 03 …44`) |
+| **B8** notifications / rappels / devices | 2026-11-29T08:00Z | OK | `POST /notifications/:id/read` → 200, **`unread_count` 26 → 25** ; **rejeu idempotent** (compteur stable à 25, `read_at` inchangé) ; notification d'un autre compte → 404 ; `GET /reminders` rend les rappels typés ; `POST /v1/device-tokens` (alias de `/v1/devices`) attend **`fcm_token`** (pas `token`) → 201, **rejeu → même `id`** ; `platform` hors `{ios, android, web}` → 422 ; token vide → 422 ; `DELETE /v1/devices/:token` → 204 (idempotent sur un token inconnu) |
+
+**4 boutons d'action de notification vérifiés un par un** (patient `/notifications`, 390 px) — chacun
+marque la notification lue **et** ouvre la bonne ressource : « Voir le devis » → `/financial?id=ce82ee25-…`,
+« Voir le rendez-vous » → `/mes-rdv?id=75a2909b-…`, « Donner mon avis » → `/reviews?appointmentId=3c71782b-…`,
+« Voir la visite » → `/home-care/3641fd71-…`. Le lien profond de **X12** est donc exact, pas seulement présent.
+
+**Bilan des verdicts « MORT »** : 13 bruts sur la ronde, **13 réfutés**, **0 confirmé**. Les causes,
+par ordre de fréquence : facette/onglet **déjà actif** (5), **sélecteur de fichiers natif** (2 — « Choisir
+un fichier », « Modifier la photo de profil », prouvés par l'évènement `filechooser`), tuile dépliante
+dont le corps est porté par un **`aria-label`** et non par `textContent` (2), `progressbar` qui n'est
+pas un contrôle (1), bascule de segment sans état exposé dans Semantics (1), **actions de notification
+qui naviguent correctement** (4 ramenées à 1 verdict). Restent **2 lignes de `pharmacie /devis` non
+reconcluantes**, à re-tester en priorité.
+
 ### Pièges de harnais rencontrés (à ne pas refaire)
 
 1. **`R.allSem()` rend des OBJETS, pas des chaînes** : `filter(s => /Relanc/.test(s))` teste
