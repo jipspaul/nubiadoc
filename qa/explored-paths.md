@@ -8,7 +8,7 @@ root-cause dans le code avant tout finding). Voir issues `qa:auto` non liées à
 front pour le détail.
 
 
-## Ronde R188 — 2026-11-29 (12:00–15:xx UTC) — **4 findings (1 × P1, 3 × P2)**, 5/5 apps parcourues + tunnel SSR, **9 écrans design-v2 comparés à LEUR maquette (8 conformes, 1 divergence documentée)**, **22 écrans-viewports de ledger + 9 écrans d'audit ciblé / 543 contrôles inventoriés / 417 activés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**, 3 correctifs API de la nuit re-vérifiés CORRIGÉS + 2 findings de CETTE ronde déjà corrigés et re-vérifiés avant clôture
+## Ronde R188 — 2026-11-29 (12:00–15:xx UTC) — **4 findings (1 × P1, 3 × P2)**, 5/5 apps parcourues + tunnel SSR, **9 écrans design-v2 comparés à LEUR maquette (8 conformes, 1 divergence documentée)**, **22 écrans-viewports de ledger + 9 écrans d'audit ciblé / 543 contrôles inventoriés / 417 activés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**, 3 correctifs API de la nuit re-vérifiés CORRIGÉS + **les 4 findings de CETTE ronde corrigés et re-vérifiés en live avant la clôture**
 
 ### Findings de la ronde
 | # | gravité | sujet | état en fin de ronde |
@@ -16,7 +16,7 @@ front pour le détail.
 | #8722 | P1 | Soins à domicile : au statut `accepted`, le patient lit « Infirmière en route » alors que `en_route_at` est `null` — `visitStatusLabels` mappe `accepted` et `en_route` sur **la même chaîne** | ouvert |
 | #8724 | P2 | `GET /v1/notifications?type=` — dernier filtre de la famille à rendre « 0 résultat » en 200 hors vocabulaire (4 853 notifications → 0 sur un simple pluriel) | **CORRIGÉ** (#8726) et **re-vérifié en live** : `400 invalid_type_filter` avec le vocabulaire |
 | #8725 | P2 | Curseur « Rayon d'intervention » (infirmière) : `aria-valuetext="39%"`, aucun `aria-label`, alors qu'il affiche « 20 km » | **CORRIGÉ** (#8727) et **re-vérifié en live après déploiement** : le nœud parent porte `aria-label="Rayon d'intervention"` et le curseur `aria-valuetext="20 kilomètres"` (au lieu de `39%`) |
-| #8728 | P2 | Réservation patient : le sélecteur « Pour qui est ce rendez-vous ? » rend 66 puces d'un bloc (1 360 px) et repousse « Motif » (y=1910) et « Confirmer le rendez-vous » (y=2282) à 2,7 écrans, dans un dialogue valable 10 min | ouvert |
+| #8728 | P2 | Réservation patient : le sélecteur « Pour qui est ce rendez-vous ? » rend 66 puces d'un bloc (1 360 px) et repousse « Motif » (y=1910) et « Confirmer le rendez-vous » (y=2282) à 2,7 écrans, dans un dialogue valable 10 min | **CORRIGÉ** (#8729, repli « + N autres » + recherche + feuille dédiée) et **re-vérifié en live** : le dialogue passe de **78 à 20 nœuds** et le CTA de **y=2282 à y=1002** ; la réservation se termine toujours (« Demande de rendez-vous envoyée ») |
 
 ### Re-vérification des merges de la nuit (Étape 1bis — zéro fichier `front/` touché depuis R187)
 | merge | sujet | verdict live |
