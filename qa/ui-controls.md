@@ -4,7 +4,7 @@
 > (shadow-DOM percé), activés un par un, et jugés OK / MORT / CASSÉ / DÉSACTIVÉ.
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
-## Ronde R188 — 2026-11-29 (12:00–15:xx UTC) — **5/5 apps · 24 écrans-viewports de ledger + 9 écrans d'audit ciblé · 572 contrôles inventoriés · 441 activés · 0 MORT confirmé · 0 CASSÉ confirmé**
+## Ronde R188 — 2026-11-29 (12:00–15:xx UTC) — **5/5 apps · 30 écrans-viewports de ledger + 11 écrans d'audit ciblé · 813 contrôles inventoriés · 587 activés · 0 MORT confirmé · 0 CASSÉ confirmé**
 
 > **Priorité donnée au NEUF** (Étape 1bis) : aucun fichier `front/` n'a bougé depuis le registre
 > R187 — les seuls merges sont 3 correctifs API (#8719 borne `amount_cents`, #8720 vocabulaire
@@ -12,7 +12,7 @@
 > Le budget d'audit est donc allé à la rotation et aux écrans patient les moins visités
 > (`/financial`, `/treatment-plans`, `/prescriptions`, `/notifications`, `/messaging`).
 >
-> **27 verdicts bruts « MORT », 0 confirmé.** Contre-épreuve systématique (rect relu, contrôle
+> **30 verdicts bruts « MORT », 0 confirmé.** Contre-épreuve systématique (rect relu, contrôle
 > ramené dans le viewport à la molette, puis re-cliqué) :
 > - **14 sont des no-op de même route** : « Labo » sur `/lab-work-orders`, « Agenda » sur `/agenda`,
 >   « Ordonnances » sur `/ordonnances`, « Salle d'attente » sur `/waiting-room`, « Stock » sur
@@ -33,7 +33,7 @@
 >   ramené à l'écran (molette + relecture du rect) avant activation, sinon noté
 >   `NON-ACTIVÉ(hors viewport)`.
 >
-> **19 verdicts bruts « CASSÉ », 0 confirmé** :
+> **47 verdicts bruts « CASSÉ », 0 confirmé** :
 > - **9** = `GET /v1/quotes/:id/attestation → 404` à l'ouverture de CHAQUE devis patient
 >   (`/financial`, `/treatment-plans`). Contrat **documenté** : « Aucune attestation déposée → 404 »
 >   (`api/src/quote_attestation.rs:158`), et le front l'absorbe explicitement —
@@ -46,6 +46,17 @@
 > - **3** = rafale de `401` après ~15 min de session, suivie d'un succès. `AuthInterceptor`
 >   (`nubia_core/.../auth_interceptor.dart:7`) fait 401 → refresh → **retry une fois** ; la capture
 >   d'après-clic montre le tableau de bord praticien complètement peint.
+> - **16** = **expiration de session** en fin de ronde sur `secrétariat /patients` : après ~40 min de
+>   navigation continue, la rotation du refresh token s'épuise, l'`AuthInterceptor` efface les
+>   jetons et appelle `onSessionExpired` → l'app **redirige vers `/login` avec « Votre session a
+>   expiré, veuillez vous reconnecter. »** (capture `secretariat/MORT-1280-_patients-*.png`).
+>   C'est exactement le chemin voulu par #6902 ; l'écran n'est pas blanc, c'est la page de login.
+> - **12** = `403` de la **garde « relation de soin »** (§14, #3769) à l'ouverture d'une fiche
+>   patient que ce praticien n'a jamais suivi (`/notes`, `/treatment-plans`, `/medical-record`,
+>   `/prescriptions`). Vérifié : le MÊME praticien obtient **200** sur les 4 routes pour un patient
+>   avec qui il a des RDV, **403** pour un patient à 0 RDV. L'UI l'explique explicitement — badge
+>   « Dossier non accessible », cadenas, « Vous n'avez pas encore suivi ce patient… », et
+>   « Démarrer une consultation » grisé (capture `praticien/BUG-1280-_patients-*.png`).
 > - **2** = `blankRatio > 0.92` sur des écrans **réellement blancs par design** (app infirmière
 >   mobile, profil patient). L'arbre Semantics contient 12 et 22 nœuds : **pas de canvas vide**.
 >   → La seule heuristique pixel ne suffit pas sur ces écrans ; elle doit être recoupée avec le
@@ -75,14 +86,21 @@
 | pharmacie | `/stock` (1280px) | 40 | 28 | 26 | 2 (tous réfutés) | 0 | 2026-11-29T15:00Z |
 | pharmacie | `/` (1280px) | 42 | 26 | 17 | 4 (tous réfutés) | 5 (tous réfutés) | 2026-11-29T15:00Z |
 | praticien | `/agenda` (1280px) | 31 | 26 | 24 | 1 (tous réfutés) | 1 (tous réfutés) | 2026-11-29T15:00Z |
+| praticien | `/devis` (1280px) | 29 | 23 | 17 | 1 (tous réfutés) | 5 (tous réfutés) | 2026-11-29T15:00Z |
 | praticien | `/lab-work-orders` (1280px) | 42 | 29 | 24 | 5 (tous réfutés) | 0 | 2026-11-29T15:00Z |
 | praticien | `/ordonnances` (1280px) | 22 | 19 | 18 | 1 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| praticien | `/patients` (1280px) | 38 | 24 | 18 | 0 | 6 (tous réfutés) | 2026-11-29T15:00Z |
+| praticien | `/stock` (1280px) | 24 | 20 | 19 | 1 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| praticien | `/tasks` (1280px) | 5 | 5 | 5 | 0 | 0 | 2026-11-29T15:00Z |
 | praticien | `/waiting-room` (1280px) | 23 | 20 | 18 | 1 (tous réfutés) | 0 | 2026-11-29T15:00Z |
 | praticien | `/` (1280px) | 32 | 28 | 24 | 4 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| secretariat | `/agenda` (1280px) | 43 | 24 | 23 | 1 (tous réfutés) | 0 | 2026-11-29T15:00Z |
 | secretariat | `/audit-log` (1280px) | 28 | 25 | 23 | 0 | 0 | 2026-11-29T15:00Z |
+| secretariat | `/patients` (1280px) | 45 | 24 | 8 | 0 | 16 (session expirée — artefact) | 2026-11-29T15:00Z |
 | secretariat | `/salle-attente` (1280px) | 29 | 24 | 22 | 0 | 0 | 2026-11-29T15:00Z |
+| secretariat | `/stock` (1280px) | 57 | 26 | 25 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
 | secretariat | `/` (1280px) | 33 | 26 | 25 | 1 (tous réfutés) | 0 | 2026-11-29T15:00Z |
-| **TOTAL R188** | **24 écrans-viewports** | **572** | **441** | **390** | **27 bruts → 0 confirmé** | **19 bruts → 0 confirmé** | 2026-11-29T15:00Z |
+| **TOTAL R188** | **30 écrans-viewports** | **813** | **587** | **505** | **30 bruts → 0 confirmé** | **47 bruts → 0 confirmé** | 2026-11-29T15:00Z |
 
 ### Écrans d'audit ciblé en plus du ledger (hors tableau — contre-épreuves et parcours)
 | app | écran | ce qui a été prouvé |
