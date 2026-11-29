@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:flutter/material.dart';
@@ -235,6 +237,7 @@ void main() {
   late MockGetCabinetPatientUseCase mockGet;
   late MockUpdatePatientNotesUseCase mockUpdate;
   late MockListCabinetAppointmentsUseCase mockAppointments;
+  late Completer<Either<Failure, List<CabinetPatient>>> openingLoadCompleter;
 
   setUp(() {
     mockList = MockListCabinetPatientsUseCase();
@@ -301,6 +304,47 @@ void main() {
       verify: (_) {
         verify(() => mockList(q: 'dupont')).called(1);
       },
+    );
+
+    blocTest<PatientsBloc, PatientsState>(
+      "une pagination d'ouverture encore en cours n'écrase pas une "
+      'recherche terminée avant elle (#8714)',
+      build: () {
+        final loadCompleter =
+            Completer<Either<Failure, List<CabinetPatient>>>();
+        openingLoadCompleter = loadCompleter;
+        // Un seul stub, qui distingue l'appel sans `q` (ouverture, en
+        // attente du completer) de celui avec `q` (recherche, résolu tout
+        // de suite) : mocktail considère qu'un paramètre nommé absent de
+        // l'appel réel « correspond » quand même à `any(named: ...)`, donc
+        // deux `when()` séparés se chevauchent et le dernier enregistré
+        // gagnerait pour les deux appels.
+        when(() => mockList(q: any(named: 'q'))).thenAnswer((invocation) {
+          final q = invocation.namedArguments[#q] as String?;
+          return q == null
+              ? loadCompleter.future
+              : Future.value(const Right(<CabinetPatient>[]));
+        });
+        return _makeBloc(list: mockList, get: mockGet, update: mockUpdate);
+      },
+      act: (b) async {
+        b.add(const PatientsLoadRequested());
+        await Future<void>.delayed(Duration.zero);
+        b.add(const PatientsSearchChanged('ZZZQQQ'));
+        await Future<void>.delayed(Duration.zero);
+        // La pagination d'ouverture répond en dernier, avec la page
+        // complète non filtrée — c'est l'interleaving perdant du rapport.
+        openingLoadCompleter.complete(Right([_patient]));
+        await Future<void>.delayed(Duration.zero);
+      },
+      // bloc ne réémet pas un état identique au précédent (la 2e
+      // `PatientsLoading()`, émise par la recherche, est donc absorbée) —
+      // seul compte ici que le résultat final soit celui de la recherche,
+      // pas la page non filtrée de la pagination d'ouverture.
+      expect: () => [
+        const PatientsLoading(),
+        const PatientsLoaded([]),
+      ],
     );
   });
 

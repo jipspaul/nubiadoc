@@ -18,6 +18,16 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState>
   final ListCabinetAppointmentsUseCase? _listAppointments;
   final StartConsultationUseCase? _startConsultation;
 
+  // #8714 : `PatientsLoadRequested` (ouverture de la feuille) et
+  // `PatientsSearchChanged` (frappe de l'utilisateur) sont deux handlers
+  // distincts — bloc les exécute concurremment, et sur un gros cabinet la
+  // pagination complète de l'ouverture (plusieurs allers-retours, plusieurs
+  // secondes) peut répondre APRÈS une recherche lancée pendant son
+  // déroulement et écraser son résultat. Ce compteur de génération fait
+  // qu'une réponse n'est émise que si aucune requête plus récente n'a été
+  // lancée depuis.
+  int _requestId = 0;
+
   PatientsBloc({
     required ListCabinetPatientsUseCase listPatients,
     required GetCabinetPatientUseCase getPatient,
@@ -44,14 +54,17 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState>
     PatientsLoadRequested event,
     Emitter<PatientsState> emit,
   ) async {
+    final requestId = ++_requestId;
     emit(const PatientsLoading());
     try {
       final result = await _list();
+      if (requestId != _requestId) return;
       result.fold(
         (failure) => safeEmit(PatientsError(failure.message)),
         (patients) => safeEmit(PatientsLoaded(patients)),
       );
     } catch (_) {
+      if (requestId != _requestId) return;
       safeEmit(const PatientsError('Erreur de chargement.'));
     }
   }
@@ -60,14 +73,17 @@ class PatientsBloc extends Bloc<PatientsEvent, PatientsState>
     PatientsSearchChanged event,
     Emitter<PatientsState> emit,
   ) async {
+    final requestId = ++_requestId;
     emit(const PatientsLoading());
     try {
       final result = await _list(q: event.query);
+      if (requestId != _requestId) return;
       result.fold(
         (failure) => safeEmit(PatientsError(failure.message)),
         (patients) => safeEmit(PatientsLoaded(patients)),
       );
     } catch (_) {
+      if (requestId != _requestId) return;
       safeEmit(const PatientsError('Erreur de recherche.'));
     }
   }
