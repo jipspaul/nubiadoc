@@ -12950,3 +12950,32 @@ calculée, la chaîne se réalimente hors horizon — d'où les échéances 2306
 La dernière ligne est le contre-exemple utile : 5 × `200` n'est pas un défaut quand l'opération est
 idempotente (`GET /cabinet/quotes/:id/events` → `{sent: 1, signed: 1}`). `confirm`/`cancel`, eux, ne
 le sont pas — une 2e confirmation **séquentielle** rend `409` — d'où la duplication d'effets.
+
+### Rectificatif de clôture — un finding retiré, un correctif jugé partiel
+
+**#8738 (P1) RETIRÉ et fermé par moi.** J'avais conclu que « Préparer » / « Marquer prête » étaient
+**inatteignables** sur la file des commandes pharmacie à 390 px. **Faux** : mes balayages tactiles
+étaient des `TouchEvent` fabriqués dans la page (`page.evaluate`), que Flutter web n'interprète pas —
+son arène de gestes consomme les **PointerEvents** d'une vraie entrée navigateur. Avec une entrée
+tactile réelle (CDP `Input.dispatchTouchEvent`), **un seul balayage** amène chaque bouton dans le
+viewport : `Marquer prête` 673 → **271**, `Préparer` (`/devis`) 704 → **280**, `Accepter` (`/stock`)
+744 → **294**. La root cause avancée (`AlwaysScrollableScrollPhysics`, `orders_table.dart:137`)
+était fausse elle aussi. Détail et leçons : `qa/ui-controls.md`, piège n°11.
+
+**#8735 ROUVERT — correctif bon mais partiel, et pas encore déployé.** #8737 (`b644ba31e`) ajoute
+`FOR UPDATE OF a` à `confirm_appointment`, exactement le correctif attendu. Mais :
+1. **non déployé** à l'heure de la vérification — la sonde rend encore `200 409 200 200 409`
+   (3 × 200) et **3 notifications** `appointment_confirmed` à ~100 µs d'écart ;
+2. **`cancel_appointment` n'est pas traité**, alors que la sonde y avait montré le même défaut
+   (`409 200 200 200 200` → 4 notifications `appointment_cancelled`). Même motif de code, même
+   correctif à appliquer. `checkin` / `start` / `no-show` / `call-next` restent à vérifier.
+
+**Bilan honnête de la ronde : 6 findings déposés, 1 retiré → 5 tiennent.**
+| # | état en clôture |
+|---|---|
+| #8730 | ouvert — toujours reproductible après #8732 |
+| #8731 | **corrigé (#8732) et re-vérifié en live** |
+| #8733 | ouvert |
+| #8734 | corrigé (#8736) **mais non déployé** à l'heure de la vérification |
+| #8735 | **rouvert** — correctif partiel (`confirm` seul) et non déployé |
+| #8738 | **retiré** (faux positif d'outillage) |
