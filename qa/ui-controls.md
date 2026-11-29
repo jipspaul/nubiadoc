@@ -4,7 +4,7 @@
 > (shadow-DOM percé), activés un par un, et jugés OK / MORT / CASSÉ / DÉSACTIVÉ.
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
-## Ronde R188 — 2026-11-29 (12:00–15:xx UTC) — **5/5 apps · 32 écrans-viewports de ledger + 11 écrans d'audit ciblé · 826 contrôles inventoriés · 599 activés · 0 MORT confirmé · 0 CASSÉ confirmé**
+## Ronde R188 — 2026-11-29 (12:00–15:xx UTC) — **5/5 apps · 35 écrans-viewports de ledger + 11 écrans d'audit ciblé · 867 contrôles inventoriés · 629 activés · 0 MORT confirmé · 0 CASSÉ confirmé**
 
 > **Priorité donnée au NEUF** (Étape 1bis) : aucun fichier `front/` n'a bougé depuis le registre
 > R187 — les seuls merges sont 3 correctifs API (#8719 borne `amount_cents`, #8720 vocabulaire
@@ -70,10 +70,13 @@
 
 | app | écran/route | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
 |---|---|---|---|---|---|---|---|
+| infirmiere | `/` (1280px) | 12 | 9 | 8 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
 | infirmiere | `/notification-preferences` (390px) | 5 | 3 | 3 | 0 | 0 | 2026-11-29T15:00Z |
 | infirmiere | `/` (390px) | 12 | 9 | 8 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
+| patient | `/` (1280px) | 21 | 14 | 14 | 0 | 0 | 2026-11-29T15:00Z |
 | patient | `/documents` (390px) | 40 | 29 | 28 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
 | patient | `/financial` (390px) | 9 | 8 | 1 | 0 | 7 (tous réfutés) | 2026-11-29T15:00Z |
+| patient | `/implant-passport` (390px) | 8 | 7 | 7 | 0 | 0 | 2026-11-29T15:00Z |
 | patient | `/mes-rdv` (390px) | 21 | 16 | 16 | 0 | 0 | 2026-11-29T15:00Z |
 | patient | `/messaging` (390px) | 16 | 14 | 14 | 0 | 0 | 2026-11-29T15:00Z |
 | patient | `/notifications` (390px) | 22 | 19 | 18 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
@@ -102,7 +105,7 @@
 | secretariat | `/salle-attente` (1280px) | 29 | 24 | 22 | 0 | 0 | 2026-11-29T15:00Z |
 | secretariat | `/stock` (1280px) | 57 | 26 | 25 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
 | secretariat | `/` (1280px) | 33 | 26 | 25 | 1 (tous réfutés) | 0 | 2026-11-29T15:00Z |
-| **TOTAL R188** | **32 écrans-viewports** | **826** | **599** | **517** | **30 bruts → 0 confirmé** | **47 bruts → 0 confirmé** | 2026-11-29T15:00Z |
+| **TOTAL R188** | **35 écrans-viewports** | **867** | **629** | **546** | **30 bruts → 0 confirmé** | **48 bruts → 0 confirmé** | 2026-11-29T15:00Z |
 
 ### Écrans d'audit ciblé en plus du ledger (hors tableau — contre-épreuves et parcours)
 | app | écran | ce qui a été prouvé |
