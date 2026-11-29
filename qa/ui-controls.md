@@ -13564,8 +13564,14 @@ Répartition par app : infirmiere 4, patient 21, pharmacie 8, praticien 22, secr
 * **double-clic rapide** sur l'action principale → **aucune double soumission** (et, côté API,
   2 `POST /payments/intent` simultanés avec la même `Idempotency-Key` rendent le **même `payment_id`**) ;
 * **BACK navigateur en plein flux** → retour à `/home-care`, aucune `pageerror`, état cohérent ;
-* **coupure réseau** (`route.abort()` sur `*/v1/*`) → l'écran reste peuplé (blank 0,787), **pas** d'écran
-  blanc, **pas** de spinner infini, aucune exception non capturée.
+* **coupure réseau** (`route.abort()` sur `*/v1/*`) → l'écran reste peuplé avec ses données déjà chargées,
+  **pas** d'écran blanc, **pas** de spinner infini, aucune exception non capturée — **et une snackbar
+  d'erreur explicite** : cliquer « Relancer le labo » hors ligne affiche « **Impossible de relancer le
+  labo.** » (`qa/screenshots/praticien/R186-adversarial-reseau-coupe-relance.png`).
+  ⚠️ **Piège de mesure** : cette snackbar **n'apparaît pas** dans l'arbre Semantics de l'écran (6 étiquettes
+  seulement) — un test qui ne lit que les étiquettes conclurait à tort « aucun message d'erreur ». Il faut
+  **regarder les pixels**. La même capture montre au passage le correctif #8699 en service : « Programmer
+  la pose » sur les bons `returned`, « Relancer le labo » seulement sur le bon réellement en retard.
 _(relevé 2026-11-29T02:20:00Z)_
 
 ## Ronde R186 — 2026-11-29 (00:00–02:20 UTC) — **5/5 apps · 79 écrans-viewports · 1457 contrôles inventoriés · 1417 activés · 11 MORT confirmé · 0 CASSÉ confirmé**
