@@ -230,8 +230,16 @@ reconcluantes**, à re-tester en priorité.
 > les items dans le cadre après dépliage du groupe — « Reprise de données » était **sous la ligne de
 > flottaison**. Toujours défiler la nav avant de conclure à l'absence d'une entrée.
 
-**Restent ouverts en fin de ronde** : **#8705** (P1, tunnel SSR), **#8709** (P1, borne haute des
-actes), **#8707** (P2, `?scope=`), **#8714** (P2, course du picker).
+**#8714 corrigé mais NON re-vérifiable dans la ronde** : le correctif (`decc3040d` / #8718,
+compteur de génération `_requestId` dans `PatientsBloc` — exactement la garde recommandée) a été
+mergé à **08:26:52**, alors que le bundle praticien en production datait de **08:09:54** et n'avait
+toujours pas bougé à 08:33. **À re-vérifier à la ronde suivante** : ouvrir le picker du bon labo,
+taper pendant la pagination d'ouverture (< 4,5 s), et vérifier que la réponse `?q=` fait foi quel que
+soit l'ordre d'arrivée.
+
+**Restent ouverts en fin de ronde** : **#8705** (P1, tunnel SSR : `?sort=`/`?sector=`/`?available=`
+hors vocabulaire rendus en « aucun praticien référencé »), **#8709** (P1, acte de consultation sans
+borne haute), **#8707** (P2, `?scope=` de `/cabinet/conversations`).
 
 **État de clôture vérifié** : salle d'attente **vide** · aucune consultation ouverte par la ronde ·
 aucune offre ni visite infirmière en cours · profil infirmier restauré (`is_online:true`,
