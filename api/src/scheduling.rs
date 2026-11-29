@@ -2376,6 +2376,12 @@ pub async fn cancel_cabinet_appointment(
 /// l'endpoint dédié `no_show_appointment`, pas à `cancel`). Règles et effets :
 /// cf. [`cancel_cabinet_appointment`].
 ///
+/// Le `SELECT` de statut est posé sous verrou `FOR UPDATE` (#8735, même
+/// pattern que `confirm_appointment` ci-dessus) : sans lui, N annulations
+/// concurrentes lisaient toutes un statut annulable, passaient toutes la
+/// garde, et dupliquaient chacune l'`UPDATE`, l'`audit_log` et la
+/// notification patient.
+///
 /// Le push (`(app_user_id, notification_id)`) est renvoyé plutôt qu'enfilé
 /// ici (#8074) : `notify::*` insère seulement dans la transaction de
 /// l'appelant (notify.rs:5) — c'est à l'appelant d'enfiler le push via
@@ -2403,7 +2409,8 @@ async fn cancel_cabinet_appointment_tx(
                WHERE pr.practitioner_id = a.practitioner_id \
                  AND ps.secretariat_id = $3 \
                  AND ps.active = true \
-           ))",
+           )) \
+         FOR UPDATE OF a",
     )
     .bind(appt_id)
     .bind(claims.cabinet_id)
