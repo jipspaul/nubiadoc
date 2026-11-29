@@ -108,6 +108,8 @@ class NubiaSlider extends StatelessWidget {
     this.divisions,
     this.onChanged,
     this.onChangeEnd,
+    this.semanticLabel,
+    this.semanticFormatterCallback,
   });
 
   final double value;
@@ -121,16 +123,38 @@ class NubiaSlider extends StatelessWidget {
   /// cran traversé pendant le glissement (#8428).
   final ValueChanged<double>? onChangeEnd;
 
+  /// Nom accessible du curseur (ex. « Rayon d'intervention »). Sans lui,
+  /// l'élément `role=slider` n'a ni `aria-label` ni `aria-labelledby` (#8725).
+  final String? semanticLabel;
+
+  /// Formatte la valeur métier annoncée par le lecteur d'écran (ex. « 20
+  /// kilomètres »). Sans lui, Flutter retombe sur le pourcentage brut de la
+  /// plage (`aria-valuetext`), sans unité ni signification (#8725).
+  final String Function(double)? semanticFormatterCallback;
+
   @override
   Widget build(BuildContext context) {
-    return Slider(
+    final slider = Slider(
       value: value.clamp(min, max),
       min: min,
       max: max,
       divisions: divisions,
-      label: value.toStringAsFixed(0),
+      // Slider.label alimente aussi `config.label` (le nom accessible) en
+      // plus de la bulle visuelle : le passer ici dupliquerait le nom déjà
+      // fourni par `semanticLabel` ci-dessous dans le nœud fusionné (#8725).
+      label: semanticFormatterCallback == null ? value.toStringAsFixed(0) : null,
       onChanged: onChanged,
       onChangeEnd: onChangeEnd,
+      semanticFormatterCallback: semanticFormatterCallback,
+    );
+    if (semanticLabel == null) return slider;
+    // MergeSemantics fusionne le nom (label) porté par ce Semantics avec le
+    // rôle/la valeur portés par le nœud du Slider en un seul nœud
+    // accessible — sans elle, le lecteur d'écran annoncerait le nom et le
+    // curseur comme deux éléments distincts, et `role=slider` resterait sans
+    // nom.
+    return MergeSemantics(
+      child: Semantics(label: semanticLabel, child: slider),
     );
   }
 }
