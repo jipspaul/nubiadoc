@@ -419,6 +419,18 @@ pub const VALID_AVAILABLE_VALUES: &[&str] = &[
 /// une liste vide indiscernable d'un annuaire légitimement vide.
 pub const VALID_SECTORS: &[&str] = &["1", "2"];
 
+/// Vocabulaire fermé de `?sort=` (doc `12` §12.1 : `relevance|distance|next_slot|rating`),
+/// partagé par `search_providers` et `search_slots` (même `SearchProvidersQuery`).
+/// Même doctrine que `VALID_SECTORS`/`VALID_AVAILABLE_VALUES` (#8655/#8675) :
+/// toute valeur hors de cette liste doit être refusée en `400 invalid_sort_filter`
+/// (#8698) — avant, le bras `_` attrape-tout des `match params.sort.as_deref()`
+/// ci-dessous absorbait `prix`, `RATING` (casse), `''` et retombait
+/// silencieusement sur le tri par défaut, sans aucun signal que le tri demandé
+/// n'avait pas été appliqué. `relevance` et `next_slot` sont des valeurs
+/// légitimes qui coïncident avec le tri par défaut (pas de scoring de
+/// pertinence distinct implémenté) : elles ne doivent donc pas être rejetées.
+pub const VALID_SORT_VALUES: &[&str] = &["relevance", "distance", "next_slot", "rating"];
+
 /// Fragment SQL du filtre `available` sur `sl.starts_at` (constantes hardcodées,
 /// jamais de données utilisateur interpolées). Vocabulaire aligné sur celui émis
 /// par `detect_available` (`/search/parse`) : `today`, `tomorrow`, `week`/`this_week`,
@@ -888,6 +900,15 @@ pub async fn search_slots(
         params.place.as_deref(),
         params.radius_km,
     )?;
+    // #8698 : symétrique à InvalidSectorFilter/InvalidAvailableFilter — une
+    // valeur de `sort` hors de VALID_SORT_VALUES tombait dans le bras `_`
+    // attrape-tout du match ci-dessous et retombait silencieusement sur le
+    // tri par défaut.
+    if let Some(sort) = params.sort.as_deref() {
+        if !VALID_SORT_VALUES.contains(&sort) {
+            return Err(AppError::InvalidSortFilter);
+        }
+    }
     // #7718 : `sort=distance` sans point d'ancrage résolu triait silencieusement
     // par ordre alphabétique (repli par défaut du match ci-dessous) — un tri
     // demandé mais inapplicable doit être refusé, pas rendu muettement.
@@ -1251,6 +1272,15 @@ pub async fn search_providers(
         params.place.as_deref(),
         params.radius_km,
     )?;
+    // #8698 : symétrique à InvalidSectorFilter/InvalidAvailableFilter — une
+    // valeur de `sort` hors de VALID_SORT_VALUES tombait dans le bras `_`
+    // attrape-tout du match ci-dessous et retombait silencieusement sur le
+    // tri par défaut.
+    if let Some(sort) = params.sort.as_deref() {
+        if !VALID_SORT_VALUES.contains(&sort) {
+            return Err(AppError::InvalidSortFilter);
+        }
+    }
     // #7718 : `sort=distance` sans point d'ancrage résolu triait silencieusement
     // par ordre alphabétique (repli par défaut du match ci-dessous) — un tri
     // demandé mais inapplicable doit être refusé, pas rendu muettement.
