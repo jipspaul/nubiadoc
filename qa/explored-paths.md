@@ -183,6 +183,28 @@ pas un contrôle (1), bascule de segment sans état exposé dans Semantics (1), 
 qui naviguent correctement** (4 ramenées à 1 verdict). Restent **2 lignes de `pharmacie /devis` non
 reconcluantes**, à re-tester en priorité.
 
+### Troisième complément (08:1x–08:3x UTC) — B12 (cas limites RDV) balayé, CLEAN
+
+| cas | résultat |
+|---|---|
+| **double-booking** du même créneau | **409 `slot_taken`** — vérifié avec le **même** patient ET avec un **autre** patient réel du cabinet |
+| chevauchement de créneau pour le même praticien | **409 `slot_taken`** à la création du créneau |
+| `no-show` avant l'heure du RDV | **409 `too_early`** |
+| demande de rappel (`callback-request`) | **200**, `callback_requested_at` horodaté et **relu** sur `GET /v1/appointments/:id` (#3845 tient) |
+| `GET /appointments/:id/preparation` | 200 — praticien, adresse, géo, accès (parking/PMR), liste « à apporter » |
+| `GET /appointments/:id/directions` | 200 — `mode:"car"` + deeplink Google Maps correctement encodé |
+| **reprogrammation** patient (`PATCH /v1/appointments/:id {starts_at}`) | **200** vers un créneau `open` **et** `online_booking = true` ; relu persisté. Vers un créneau non publié → **409 `slot_unavailable`** (`appointments_actions.rs:183` exige `s.online_booking = true`) — **même politique que la réservation, cf. #8565 OUVERT** sur le chemin de création. Vers une date passée → 409. RDV d'un autre patient → 404 |
+| `PATCH` du **motif seul** | **200** sans déplacer le RDV (conforme à la doc du handler `:64-66`) |
+| annulation par le patient | 200 ; **rejeu → 409 `invalid_status`** |
+
+**Rappel de contrat relevé au passage** (utile aux rondes suivantes) : `POST /v1/payments/intent`
+**exige l'en-tête `Idempotency-Key`** (sinon 422 avant toute autre validation,
+`billing_payments.rs:114-118`) ; `POST /v1/device-tokens` attend **`fcm_token`**, pas `token` ;
+`POST /v1/account/dependents` attend un `relationship` **français** (`enfant|conjoint|parent|autre`) ;
+`POST /v1/cabinet/stock-requests` attend `qty`, pas `quantity` ; `POST /v1/cabinet/slots` exige
+`ends_at` (pas `duration_minutes`) ; `POST /v1/pharmacy/quotes` s'ancre sur un `order_id`, pas un
+`patient_id`, et refuse une commande déjà `picked_up` (409).
+
 ### Pièges de harnais rencontrés (à ne pas refaire)
 
 1. **`R.allSem()` rend des OBJETS, pas des chaînes** : `filter(s => /Relanc/.test(s))` teste
