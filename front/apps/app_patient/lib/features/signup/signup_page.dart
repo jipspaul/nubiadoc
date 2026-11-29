@@ -67,6 +67,9 @@ class _SignupPageState extends State<SignupPage> {
                     NubiaTextField(
                       controller: _email,
                       label: 'E-mail',
+                      errorText: _email.text.trim().isEmpty || _emailValid
+                          ? null
+                          : 'Adresse e-mail invalide.',
                       onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 12),
