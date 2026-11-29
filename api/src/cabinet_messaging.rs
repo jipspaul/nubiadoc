@@ -20,10 +20,21 @@ pub const VALID_CONVERSATION_STATUSES: [&str; 4] = ["open", "in_progress", "done
 /// Même énumération que `maintenance_ticket.priority` (migration 0291).
 pub const VALID_CONVERSATION_PRIORITIES: [&str; 4] = ["low", "medium", "high", "urgent"];
 pub const VALID_CONVERSATION_ORIGINS: [&str; 5] = ["phone", "app", "web", "email", "other"];
+/// Vocabulaire fermé de `conversation.scope` (migrations 0126/0169). Hors énum
+/// → 422 (#8707), même doctrine que `VALID_CONVERSATION_STATUSES`/`_PRIORITIES`/
+/// `_ORIGINS` sur ce même endpoint.
+pub const VALID_CONVERSATION_SCOPES: [&str; 5] = [
+    "clinical",
+    "patient_cabinet",
+    "patient_pharmacy",
+    "admin",
+    "platform_support",
+];
 
 #[derive(Deserialize)]
 pub struct ListCabinetConversationsQuery {
-    /// Filtre optionnel : `clinical` (praticien+admin uniquement) ou autre valeur = non-clinique.
+    /// Filtre optionnel sur `conversation.scope` (#8707). Hors
+    /// `VALID_CONVERSATION_SCOPES` → 422.
     pub scope: Option<String>,
     pub limit: Option<i64>,
     pub cursor: Option<String>,
@@ -108,7 +119,7 @@ fn decode_cursor(s: &str) -> Option<(i32, Option<chrono::DateTime<chrono::Utc>>,
 /// Tri : `triage_flag` urgent en tête (`urgency_int ASC`), puis `last_message_at DESC NULLS LAST`,
 /// puis `id DESC`.
 /// Cloisonnement fil clinique : `scope='clinical'` → practitioner/admin uniquement ;
-/// secrétaire → 403 si `?scope=clinical`, filtre silencieux sinon.
+/// secrétaire → 403 si `?scope=clinical`. `scope` hors `VALID_CONVERSATION_SCOPES` → 422 (#8707).
 pub async fn list_cabinet_conversations(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -117,6 +128,16 @@ pub async fn list_cabinet_conversations(
     // Cloisonnement fil clinique : secretary interdit sur scope=clinical (§07 §4.1).
     if claims.role == "secretary" && params.scope.as_deref() == Some("clinical") {
         return Err(AppError::Forbidden);
+    }
+
+    // #8707 : `scope` hors de VALID_CONVERSATION_SCOPES tombait dans le bras
+    // `_` attrape-tout de `scope_filter` ci-dessous et rendait silencieusement
+    // le complémentaire (tout sauf clinical) au lieu du fil demandé. Même
+    // doctrine que `status`/`priority`/`origin` sur cet endpoint.
+    if let Some(ref scope) = params.scope {
+        if !VALID_CONVERSATION_SCOPES.contains(&scope.as_str()) {
+            return Err(AppError::ValidationError);
+        }
     }
 
     // R10 : secrétaire sans secrétariat actif → liste vide.
@@ -159,13 +180,24 @@ pub async fn list_cabinet_conversations(
     // Filtre scope dans la CTE (références à c.scope). Le fil de support
     // admin↔plateforme (#4169) doit rester invisible pour tout rôle non-admin,
     // cohérent avec la garde posée sur les endpoints d'accès direct (#4843).
-    let scope_filter = match (claims.role.as_str(), params.scope.as_deref()) {
-        ("secretary", _) => " AND c.scope != 'clinical' AND c.scope != 'platform_support'",
-        (_, Some("clinical")) => " AND c.scope = 'clinical'",
-        ("admin", Some(_)) => " AND c.scope != 'clinical'",
-        (_, Some(_)) => " AND c.scope != 'clinical' AND c.scope != 'platform_support'",
-        ("admin", None) => "",
-        (_, None) => " AND c.scope != 'platform_support'",
+    // Visibilité de base par rôle, indépendante de la valeur demandée.
+    let role_base: &'static str = match claims.role.as_str() {
+        "secretary" => " AND c.scope != 'clinical' AND c.scope != 'platform_support'",
+        "admin" => "",
+        _ => " AND c.scope != 'platform_support'",
+    };
+    // #8707 : filtre exact sur la valeur demandée (déjà validée contre
+    // VALID_CONVERSATION_SCOPES plus haut) plutôt qu'un bras `_` attrape-tout
+    // qui rendait le complémentaire de `clinical` pour toute valeur non
+    // reconnue (`CLINICAL`, `clinicl`, `bogus`, `''`…).
+    let scope_filter = match params.scope.as_deref() {
+        None => role_base.to_string(),
+        Some("clinical") => format!("{role_base} AND c.scope = 'clinical'"),
+        Some("patient_cabinet") => format!("{role_base} AND c.scope = 'patient_cabinet'"),
+        Some("patient_pharmacy") => format!("{role_base} AND c.scope = 'patient_pharmacy'"),
+        Some("admin") => format!("{role_base} AND c.scope = 'admin'"),
+        Some("platform_support") => format!("{role_base} AND c.scope = 'platform_support'"),
+        Some(_) => unreachable!("params.scope validé contre VALID_CONVERSATION_SCOPES plus haut"),
     };
 
     // Clause cursor dans la SELECT externe (pas d'alias de table — colonnes viennent de la CTE).
