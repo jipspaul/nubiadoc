@@ -770,6 +770,82 @@ async fn filter_by_origin_matches_and_excludes() {
 }
 
 #[tokio::test]
+async fn filter_by_scope_matches_and_excludes() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    // La conversation de la fixture a `scope='patient_cabinet'` (défaut, migration 0007).
+    let (cabinet_id, patient_id, conversation_id, secretariat_id) = insert_fixture(&db).await;
+
+    let token = make_pro_token(cabinet_id, "secretary", Some(secretariat_id));
+
+    let (status, json) = get(
+        &token,
+        "/v1/cabinet/conversations?scope=patient_cabinet".to_string(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        json["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["id"] == conversation_id.to_string()),
+        "scope=patient_cabinet doit inclure la conversation de même scope"
+    );
+
+    let (status, json) = get(
+        &token,
+        "/v1/cabinet/conversations?scope=patient_pharmacy".to_string(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        !json["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["id"] == conversation_id.to_string()),
+        "scope=patient_pharmacy ne doit pas inclure une conversation patient_cabinet"
+    );
+
+    cleanup_fixture(&db, cabinet_id, patient_id, conversation_id).await;
+}
+
+// ── Régression #8707 : `scope` hors vocabulaire → 422 (pas le complémentaire
+// silencieux de `clinical`) ──────────────────────────────────────────────────
+
+#[tokio::test]
+async fn filter_by_invalid_scope_returns_422() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let (cabinet_id, patient_id, conversation_id, secretariat_id) = insert_fixture(&db).await;
+
+    let token = make_pro_token(cabinet_id, "secretary", Some(secretariat_id));
+
+    let (status, _) = get(&token, "/v1/cabinet/conversations?scope=bogus".to_string()).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Casse différente d'une valeur valide (`CLINICAL` au lieu de `clinical`) :
+    // tombait auparavant dans le bras `_` attrape-tout et rendait le
+    // complémentaire exact (tout sauf clinical) au lieu d'un refus.
+    let (status, _) = get(
+        &token,
+        "/v1/cabinet/conversations?scope=PATIENT_CABINET".to_string(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (status, _) = get(&token, "/v1/cabinet/conversations?scope=".to_string()).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    cleanup_fixture(&db, cabinet_id, patient_id, conversation_id).await;
+}
+
+#[tokio::test]
 async fn filter_by_assignee_matches_and_excludes() {
     if !db_available() {
         return;
