@@ -55,6 +55,25 @@ void main() {
       expect(_submitButton(tester).onPressed, isNull);
     });
 
+    // #8734 : un e-mail malformé laissait le CTA grisé sans la moindre
+    // explication (ni sous le champ, ni sous le bouton).
+    testWidgets('e-mail malformé → message d\'erreur affiché et bouton désactivé',
+        (tester) async {
+      await tester.pumpWidget(_wrap(cubit));
+
+      await tester.enterText(find.byType(TextField).at(0), 'pas-un-email@@');
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextField).at(1), 'Secr3tABC');
+      await tester.pump();
+
+      await tester.tap(find.byType(NubiaCheckbox));
+      await tester.pump();
+
+      expect(find.text('Adresse e-mail invalide.'), findsOneWidget);
+      expect(_submitButton(tester).onPressed, isNull);
+    });
+
     testWidgets('formulaire valide → bouton activé', (tester) async {
       await tester.pumpWidget(_wrap(cubit));
 
