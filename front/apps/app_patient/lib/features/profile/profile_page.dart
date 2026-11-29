@@ -190,7 +190,11 @@ class _ProfileContent extends StatelessWidget {
         NubiaCard(
           child: Column(
             children: [
-              _InfoRow(label: 'Email', value: account.email),
+              _InfoRow(
+                label: 'Email',
+                value: account.email,
+                caption: 'Non modifiable',
+              ),
               const SizedBox(height: 12),
               _PhoneRow(phone: account.phone, updating: phoneUpdating),
             ],
@@ -468,10 +472,15 @@ class _ProfileHeaderCard extends StatelessWidget {
 /// Un champ de saisie désactivé pour une valeur définitivement figée est
 /// trompeur (ressemble à un formulaire cassé) : simple affichage texte.
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
+  const _InfoRow({required this.label, required this.value, this.caption});
 
   final String label;
   final String value;
+
+  /// #8731 : justification affichée sous [value] (ex. « Non modifiable »
+  /// pour l'email, cf. commentaire #4544 ci-dessus) — `null` pour une ligne
+  /// sans mention particulière.
+  final String? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -485,6 +494,13 @@ class _InfoRow extends StatelessWidget {
         const SizedBox(height: 2),
         Text(value,
             key: const Key('profile_email_value'), style: textTheme.bodyLarge),
+        if (caption != null) ...[
+          const SizedBox(height: 2),
+          Text(caption!,
+              key: const Key('profile_email_caption'),
+              style:
+                  textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+        ],
       ],
     );
   }
