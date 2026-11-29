@@ -14205,3 +14205,25 @@ Les 4 tuiles « Pilotage du cabinet » confrontées à `GET /v1/cabinet/stats/bi
 | Reste à encaisser | `86 015 928,22 €` | `outstanding_cents: 8601592822` | ✓ |
 | Taux de transformation | `61 %` | `conversion_rate: 0.612759…` | ✓ |
 | Devis signés / envoyés | `413 / 674` | `signed_count: 413`, `sent_total: 674` | ✓ |
+
+### 4e vague — seconds viewports (couverture nouvelle du ledger)
+| app | écran / route | viewport | inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|
+| patient | `/` (Accueil) | **1280×800** | 16 | 16 | 16 | 0 | 0 | 2026-11-29T19:25:00Z |
+| patient | `/mes-rdv` | **1280×800** | 12 | 12 | 12 | 0 | 0 | 2026-11-29T19:33:00Z |
+| patient | `/financial` | **1280×800** | 8 | 8 | 8 | 0 | 0 | 2026-11-29T19:48:00Z |
+
+**Total consolidé de la ronde : 47 écrans-viewports, 579 contrôles inventoriés, 555 activés, 0 MORT confirmé, 0 CASSÉ confirmé.**
+
+Verdicts bruts de cette vague, réfutés :
+* `MORT « À venir (61) »` (patient `/mes-rdv` @1280) — **onglet déjà actif** ;
+* `7 × CASSÉ` sur les cartes de devis (patient `/financial` @1280) — **même cas documenté que côté
+  praticien** : le détail charge (`GET /v1/billing/quotes/:id` → 200, l'URL passe à `/financial?id=…`),
+  seul l'appel optionnel `GET /v1/quotes/:id/attestation` rend 404, prévu par le handler
+  (« Devis hors patient/`draft`, ou aucune attestation déposée → `404` », `quote_attestation.rs:204`).
+
+### Note d'outillage — un « 400 » de la sonde de concurrence était de mon fait
+La sonde initiale envoyait `\{\}` (accolades échappées par le shell) comme corps : `POST
+/v1/appointments/:id/checkin` rendait alors `400 bad_request`. Avec un corps correct — ou **sans
+corps du tout**, `appointments_checkin.rs:61` utilisant `parse_optional_json_body` — la réponse est
+`409 too_early`, ce qui est juste (le RDV visé est à J+1 11:00, hors fenêtre ±60 min). **Aucun défaut.**

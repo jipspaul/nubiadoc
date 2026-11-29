@@ -12935,3 +12935,18 @@ calculée, la chaîne se réalimente hors horizon — d'où les échéances 2306
 | pharmacie `/orders/:id` | bloc de montants vs `GET /v1/pharmacy/orders/:id` | **exact au centime** (45 € / −10 € / 0 € / 35 €) |
 | patient `/` (1280, fuseau Europe/Paris) | carte héros vs `GET /v1/appointments?filter=upcoming` | **exacte, conversion de fuseau comprise** : l'API rend `2026-11-30T08:00:00+00:00` / Dr Claire Lefèvre, la carte affiche « Lundi 30 novembre · **09:00** · Dr Claire Lefèvre » (UTC+1 en novembre) |
 | secretariat `/patients` | colonnes naissance/âge, e-mail, dernière visite, puces d'alerte | peuplées depuis `GET /v1/cabinet/patients` (`birth_date` sur 183/200, `last_visit_at` sur 3/200) — les « — » sont des patients réellement sans visite |
+
+### Sonde de concurrence — tableau final (7 transitions)
+| transition | 5 requêtes simultanées | effet de bord | verdict |
+|---|---|---|---|
+| `/cabinet/appointments/:id/confirm` | `200 409 409 409 200` / `200 200 200 409 200` | **2 à 4 notifications** | **NON sérialisé → #8735** |
+| `/cabinet/appointments/:id/cancel` | `409 200 200 200 200` | **4 notifications** | **NON sérialisé → #8735** |
+| `/cabinet/prescriptions/:id/sign` | `200 409 409 409 409` | — | sérialisé |
+| `/pharmacy/orders/:id/accept` | `200 409 409 409 409` | — | sérialisé |
+| `/nurse/visits/:id/accept` | `409 409 409 409 200` | — | sérialisé (`claim_visit`) |
+| `/account/prescriptions/:id/order` | `201` + 2 × `409 already_ordered` | 1 commande | sérialisé |
+| `/quotes/:id/sign` (patient) | `200 200 200 200 200` | **1 seul événement `signed`** | **idempotent par conception** |
+
+La dernière ligne est le contre-exemple utile : 5 × `200` n'est pas un défaut quand l'opération est
+idempotente (`GET /cabinet/quotes/:id/events` → `{sent: 1, signed: 1}`). `confirm`/`cancel`, eux, ne
+le sont pas — une 2e confirmation **séquentielle** rend `409` — d'où la duplication d'effets.
