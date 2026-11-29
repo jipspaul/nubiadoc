@@ -190,6 +190,14 @@ pub(crate) enum AppError {
     /// passait telle quelle dans `WHERE p.sector = $n` et rendait
     /// silencieusement une liste vide au lieu d'un 400 (#8675).
     InvalidSectorFilter,
+    /// `?sort=` hors de `marketplace::VALID_SORT_VALUES` sur
+    /// `GET /v1/search/providers` et `GET /v1/search/slots` — même lacune
+    /// que `InvalidSectorFilter`/`InvalidAvailableFilter` (#8655/#8675) : le
+    /// bras `_` attrape-tout du `match` sur `sort` absorbait toute valeur
+    /// hors vocabulaire (`prix`, `RATING` en casse différente, `''`) et
+    /// retombait silencieusement sur le tri par défaut au lieu d'un 400
+    /// (#8698).
+    InvalidSortFilter,
     /// `PATCH /v1/cabinet/quotes/:id` sur un devis déjà signé — remonte le
     /// trigger `enforce_quote_immutable` (migration 0051, SQLSTATE `P0001`)
     /// en `409 quote_locked` (contrat documenté doc12 §16, #4065).
@@ -680,6 +688,14 @@ impl IntoResponse for AppError {
                 Json(json!({
                     "code": "invalid_sector_filter",
                     "message": "`sector` doit être l'une des valeurs : 1, 2.",
+                })),
+            )
+                .into_response(),
+            AppError::InvalidSortFilter => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "code": "invalid_sort_filter",
+                    "message": "`sort` doit être l'une des valeurs : relevance, distance, next_slot, rating.",
                 })),
             )
                 .into_response(),
