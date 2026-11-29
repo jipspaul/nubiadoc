@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -158,6 +160,10 @@ class _LabWorkOrdersPageState extends State<LabWorkOrdersPage> {
     final bloc = context.read<LabWorkOrdersBloc>();
     final patient = await showModalBottomSheet<CabinetPatient>(
       context: context,
+      // #8701 : la feuille doit pouvoir dépasser la hauteur "contenu" par
+      // défaut (~420 px) pour laisser de la place à une liste défilable sur
+      // un cabinet de plusieurs centaines de patients.
+      isScrollControlled: true,
       builder: (sheetContext) => _PatientPickerSheet(
         onPatientSelected: (selected) =>
             Navigator.of(sheetContext).pop(selected),
@@ -352,9 +358,38 @@ class _LabWorkOrdersPageState extends State<LabWorkOrdersPage> {
 /// Sélection d'un patient avant la saisie du bon (#8031) — même pattern que
 /// `_PatientPickerSheet` dans `agenda_page.dart` (pas de widget partagé pour
 /// l'instant).
-class _PatientPickerSheet extends StatelessWidget {
+///
+/// #8701 : un cabinet peut avoir plusieurs centaines de patients — la
+/// feuille charge tout le fichier (`PatientsLoadRequested`) puis doit
+/// laisser le praticien soit filtrer côté serveur (`q`, déjà câblé par
+/// `PatientsSearchChanged`, cf. `patients_page.dart`), soit faire défiler la
+/// liste jusqu'au bon patient. D'où le `StatefulWidget` : il porte le debounce
+/// de la recherche, et une hauteur fixe pour que la liste (dans
+/// `_PatientPickerBody`) ait un espace borné dans lequel défiler.
+class _PatientPickerSheet extends StatefulWidget {
   const _PatientPickerSheet({required this.onPatientSelected});
   final void Function(CabinetPatient patient) onPatientSelected;
+
+  @override
+  State<_PatientPickerSheet> createState() => _PatientPickerSheetState();
+}
+
+class _PatientPickerSheetState extends State<_PatientPickerSheet> {
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  /// Même délai que la recherche patients (#4043, `patients_page.dart`).
+  void _onSearchChanged(PatientsBloc bloc, String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      bloc.add(PatientsSearchChanged(value));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -362,21 +397,41 @@ class _PatientPickerSheet extends StatelessWidget {
       create: (_) =>
           GetIt.instance<PatientsBloc>()..add(const PatientsLoadRequested()),
       child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                'Sélectionner un patient',
-                key: const Key('lab_work_order_patient_picker_title'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            const Divider(height: 1),
-            _PatientPickerBody(onPatientSelected: onPatientSelected),
-          ],
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.75,
+          child: Builder(
+            builder: (context) {
+              final bloc = context.read<PatientsBloc>();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Text(
+                      'Sélectionner un patient',
+                      key: const Key('lab_work_order_patient_picker_title'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: NubiaTextField(
+                      key: const Key('lab_work_order_patient_picker_search'),
+                      variant: NubiaTextFieldVariant.search,
+                      hint: 'Rechercher un patient',
+                      onChanged: (value) => _onSearchChanged(bloc, value),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: _PatientPickerBody(
+                      onPatientSelected: widget.onPatientSelected,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -420,8 +475,6 @@ class _PatientPickerBody extends StatelessWidget {
             );
           }
           return ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
             itemCount: state.patients.length,
             itemBuilder: (_, i) {
               final p = state.patients[i];
