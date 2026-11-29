@@ -12899,3 +12899,30 @@ Salle d'attente **vide**, aucune consultation `in_progress`, aucune visite infir
 L'infirmière de démo est repassée **hors ligne** (`is_online:false`, `is_listed:false`) : c'est l'audit
 de contrôles qui a basculé le switch « En ligne » — **la remettre en ligne avant de tester les offres**.
 Les objets `QA R189 *` restent en base volontairement (suivi long terme).
+
+### Re-vérification des correctifs de la ronde (fin de ronde, en live)
+| # | correctif | état vérifié |
+|---|---|---|
+| **#8731** | #8732, mergé 18:59 | **CORRIGÉ et déployé.** Arbre Semantics de la carte : `Email / marc.dubois@patient.test / **Non modifiable** / Téléphone / +33612340086`. |
+| **#8730** | — (non traité) | **TOUJOURS PRÉSENT**, et #8732 a **élargi** le défaut : la mention ajoutée est centrée elle aussi. Premier pixel sombre : bloc Email `x=93` sur ses 3 lignes, bloc Téléphone `x=37–45`. Mesure reportée en commentaire de l'issue. |
+| **#8734** | #8736, mergé ~20:20 | **Correctif mergé, PAS ENCORE DÉPLOYÉ** à l'heure de la vérification (3 contrôles successifs) : `errorText: 'Adresse e-mail invalide.'` (`signup_page.dart:70`) est absent de l'arbre Semantics live, le CTA reste `aria-disabled="true"` sans message. **À re-vérifier à la ronde suivante.** |
+| **#8733**, **#8735** | — | ouverts, non traités à la clôture. |
+
+### Mécanisme d'accumulation des échéances aberrantes (complément #8733)
+Clôturer un item de conformité **récurrent** crée automatiquement l'occurrence suivante :
+`POST /cabinet/compliance-items/:id/complete` → `200 {status:"done", next_item_id:"…"}`.
+Avec `recurrence_months` jusqu'à 1 200 (100 ans) et **aucune fenêtre métier** sur la `due_date`
+calculée, la chaîne se réalimente hors horizon — d'où les échéances 2306 → 9999 observées sur
+`/conformite`. Le correctif doit borner **aussi** la date issue de la récurrence.
+
+### Hygiène d'état — contrôle de clôture
+| objet | état |
+|---|---|
+| salle d'attente | **0 patient** |
+| consultations `in_progress` | **0** |
+| visites infirmières non terminées | 1, en statut `expired` (offre non prise, terminal) |
+| infirmière de démo | **remise hors ligne** (`is_online:false`, `is_listed:false`) — état trouvé en début de ronde |
+| items de conformité `QA R189` | tous clôturés ; **1 occurrence `pending` subsiste par conception** (chaîne de récurrence `rec 1200`, échéance 2526) |
+| échéanciers de paiement de test | tous annulés |
+| équipements / correspondants / modèles CR de test | supprimés |
+| RDV, ordonnances, commandes, devis `QA R189` | **laissés en base volontairement** (suivi long terme, cf. brief) |
