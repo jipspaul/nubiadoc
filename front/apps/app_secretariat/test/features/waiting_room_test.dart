@@ -455,6 +455,27 @@ void main() {
     });
 
     testWidgets(
+        'sous-titre = heure de RDV seule quand le motif est vide — #8711',
+        (tester) async {
+      when(() => bloc.state).thenReturn(
+        WaitingRoomLoaded([
+          WaitingRoomEntry(
+            id: 'e1',
+            cabinetId: 'c1',
+            patientId: 'p1',
+            patientName: 'Marc Dubois',
+            arrivedAt: DateTime(2026, 6, 19, 9, 0),
+            appointmentTime: DateTime(2026, 6, 19, 8, 26),
+          ),
+        ]),
+      );
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      expect(find.text('RDV 08:26'), findsOneWidget);
+    });
+
+    testWidgets(
         'urgence sans RDV — pastille Sans RDV, praticien Non attribué, '
         'action Attribuer — #5171', (tester) async {
       when(() => bloc.state).thenReturn(
