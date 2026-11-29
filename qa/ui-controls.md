@@ -4,6 +4,76 @@
 > (shadow-DOM percé), activés un par un, et jugés OK / MORT / CASSÉ / DÉSACTIVÉ.
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
+## Ronde R187 — 2026-11-29 (06:00–07:4x UTC) — **5/5 apps · 23 écrans-viewports de ledger + ~12 écrans d'audit ciblé · 377 contrôles inventoriés · 262 activés · 0 MORT confirmé · 0 CASSÉ**
+
+> **Priorité donnée au NEUF** : `praticien /lab-work-orders` (seul écran front touché par les merges
+> de la nuit) a été audité en premier, puis ré-audité après le redéploiement de 07:03.
+>
+> **8 verdicts bruts « MORT », 0 confirmé** après contre-épreuve — la totalité s'explique par des
+> no-op légitimes ou des limites de harnais :
+> - « Disponibilité » (infirmière), « Correspondants » (secrétariat), « À venir (59) » (patient),
+>   « À venir / échu » (secrétariat `/conformite`) : **onglet/facette DÉJÀ actif** → cliquer dessus
+>   ne doit rien faire. Légitime.
+> - `progressbar:"0"` (praticien `/opportunites`) : **n'est pas un contrôle**.
+> - « Choisir un fichier » (secrétariat `/reprise-donnees`) : **ouvre réellement le sélecteur de
+>   fichiers** — prouvé par l'évènement `filechooser` de Playwright ; aucun effet DOM attendu.
+> - « Rendez-vous » (même écran) : **bascule de segment fonctionnelle** — changement de pixels
+>   confirmé, segment sélectionné visible à la capture. L'arbre Semantics n'expose pas l'état
+>   sélectionné des deux segments, d'où le faux verdict.
+> - 2 lignes de devis de `pharmacie /devis` (`DEV-P-0265`, `DEV-P-0274`) : **non reconcluantes** —
+>   la ligne n'a pas pu être relocalisée à la contre-épreuve (jeu de facettes différent). **À
+>   re-tester en priorité à la ronde suivante.**
+>
+> **1 DÉSACTIVÉ, légitime** : « Importer le fichier » (`/reprise-donnees`) reste grisé tant qu'aucun
+> fichier n'est choisi.
+
+| app | écran/route | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|
+| praticien | `/lab-work-orders` (1280×800) | 8 | 8 | 8 | 0 | 0 | 2026-11-29T06:06Z |
+| praticien | `/lab-work-orders` — actions de carte (1280×900) | 4 | 4 | 4 | 0 | 0 | 2026-11-29T06:46Z |
+| praticien | `/lab-work-orders` — feuille « Sélectionner un patient » (1280×800) | 6 | 6 | 6 | 0 | 0 | 2026-11-29T06:12Z |
+| praticien | `/lab-work-orders` — dialogue « Nouveau bon » (1280/1024/834) | 5 | 5 | 5 | 0 | 0 | 2026-11-29T07:10Z |
+| praticien | `/lab-stats` (1280×800) | 1 | 1 | 1 | 0 | 0 | 2026-11-29T06:12Z |
+| praticien | `/tasks` (1280×800) | 5 | 5 | 5 | 0 | 0 | 2026-11-29T06:15Z |
+| praticien | `/opportunites` (1280×800) | 12 | 9 | 8 | 1 (progressbar — pas un contrôle) | 0 | 2026-11-29T06:20Z |
+| praticien | `/questionnaire-templates` (1280×800) | 3 | 2 | 2 | 0 | 0 | 2026-11-29T06:22Z |
+| praticien | `/mes-conges` (1280×800) | 4 | 1 | 1 | 0 | 0 | 2026-11-29T07:00Z |
+| praticien | `/cabinet-brief` (1280×800) | 5 | 5 | 5 | 0 | 0 | 2026-11-29T07:02Z |
+| praticien | `/act-categories` (1280×800) | 1 | 1 | 1 | 0 | 0 | 2026-11-29T07:03Z |
+| praticien | `/waiting-room` — appel + sortie de file (1280×900) | 3 | 3 | 3 | 0 | 0 | 2026-11-29T06:55Z |
+| praticien | `/patients` — recherche serveur (1280×900) | 1 | 1 | 1 | 0 | 0 | 2026-11-29T07:19Z |
+| patient | `/oubliettes` (390×844) | 9 | 9 | 9 | 0 | 0 | 2026-11-29T06:35Z |
+| patient | `/reviews` (390×844) | 1 | 1 | 1 | 0 | 0 | 2026-11-29T06:37Z |
+| patient | `/implant-passport` (390×844) | 47 | 30 | 30 | 0 | 0 | 2026-11-29T06:42Z |
+| patient | `/financial` (390×844) | 73 | 30 | 30 | 0 | 0 | 2026-11-29T06:50Z |
+| patient | `/` (1280×800) | 15 | 12 | 12 | 0 | 0 | 2026-11-29T07:16Z |
+| patient | `/mes-rdv` (1280×800) | 7 | 5 | 4 | 1 (onglet déjà actif) | 0 | 2026-11-29T07:18Z |
+| patient | `/home-care` + `/home-care/new` — parcours complet (390×844) | 14 | 14 | 14 | 0 | 0 | 2026-11-29T06:28Z |
+| secretariat | `/maintenance` (1280×800) | 33 | 15 | 15 | 0 | 0 | 2026-11-29T06:48Z |
+| secretariat | `/correspondents` (1280×800) | 18 | 14 | 13 | 1 (nav de l'écran courant) | 0 | 2026-11-29T06:50Z |
+| secretariat | `/appointment-motifs` (1280×800) | 14 | 10 | 10 | 0 | 0 | 2026-11-29T06:52Z |
+| secretariat | `/conformite` (1280×800) | 6 | 6 | 5 | 1 (facette déjà active) | 0 | 2026-11-29T06:54Z |
+| secretariat | `/reprise-donnees` (1280×800) | 16 | 13 | 10 | 2 (file picker + segment — **réfutés**) | 0 | 2026-11-29T07:21Z |
+| secretariat | `/bookable-slots` (1280×800) | 18 | 12 | 12 | 0 | 0 | 2026-11-29T07:05Z |
+| secretariat | `/liste-attente` (1280×800) | 14 | 10 | 10 | 0 | 0 | 2026-11-29T07:07Z |
+| secretariat | `/salle-attente` (1280×900) | 30 | 2 | 2 | 0 | 0 | 2026-11-29T07:00Z |
+| pharmacie | `/devis` (1280×800) | 21 | 13 | 11 | 2 (**non reconcluants** — à re-tester) | 0 | 2026-11-29T06:44Z |
+| pharmacie | `/stock` (1280×800) | 9 | 9 | 9 | 0 | 0 | 2026-11-29T06:46Z |
+| pharmacie | `/notification-preferences` (1280×800) | 9 | 9 | 9 | 0 | 0 | 2026-11-29T06:48Z |
+| pharmacie | `/` File des commandes (390×844) | 13 | 2 | 2 | 0 | 0 | 2026-11-29T07:30Z |
+| pharmacie | `/messages` (390×844) | 7 | 1 | 1 | 0 | 0 | 2026-11-29T07:32Z |
+| pharmacie | `/orders/:id` Délivrance (1280×900) | 16 | 3 | 3 | 0 | 0 | 2026-11-29T07:05Z |
+| infirmiere | `/` — onglets Disponibilité / Offres / Ma visite (390×844) | 7 | 6 | 5 | 1 (onglet déjà actif) | 0 | 2026-11-29T06:25Z |
+| infirmiere | `/notification-preferences` (390×844) | 3 | 3 | 3 | 0 | 0 | 2026-11-29T06:27Z |
+| infirmiere | `/` — cycle de visite complet (accept → je pars → arrivée → terminée) (390×844) | 4 | 4 | 4 | 0 | 0 | 2026-11-29T06:30Z |
+
+**Totaux R187** : 377 inventoriés · **262 activés** · 0 MORT confirmé · 0 CASSÉ · 1 DÉSACTIVÉ légitime.
+
+**À faire en priorité à la ronde suivante** : les 2 lignes de `pharmacie /devis` non reconcluantes
+ci-dessus ; `pharmacie /` et `/messages` à **390 px** (seulement 2 et 1 contrôles activés — l'audit
+a laissé le panneau de notifications ouvert et perdu l'inventaire) ; `secretariat /salle-attente`
+(30 inventoriés, 2 activés — l'écran n'a été parcouru que pour la comparaison design).
+
 
 ## Ronde R185 — 2026-11-28 (18:00–20:3x UTC) — **5/5 apps · 34 écrans-viewports · 755 contrôles inventoriés · 683 activés · 1 MORT confirmé · 3 CASSÉS confirmés (tous résorbés en fin de ronde)**
 
