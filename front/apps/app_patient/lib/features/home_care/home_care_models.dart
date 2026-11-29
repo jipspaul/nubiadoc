@@ -17,7 +17,7 @@ const Map<String, String> homeCareActs = {
 const Map<String, String> visitStatusLabels = {
   'requested': 'Demande envoyée',
   'offered': 'Recherche d\'une infirmière',
-  'accepted': 'Infirmière en route',
+  'accepted': 'Infirmière assignée',
   'en_route': 'Infirmière en route',
   'arrived': 'Infirmière sur place',
   'done': 'Visite terminée',
