@@ -217,10 +217,7 @@ async fn search_page_with_invalid_sort_filter_keeps_results() {
         html.contains(r#"<meta name="robots" content="index, follow">"#),
         "{html}"
     );
-    assert!(
-        !html.contains("n'est actuellement référencé"),
-        "{html}"
-    );
+    assert!(!html.contains("n'est actuellement référencé"), "{html}");
 
     sqlx::query("DELETE FROM provider WHERE id = $1")
         .bind(provider_id)
