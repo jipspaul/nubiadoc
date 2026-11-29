@@ -13561,8 +13561,15 @@ Répartition par app : infirmiere 4, patient 21, pharmacie 8, praticien 22, secr
 
 **Cas adversariaux joués (patient `/home-care`, praticien `/lab-work-orders`) :**
 * **texte 250 caractères** dans tous les champs libres → **0 débordement** horizontal, 0 erreur console ;
-* **double-clic rapide** sur l'action principale → **aucune double soumission** (et, côté API,
-  2 `POST /payments/intent` simultanés avec la même `Idempotency-Key` rendent le **même `payment_id`**) ;
+* **double-clic rapide** sur l'action principale → **aucune double soumission**, et le mécanisme est
+  identifié : sur pharmacie `/stock`, « Accepter » **n'émet rien** au clic — il ouvre une **modale de
+  confirmation** (« Accepter la demande » + note optionnelle). Le 2ᵉ clic tombe donc sur l'overlay, sans
+  effet. Double-clic sur le **bouton de confirmation** lui-même → **exactement 1**
+  `POST /v1/pharmacy/stock-requests/:id/accept`, et les compteurs passent de
+  « À répondre (9) / Acceptées (68) » à « **À répondre (8) / Acceptées (69)** ».
+  *(C'est aussi la ligne X7 exécutée dans l'app ÉMETTRICE, en UI.)*
+  Côté API, 2 `POST /payments/intent` simultanés avec la même `Idempotency-Key` rendent le **même
+  `payment_id`** ;
 * **BACK navigateur en plein flux** → retour à `/home-care`, aucune `pageerror`, état cohérent ;
 * **coupure réseau** (`route.abort()` sur `*/v1/*`) → l'écran reste peuplé avec ses données déjà chargées,
   **pas** d'écran blanc, **pas** de spinner infini, aucune exception non capturée — **et une snackbar
