@@ -404,6 +404,57 @@ void main() {
     });
 
     testWidgets(
+        'un bon en retard déjà relancé affiche "Relancé le …", un bon en '
+        'retard jamais relancé non (#8696)', (tester) async {
+      await _setSurface(tester);
+      final relaunchedOrder = _lateOrder.copyWith(
+        relaunchedAt: DateTime.now()
+            .subtract(const Duration(days: 1))
+            .toIso8601String(),
+      );
+      final neverRelaunchedOrder = LabWorkOrder(
+        id: 'order-6',
+        patientId: 'patient-6',
+        patientDisplayName: 'Marc Dubois',
+        labName: 'Labo Dentaire Zeta',
+        purchasePriceCents: 22000,
+        status: 'try_in',
+        sentAt: '2026-01-06T09:00:00Z',
+        expectedReturnAt:
+            DateTime.now().subtract(const Duration(days: 3)).toIso8601String(),
+      );
+      final bloc = MockLabWorkOrdersBloc();
+      when(() => bloc.state).thenReturn(
+        LabWorkOrdersLoaded([relaunchedOrder, neverRelaunchedOrder]),
+      );
+      await tester.pumpWidget(_wrap(bloc));
+
+      // Les deux bons sont en retard (bouton "Relancer le labo" présent sur
+      // les deux) — seul `relaunchedAt` distingue les deux cartes.
+      expect(
+        find.byKey(const Key('lab_work_order_relaunch_order-3')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('lab_work_order_relaunch_order-6')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('lab_work_order_relaunched_at_order-3')),
+          matching: find.textContaining('Relancé le'),
+        ),
+        findsOneWidget,
+      );
+      // Un bon jamais relancé (`relaunchedAt` absent) ne porte aucune note
+      // de ce type.
+      expect(
+        find.byKey(const Key('lab_work_order_relaunched_at_order-6')),
+        findsNothing,
+      );
+    });
+
+    testWidgets(
         'un bon en retard affiche "Retard de N j" en pied de carte (#5059)',
         (tester) async {
       await _setSurface(tester);

@@ -597,6 +597,13 @@ class _LabWorkStatusColumn extends StatelessWidget {
                                 now: now,
                                 margin: marginByOrderId[order.id],
                               ),
+                              if (order.relaunchedAt != null) ...[
+                                const SizedBox(height: 8),
+                                _RelaunchedAtNote(
+                                  orderId: order.id,
+                                  relaunchedAt: order.relaunchedAt!,
+                                ),
+                              ],
                               const SizedBox(height: 12),
                               NubiaButton(
                                 key: Key(
@@ -662,6 +669,39 @@ class _LabWorkStatusColumn extends StatelessWidget {
                   child: _LabWorkArchiveNote(),
                 ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Marque visible sur un bon déjà relancé (#8696, suite de #8694) : seul
+/// repère permettant de distinguer une relance faite d'une relance non
+/// faite — but explicite de `relaunched_at` (migration 0327), jusqu'ici
+/// récupéré/stocké mais jamais rendu à l'écran.
+class _RelaunchedAtNote extends StatelessWidget {
+  const _RelaunchedAtNote({required this.orderId, required this.relaunchedAt});
+
+  final String orderId;
+  final String relaunchedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final successFg = Theme.of(context).extension<NubiaTokens>()!.successFg;
+    return Row(
+      key: Key('lab_work_order_relaunched_at_$orderId'),
+      children: [
+        Icon(Icons.phone_forwarded, size: 14, color: successFg),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            'Relancé le ${_formatSentAt(relaunchedAt)}',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: successFg, fontWeight: FontWeight.w600),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],
