@@ -189,6 +189,7 @@ class _ProfileContent extends StatelessWidget {
         const SizedBox(height: 12),
         NubiaCard(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _InfoRow(
                 label: 'Email',
