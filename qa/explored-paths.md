@@ -205,6 +205,16 @@ reconcluantes**, à re-tester en priorité.
 `ends_at` (pas `duration_minutes`) ; `POST /v1/pharmacy/quotes` s'ancre sur un `order_id`, pas un
 `patient_id`, et refuse une commande déjà `picked_up` (409).
 
+### Quatrième complément (08:2x–08:3x UTC) — B4 et B11 balayés, CLEAN
+
+| bloc | last_check | last_status | brief |
+|---|---|---|---|
+| **B4** clinique (dossier, schéma dentaire, plans, CCAM) | 2026-11-29T08:30Z | OK | **Cloisonnement clinique strict confirmé** : `GET /cabinet/patients/:id/medical-record`, `/dental-chart` et `GET /treatment-plans` rendent **403** au secrétariat et 200 au praticien. Le dossier remonte bien les allergies **tracées par source** (`source:"questionnaire_patient"`). `PUT /dental-chart` : dent FDI `99` → **422**, état `zzbogus` → **422** (vocabulaires fermés, #4426). `GET /ccam/acts?q=couronne` → actes avec `tarif_cents`/`applicable_tariff_cents`/`panier_sante` ; code inconnu → `{data:[], total:0}` (pas d'erreur, liste vide **explicite**) |
+| **B11** onboarding pro / RBAC | 2026-11-29T08:28Z | OK | `POST /v1/cabinet/members` (invitation) → **403** pour un **secrétaire** ET pour un **praticien** non-admin (gate `ProAdminClaims` effectif) ; `GET /cabinet/members` et `/cabinet/secretariats` ouverts à tout membre (#3468/#7351) ; `POST /v1/pro/register` : e-mail malformé `pas-un-email@@` → **422** (le correctif #8684 de #8683 **tient**), mot de passe `123` → 422 ; `GET /pro/verification` rend la vérification RPPS `pending` du praticien. `GET /cabinet/provider` → 405 (route en **PUT** uniquement, pas un défaut) |
+
+**Derniers écrans audités** : praticien `/agenda`, `/patients` (20 contrôles, 0 mort), `/devis`,
+`/ordonnances` — **0 MORT, 0 CASSÉ**.
+
 ### Pièges de harnais rencontrés (à ne pas refaire)
 
 1. **`R.allSem()` rend des OBJETS, pas des chaînes** : `filter(s => /Relanc/.test(s))` teste

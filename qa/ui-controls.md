@@ -92,8 +92,12 @@
 > (+ `GET /v1/account/visit-requests/3641fd71-…`). Le lien profond de X12 est donc exact,
 > pas seulement présent.
 
+| praticien | `/agenda` (1280×800) | 9 | 3 | 3 | 0 | 0 | 2026-11-29T08:20Z |
+| praticien | `/patients` (1280×800) | 20 | 20 | 20 | 0 | 0 | 2026-11-29T08:22Z |
+| praticien | `/devis` (1280×800) | 20 | 3 | 3 | 0 | 0 | 2026-11-29T08:24Z |
+| praticien | `/ordonnances` (1280×800) | 3 | 1 | 1 | 0 | 0 | 2026-11-29T08:26Z |
 
-**Totaux R187** : **604 inventoriés · 446 activés · 0 MORT confirmé · 0 CASSÉ · 4 DÉSACTIVÉS légitimes** (13 verdicts « MORT » bruts, **13 réfutés** — 5 facettes/onglets déjà actifs, 2 sélecteurs de fichiers natifs, 2 tuiles dépliantes dont le corps est un `aria-label`, 1 `progressbar`, 1 bascule de segment, 4 actions de notification qui naviguent bien ; restent 2 lignes de `pharmacie /devis` non reconcluantes).
+**Totaux R187** : **656 inventoriés · 473 activés · 0 MORT confirmé · 0 CASSÉ · 4 DÉSACTIVÉS légitimes** (13 verdicts « MORT » bruts, **13 réfutés** — 5 facettes/onglets déjà actifs, 2 sélecteurs de fichiers natifs, 2 tuiles dépliantes dont le corps est un `aria-label`, 1 `progressbar`, 1 bascule de segment, 4 actions de notification qui naviguent bien ; restent 2 lignes de `pharmacie /devis` non reconcluantes).
 
 **À faire en priorité à la ronde suivante** : les 2 lignes de `pharmacie /devis` non reconcluantes
 ci-dessus ; `pharmacie /` et `/messages` à **390 px** (seulement 2 et 1 contrôles activés — l'audit
