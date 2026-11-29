@@ -520,7 +520,7 @@ pub async fn add_consultation_act(
         validate_max_len(label, MAX_CONSULTATION_ACT_LABEL_LEN)?;
     }
     if let Some(cents) = body.amount_cents {
-        if cents < 0 || cents > MAX_CONSULTATION_ACT_AMOUNT_CENTS {
+        if !(0..=MAX_CONSULTATION_ACT_AMOUNT_CENTS).contains(&cents) {
             return Err(AppError::ValidationError);
         }
     }
