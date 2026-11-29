@@ -3952,4 +3952,31 @@ crayon. Le live : la ligne Email démarre à **x ≈ 95 px** (centrée par un `C
 `R189-profil-carte-infos-zoom-390.png` (live) et
 `R189-maquette-Patient-Documents-et-Proches-v2-html-390.png` (maquette).
 
+| patient | `/notifications` | 390×844 | `Patient Notifications v2.html` | **conforme (réserves)** | 2 réserves non déposées, cf. ci-dessous | 2026-11-29T19:16:00Z |
+| patient | `/documents` | 390×844 | `Patient Documents et Proches v2.html` (écran 1) | **conforme** | aucune | 2026-11-29T19:10:00Z |
+
+**Total de la ronde : 8 écrans comparés à LEUR maquette — 7 conformes, 1 divergent (2 findings : #8730, #8731).** Quota ≥ 5 : ✔ (×1,6)
+
+### `patient /notifications` vs `Patient Notifications v2.html` — conforme, deux réserves assumées
+
+Conforme : titre + sous-titre de décompte (« Notifications / 5 non lues »), action « Tout marquer lu »
+en tête à droite, puces de filtre **à effectifs réels** (`Toutes 4896`, `Rendez-vous 2188`,
+`Documents 44`, `Paiements 1111`), section `AUJOURD'HUI`, lignes à icône carrée arrondie **colorée par
+type** (`_colorsFor`/`_iconFor`, `notifications_page.dart:544`), corps, **CTA contextuel** par type
+(« Afficher mon code », « Suivre ma commande », « Voir la visite », « Voir le rendez-vous »,
+« Répondre ») et horodatage à droite. Aucun contrôle ne déborde des 390 px.
+
+**Réserve 1 — pas de teinte de fond sur les non-lues.** La maquette pose le bloc du jour sur un fond
+vert clair ; le live signale le non-lu par **`fontWeight.bold` sur le titre et l'horodatage en
+`brand700` gras** (`notifications_page.dart:372` et `:381-386`). Fond échantillonné à `x=300` sur
+8 ordonnées : `[250,250,249]` partout — aucune teinte. C'est un **traitement visuel différent**, pas
+un composant manquant : non déposé (consigne « ne pas rapporter les micro-écarts »). À trancher par
+le design si la teinte fait partie du contrat.
+
+**Réserve 2 — « Tout marquer lu » collé au bord droit.** Rect `@229,12 161x32` → bord droit à
+**exactement 390 px**, soit **0 px de gouttière**, quand `Retour` (x=8) et les puces de filtre (x=16)
+en respectent une. Cosmétique, non déposé.
+
+_(relevé 2026-11-29T19:20:00Z)_
+
 _(relevé 2026-11-29T21:40:00Z)_

@@ -12846,6 +12846,17 @@ donc allé intégralement au **jamais couvert** : routes absentes du registre et
 | **Coupure réseau** (`route.abort()` sur `*/v1/*`) pendant la navigation vers `/financial` | **« Erreur réseau. Vérifiez votre connexion. » + « Réessayer »** — pas d'écran blanc, pas de spinner infini |
 | **E-mail malformé** à l'inscription | la garde fonctionne (CTA grisé) mais **sans aucune explication** → **#8734** |
 
+### Scénarios API couverts — 3e vague
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| encaissements-manuels (B1) | 2026-11-29T19:52Z | OK | `POST /cabinet/payments/manual` : **`Idempotency-Key` absent → 422** ; nominal `cash` → 201 `{payment_id, status:"paid"}` ; **rejeu même clé + même corps → 201 avec le MÊME `payment_id`** ; rejeu même clé + montant différent → **409 `idempotency_key_conflict`** (empreinte vérifiée) ; `method:"especes"` (hors `cash/check/bank_transfer`) → 422 ; montant `0` et `> reste dû` → 422 ; devis inconnu → 404 ; **devis `draft` → 409 `invalid_status`**. |
+| intentions-de-paiement (B1) | 2026-11-29T20:08Z | OK | `POST /payments/intent` : sans `Idempotency-Key` → 422 ; nominal → 201 `{payment_id, client_secret}` ; **rejeu même clé → même `payment_id` et même `client_secret`** ; même clé + autre montant → 409 `idempotency_key_conflict` ; montant négatif, `kind` et `method` hors vocabulaire → 422 ; devis inconnu → 404. |
+| virements-et-rapprochement | 2026-11-29T19:48Z | OK | `GET /cabinet/payouts` → 200 ; `POST /:id/reconcile` → 204 ; `POST /:id/flag-accountant` → 204 (bascule `true`/`false`) ; virement inconnu → 404. |
+| plans-de-traitement (B4) | 2026-11-29T19:16Z | OK | `POST /cabinet/treatment-plans` → 201 ; `title` vide → 422 ; **secrétariat → 403** ; `GET /cabinet/patients/:id/treatment-plans` liste le plan en `draft`. **Le patient ne voit PAS un plan `draft`** — `treatment_plans.rs:151` filtre `status <> 'draft'`, même contrat que les ordonnances. |
+| modeles-de-compte-rendu | 2026-11-29T20:10Z | OK | `POST /cabinet/cr-templates` → 201 ; `title` vide → 422 ; `PATCH` → 200 ; `DELETE` → 204 puis 404 ; **secrétariat → 403 sur le `PATCH`**. |
+| correspondants | 2026-11-29T20:12Z | OK | `POST /cabinet/correspondents` → 201 ; **`display_name` vide → `422 {field:"display_name"}`** et **e-mail malformé → `422 {field:"email"}`** (erreurs qualifiées par champ) ; `PATCH` → 200 et persiste ; `DELETE` → 204 puis 404. |
+| travaux-labo (machine à états) | 2026-11-29T19:40Z | OK | `POST` → 201 ; `PATCH {status}` **avant uniquement** (`STATUS_ORDER`, `lab_work_orders.rs:82` — `to > from`) : `sent → fitted` → 200, puis **toute cible de rang inférieur ou égal → 409** (`try_in`, `returned`, re-`fitted`) ; statut inconnu → 409 ; `relaunch` sur un bon `fitted` → 409 ; bon inconnu → 404 ; `GET /today` → 200. *`GET /cabinet/lab-work-orders/:id` → 405 : seul `PATCH` est exposé sur `/:id` (`routes/cr_prescriptions.rs:145`), pas un défaut.* |
+
 ### Familles de filtres — sweep de non-régression
 25 couples route/paramètre éprouvés avec une valeur hors vocabulaire. Les filtres **déclarés** rendent
 tous 400 ou 422 (`/cabinet/appointments?status=`, `/cabinet/quotes?status=`, `/notifications?type=`,

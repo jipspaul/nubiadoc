@@ -14136,7 +14136,33 @@ contrôles segmentés de Flutter web étaient faussement classés MORTS.
 | secretariat | `/bookable-slots` | 1280×800 | 25 | 24 | 24 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T20:10:00Z |
 | secretariat | `/cabinet-stats` | 1280×800 | 22 | 21 | 21 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T20:40:00Z |
 
-**Total : 34 écrans-viewports, 391 contrôles inventoriés, 376 activés, 0 MORT confirmé, 0 CASSÉ confirmé.**
+| secretariat | `/maintenance` | 1280×800 | 25 | 24 | 24 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T19:08:00Z |
+| secretariat | `/patients/new` (+ création réelle) | 1280×800 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-11-29T19:27:00Z |
+| secretariat | `/` (Tableau de bord) | **390×844** | 9 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-11-29T19:56:00Z |
+| secretariat | `/agenda` | **390×844** | 19 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-11-29T20:19:00Z |
+| secretariat | `/salle-attente` | **390×844** | 4 | 3 | 3 | 0 | 0 | 1 (`Appeler le suivant`, légitime : file vide) | 0 | 2026-11-29T20:00:00Z |
+| praticien | `/tasks` | 1280×800 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-11-29T19:12:00Z |
+| praticien | `/devis` | 1280×800 | 26 | 25 | 25 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T19:15:00Z |
+| praticien | `/messages` | 1280×800 | 27 | 26 | 26 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T19:18:00Z |
+| praticien | `/stock-inventory` | 1280×800 | 23 | 22 | 22 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T20:05:00Z |
+| praticien | `/cabinet-setup` | 1280×800 | 5 | 4 | 4 | 0 | 0 | 1 (`Enregistrer`, légitime : formulaire inchangé) | 0 | 2026-11-29T20:15:00Z |
+
+**Total de la ronde : 44 écrans-viewports, 543 contrôles inventoriés, 519 activés, 0 MORT confirmé, 0 CASSÉ confirmé.**
+
+### Verdicts bruts de la 3e vague — tous réfutés, avec la contre-épreuve
+| verdict brut | écran | contre-épreuve |
+|---|---|---|
+| 7 × CASSÉ sur les cartes de devis | praticien `/devis` | **faux** — le détail charge (`GET /v1/cabinet/quotes/:id` → 200) ; seul l'appel **optionnel** `/attestation` rend 404, ce que le handler documente : « Aucune attestation déposée → `404` » (`quote_attestation.rs:158`). Vérifié en direct sur 2 devis : détail `200`, attestation `404`. |
+| 4 × MORT sur `/agenda` **@390** (filtre praticien + 3 cartes RDV) | secretariat `/agenda` | **faux** — sonde ciblée avec attente portée à 3 s : le clic sur une carte émet `GET /v1/cabinet/patients/d0000000-…` et modifie l'arbre Semantics (22 → 21 contrôles, volet de détail ouvert) ; le switch « Dr Hugo Marin » modifie aussi l'arbre. L'oracle de l'audit avait manqué le changement sur une grille semaine dense. |
+| MORT `Devis` / `Messages` / `Inventaire` | praticien `/devis`, `/messages`, `/stock-inventory` | **faux** — entrées de nav de l'écran courant. |
+| DISABLED `Créer le dossier` | secretariat `/patients/new` | **faux** — c'est l'audit qui avait tapé `QA189` dans le champ **Date de naissance**, lequel ouvre un sélecteur de date. Parcours refait proprement (3 champs + sélecteur + `OK`) : le CTA s'active et **crée réellement** le dossier — `POST /v1/cabinet/patients/quick` puis navigation vers `/patients`. |
+
+### Re-vérification en fin de ronde
+| # | état |
+|---|---|
+| **#8731** | **CORRIGÉ** (#8732 mergé à 18:59, déployé). Vérifié en live : la carte rend `Email / marc.dubois@patient.test / **Non modifiable** / Téléphone / +33612340086`. |
+| **#8730** | **TOUJOURS PRÉSENT après #8732** — et la surface s'est élargie : la mention ajoutée est centrée **elle aussi**. Abscisse du premier pixel sombre : bloc Email `x=93` sur ses **trois** lignes (y=252/276/300), bloc Téléphone `x=37–45` (y=324/348). Écart maintenu ≈ 50 px. Mesure et capture reportées en commentaire de l'issue. |
+
 
 ### Les 7 « MORTS » bruts, tous expliqués — aucun n'est un défaut
 | contrôle | écran | explication |
