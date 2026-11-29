@@ -3154,6 +3154,60 @@ class _BookingPanelState extends State<_BookingPanel> {
   // dépendant sélectionné, envoyé tel quel comme `on_behalf_of`.
   late String? _selectedBeneficiaryId = widget.initialBeneficiaryId;
 
+  // #8728 : nombre de puces de dépendant affichées d'un bloc avant de
+  // replier le reste derrière « + N autres » — un compte peut accumuler des
+  // dizaines de proches au fil du temps, et sans borne la liste repousse le
+  // motif obligatoire et le CTA de confirmation hors écran.
+  static const _maxInlineBeneficiaryChips = 6;
+
+  /// Dépendant actuellement sélectionné, `null` si c'est « Moi » ou si
+  /// `_selectedBeneficiaryId` ne correspond (plus) à aucun dépendant chargé.
+  Dependent? get _selectedDependent {
+    final id = _selectedBeneficiaryId;
+    if (id == null) return null;
+    for (final dependent in _dependents) {
+      if (dependent.id == id) return dependent;
+    }
+    return null;
+  }
+
+  /// Puces affichées inline : la sélection courante en tête (si elle existe
+  /// et serait sinon hors des [_maxInlineBeneficiaryChips] premières), puis
+  /// les autres dans l'ordre d'origine — jamais plus de
+  /// [_maxInlineBeneficiaryChips] au total.
+  List<Dependent> get _visibleBeneficiaryChips {
+    final selected = _selectedDependent;
+    final ordered = [
+      if (selected != null) selected,
+      for (final dependent in _dependents)
+        if (dependent.id != selected?.id) dependent,
+    ];
+    return ordered.take(_maxInlineBeneficiaryChips).toList();
+  }
+
+  int get _hiddenBeneficiaryCount =>
+      _dependents.length - _visibleBeneficiaryChips.length;
+
+  /// Ouvre la feuille de sélection complète (recherche + liste défilable à
+  /// hauteur fixe, #8728) pour les dépendants repliés derrière « + N
+  /// autres ». `_selfBeneficiarySentinel` distingue « Moi » choisi
+  /// explicitement d'une fermeture sans choix (les deux renvoient sinon
+  /// `null` à `Navigator.pop`).
+  Future<void> _openBeneficiaryPicker() async {
+    final result = await NubiaBottomSheet.show<Object?>(
+      context: context,
+      child: _BeneficiaryPickerSheet(
+        dependents: _dependents,
+        selectedBeneficiaryId: _selectedBeneficiaryId,
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _selectedBeneficiaryId =
+          result == _selfBeneficiarySentinel ? null : result as String;
+    });
+  }
+
   static final _phoneRe = RegExp(r'^(\+33|0033|0)[1-9]\d{8}$');
   static final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
@@ -3313,6 +3367,15 @@ class _BookingPanelState extends State<_BookingPanel> {
             // #5659 : sélecteur de bénéficiaire — un patient déjà connecté
             // ayant des dépendants actifs peut réserver pour lui-même ou pour
             // l'un d'eux (`on_behalf_of`, tutelle vérifiée côté API).
+            // #8728 : un compte peut avoir des dizaines de proches
+            // (accumulés au fil du temps) — rendre une puce par dépendant
+            // sans borne poussait le motif obligatoire et le CTA de
+            // confirmation à plusieurs écrans sous la ligne de flottaison,
+            // dans une boîte de dialogue valable 10 minutes seulement. On ne
+            // montre plus que les premières puces (+ celle déjà sélectionnée
+            // si elle est plus loin dans la liste) ; le reste se choisit dans
+            // une feuille dédiée, avec recherche et défilement borné — même
+            // traitement que le picker patient (#8701).
             if (!needsAccount && _dependents.isNotEmpty) ...[
               Text('Pour qui est ce rendez-vous ?', style: sectionTitle),
               const SizedBox(height: 8),
@@ -3327,7 +3390,7 @@ class _BookingPanelState extends State<_BookingPanel> {
                     selected: _selectedBeneficiaryId == null,
                     onTap: () => setState(() => _selectedBeneficiaryId = null),
                   ),
-                  for (final dependent in _dependents)
+                  for (final dependent in _visibleBeneficiaryChips)
                     NubiaChip(
                       key: Key('booking_beneficiary_${dependent.id}'),
                       label: dependent.displayName,
@@ -3335,6 +3398,12 @@ class _BookingPanelState extends State<_BookingPanel> {
                       selected: _selectedBeneficiaryId == dependent.id,
                       onTap: () => setState(
                           () => _selectedBeneficiaryId = dependent.id),
+                    ),
+                  if (_hiddenBeneficiaryCount > 0)
+                    NubiaChip(
+                      key: const Key('booking_beneficiary_more'),
+                      label: '+ $_hiddenBeneficiaryCount autres',
+                      onTap: _openBeneficiaryPicker,
                     ),
                 ],
               ),
@@ -3531,6 +3600,112 @@ class _BookingPanelState extends State<_BookingPanel> {
               style: subdued,
             ),
           ],
+      ),
+    );
+  }
+}
+
+/// Sentinel renvoyé par [_BeneficiaryPickerSheet] quand « Moi » est choisi
+/// explicitement — distinct de `null`, que `Navigator.pop` renvoie aussi
+/// pour une fermeture sans choix (scrim, glissé, bouton retour).
+const Object _selfBeneficiarySentinel = Object();
+
+/// #8728 : feuille de sélection complète du bénéficiaire, ouverte depuis la
+/// puce « + N autres » quand `_dependents` dépasse
+/// `_BookingPanelState._maxInlineBeneficiaryChips`. Recherche locale (la
+/// liste est déjà entièrement chargée, pas de requête réseau) + liste
+/// défilable à hauteur fixe — même traitement que `_PatientPickerSheet`
+/// (#8701, `lab_work_orders_page.dart`).
+class _BeneficiaryPickerSheet extends StatefulWidget {
+  const _BeneficiaryPickerSheet({
+    required this.dependents,
+    required this.selectedBeneficiaryId,
+  });
+
+  final List<Dependent> dependents;
+  final String? selectedBeneficiaryId;
+
+  @override
+  State<_BeneficiaryPickerSheet> createState() =>
+      _BeneficiaryPickerSheetState();
+}
+
+class _BeneficiaryPickerSheetState extends State<_BeneficiaryPickerSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _query.trim().toLowerCase();
+    final showSelf = query.isEmpty || 'moi'.contains(query);
+    final filtered = query.isEmpty
+        ? widget.dependents
+        : widget.dependents
+            .where((d) => d.displayName.toLowerCase().contains(query))
+            .toList();
+
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.75,
+      // #8728 : `NubiaBottomSheet` peint son propre fond sur un `Container`
+      // simple (pas de `Material` ambiant) — un `ListTile` posé directement
+      // dessus lève « background color or ink splashes may be invisible ».
+      // `transparency` fournit l'ancêtre `Material` attendu sans repeindre
+      // par-dessus ce fond.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Pour qui est ce rendez-vous ?',
+              key: const Key('booking_beneficiary_picker_title'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            NubiaTextField(
+              key: const Key('booking_beneficiary_picker_search'),
+              variant: NubiaTextFieldVariant.search,
+              hint: 'Rechercher un proche',
+              onChanged: (value) => setState(() => _query = value),
+            ),
+            const SizedBox(height: 8),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView(
+                children: [
+                  if (showSelf)
+                    ListTile(
+                      key: const Key('booking_beneficiary_self'),
+                      title: const Text('Moi'),
+                      trailing: widget.selectedBeneficiaryId == null
+                          ? const Icon(Icons.check)
+                          : null,
+                      onTap: () =>
+                          Navigator.of(context).pop(_selfBeneficiarySentinel),
+                    ),
+                  for (final dependent in filtered)
+                    ListTile(
+                      key: Key('booking_beneficiary_${dependent.id}'),
+                      title: Text(dependent.displayName),
+                      trailing: widget.selectedBeneficiaryId == dependent.id
+                          ? const Icon(Icons.check)
+                          : null,
+                      onTap: () => Navigator.of(context).pop(dependent.id),
+                    ),
+                  if (!showSelf && filtered.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Text(
+                        'Aucun proche ne correspond à cette recherche.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
