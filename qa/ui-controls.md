@@ -4,6 +4,98 @@
 > (shadow-DOM percé), activés un par un, et jugés OK / MORT / CASSÉ / DÉSACTIVÉ.
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
+## Ronde R188 — 2026-11-29 (12:00–15:xx UTC) — **5/5 apps · 24 écrans-viewports de ledger + 9 écrans d'audit ciblé · 572 contrôles inventoriés · 441 activés · 0 MORT confirmé · 0 CASSÉ confirmé**
+
+> **Priorité donnée au NEUF** (Étape 1bis) : aucun fichier `front/` n'a bougé depuis le registre
+> R187 — les seuls merges sont 3 correctifs API (#8719 borne `amount_cents`, #8720 vocabulaire
+> `?scope=`, #8721 tunnel SSR). Ils ont été **re-vérifiés CORRIGÉS en live** (cf. explored-paths).
+> Le budget d'audit est donc allé à la rotation et aux écrans patient les moins visités
+> (`/financial`, `/treatment-plans`, `/prescriptions`, `/notifications`, `/messaging`).
+>
+> **27 verdicts bruts « MORT », 0 confirmé.** Contre-épreuve systématique (rect relu, contrôle
+> ramené dans le viewport à la molette, puis re-cliqué) :
+> - **14 sont des no-op de même route** : « Labo » sur `/lab-work-orders`, « Agenda » sur `/agenda`,
+>   « Ordonnances » sur `/ordonnances`, « Salle d'attente » sur `/waiting-room`, « Stock » sur
+>   `/stock`, « Devis » sur `/devis`, « Messages » sur `/messages`, « Tableau de bord » sur `/`
+>   (secrétariat : `ProConfig.dashboardRoute == '/'`, décision #5155) — cliquer l'entrée de la page
+>   où l'on est déjà **ne doit rien faire**.
+> - **8 sont des puces de facette DÉJÀ sélectionnées** : « En cours (158) » (pharmacie `/`),
+>   « Toutes (1) » (`/messages`), « Toutes »/« Urgentes » (`/stock`)… Dump ARIA propre **sans clic
+>   préalable** : `1/7` et `1/3` nœuds `aria-checked=true` — l'état est correct, c'est le clic sur
+>   la puce active qui est un no-op légitime.
+> - **5 étaient hors viewport** au moment du clic (« Relancer le labo » @y=822, carte labo @y=894,
+>   « Factures impayées » @y=1679, « Patients sans prochain RDV » @y=1744, « Marquer prête » @y=958
+>   sur un viewport de 800 px). Re-testés un par un après recentrage : **tous émettent leur
+>   requête** — `PATCH /v1/cabinet/lab-work-orders/:id` pour « Passer à l'essayage » et
+>   « Programmer la pose », `POST /v1/cabinet/lab-work-orders/:id/relaunch` pour « Relancer le
+>   labo » (le correctif #8694 est donc bien déployé et actif).
+>   → Le harnais a été corrigé en cours de ronde : un contrôle hors viewport est désormais
+>   ramené à l'écran (molette + relecture du rect) avant activation, sinon noté
+>   `NON-ACTIVÉ(hors viewport)`.
+>
+> **19 verdicts bruts « CASSÉ », 0 confirmé** :
+> - **9** = `GET /v1/quotes/:id/attestation → 404` à l'ouverture de CHAQUE devis patient
+>   (`/financial`, `/treatment-plans`). Contrat **documenté** : « Aucune attestation déposée → 404 »
+>   (`api/src/quote_attestation.rs:158`), et le front l'absorbe explicitement —
+>   `attestationResult.fold((_) => null, (v) => v)` (`financial_bloc.dart:203`, #7201). Aucun effet
+>   visible : le devis s'affiche. Bruit de console uniquement.
+> - **5** = `POST /v1/pharmacy/orders/:id/ready → 409 items_not_prepared` depuis la file. Garde
+>   **voulue et documentée** (`orders_table.dart:443-451`, #8576) et **bien messagée** :
+>   `pharmacy_failure_mapper.dart:52-65` rend « 0 sur 1 lignes préparées — ouvrez le détail pour
+>   les cocher. » dans une snackbar.
+> - **3** = rafale de `401` après ~15 min de session, suivie d'un succès. `AuthInterceptor`
+>   (`nubia_core/.../auth_interceptor.dart:7`) fait 401 → refresh → **retry une fois** ; la capture
+>   d'après-clic montre le tableau de bord praticien complètement peint.
+> - **2** = `blankRatio > 0.92` sur des écrans **réellement blancs par design** (app infirmière
+>   mobile, profil patient). L'arbre Semantics contient 12 et 22 nœuds : **pas de canvas vide**.
+>   → La seule heuristique pixel ne suffit pas sur ces écrans ; elle doit être recoupée avec le
+>   nombre de nœuds Semantics.
+>
+> **5 DÉSACTIVÉ, tous légitimes et prouvés** : « Confirmer le rendez-vous » (réservation patient)
+> reste grisé tant qu'aucun motif n'est saisi — **prouvé** : après un clic sur la puce de motif
+> « Contrôle », le CTA passe ACTIF et un double-clic crée **exactement 1** RDV
+> (`2c7ab98f-6aa1-4a4d-9c3e-22e39bd98ddc`, 30/11 17:00, `requested`), aucun doublon sur le créneau.
+> « Filtrer »/« Réinitialiser » du journal d'accès secrétariat : l'écran est en refus de droit. « Appeler suivant »/« Appeler » (salle d'attente secrétariat) : le seul patient présent était déjà `in_consultation` — grisage correct, c'est le comportement rétabli par #8582.
+
+| app | écran/route | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|
+| infirmiere | `/notification-preferences` (390px) | 5 | 3 | 3 | 0 | 0 | 2026-11-29T15:00Z |
+| infirmiere | `/` (390px) | 12 | 9 | 8 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
+| patient | `/documents` (390px) | 40 | 29 | 28 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
+| patient | `/financial` (390px) | 9 | 8 | 1 | 0 | 7 (tous réfutés) | 2026-11-29T15:00Z |
+| patient | `/mes-rdv` (390px) | 21 | 16 | 16 | 0 | 0 | 2026-11-29T15:00Z |
+| patient | `/messaging` (390px) | 16 | 14 | 14 | 0 | 0 | 2026-11-29T15:00Z |
+| patient | `/notifications` (390px) | 22 | 19 | 18 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
+| patient | `/prescriptions` (390px) | 13 | 12 | 12 | 0 | 0 | 2026-11-29T15:00Z |
+| patient | `/profile` (390px) | 22 | 17 | 16 | 0 | 1 (tous réfutés) | 2026-11-29T15:00Z |
+| patient | `/treatment-plans` (390px) | 11 | 9 | 7 | 0 | 2 (tous réfutés) | 2026-11-29T15:00Z |
+| patient | `/` (390px) | 23 | 18 | 18 | 0 | 0 | 2026-11-29T15:00Z |
+| pharmacie | `/devis` (1280px) | 42 | 25 | 20 | 5 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| pharmacie | `/messages` (1280px) | 14 | 11 | 8 | 3 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| pharmacie | `/stock` (1280px) | 40 | 28 | 26 | 2 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| pharmacie | `/` (1280px) | 42 | 26 | 17 | 4 (tous réfutés) | 5 (tous réfutés) | 2026-11-29T15:00Z |
+| praticien | `/agenda` (1280px) | 31 | 26 | 24 | 1 (tous réfutés) | 1 (tous réfutés) | 2026-11-29T15:00Z |
+| praticien | `/lab-work-orders` (1280px) | 42 | 29 | 24 | 5 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| praticien | `/ordonnances` (1280px) | 22 | 19 | 18 | 1 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| praticien | `/waiting-room` (1280px) | 23 | 20 | 18 | 1 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| praticien | `/` (1280px) | 32 | 28 | 24 | 4 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| secretariat | `/audit-log` (1280px) | 28 | 25 | 23 | 0 | 0 | 2026-11-29T15:00Z |
+| secretariat | `/salle-attente` (1280px) | 29 | 24 | 22 | 0 | 0 | 2026-11-29T15:00Z |
+| secretariat | `/` (1280px) | 33 | 26 | 25 | 1 (tous réfutés) | 0 | 2026-11-29T15:00Z |
+| **TOTAL R188** | **24 écrans-viewports** | **572** | **441** | **390** | **27 bruts → 0 confirmé** | **19 bruts → 0 confirmé** | 2026-11-29T15:00Z |
+
+### Écrans d'audit ciblé en plus du ledger (hors tableau — contre-épreuves et parcours)
+| app | écran | ce qui a été prouvé |
+|---|---|---|
+| praticien | `/lab-work-orders` (contre-épreuve) | « Passer à l'essayage », « Relancer le labo », « Programmer la pose » émettent chacun leur requête après recentrage |
+| pharmacie | `/`, `/messages`, `/stock`, `/devis` (dump ARIA) | puces de facette : exactement 1 nœud `aria-checked=true` par groupe |
+| praticien | `/consultation?id=…` (1280 **et** 1366) | layout 2 vs 3 colonnes, « Actes de la séance » se remplit réellement |
+| patient | `/home-care`, `/home-care/:id` | statut `accepted` rendu « Infirmière en route » → finding #8722 |
+| patient | tunnel de réservation complet (6 écrans) | parcours métier bout-en-bout + double-submit sans doublon |
+| infirmière | `/` (dump ARIA du curseur) | `aria-valuetext="39%"`, aucun `aria-label` → finding #8725 |
+| secrétariat | `/audit-log`, `/admin-membres`, `/admin-secretariats` | refus de droit rendu dignement (cadenas + « Accès réservé aux administrateurs ») |
+| secrétariat | `/stock` (cas adversariaux) | texte 260 car. sans débordement, saisie invalide sans 5xx, coupure réseau → « Impossible de charger… / Réessayer » |
+
 ## Ronde R187 — 2026-11-29 (06:00–07:4x UTC) — **5/5 apps · 23 écrans-viewports de ledger + ~12 écrans d'audit ciblé · 377 contrôles inventoriés · 262 activés · 0 MORT confirmé · 0 CASSÉ**
 
 > **Priorité donnée au NEUF** : `praticien /lab-work-orders` (seul écran front touché par les merges

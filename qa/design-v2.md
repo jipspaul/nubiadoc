@@ -3,6 +3,41 @@
 > Une ligne par écran comparé à SA maquette v2 (INDEX.md fait foi pour la correspondance).
 > Rotation : écrans JAMAIS comparés d'abord, puis les plus anciens. Quota dur : ≥5 écrans/ronde.
 
+## Ronde R188 — 2026-11-29 (12:00–15:xx UTC) — **6 écrans comparés à LEUR maquette : 5 conformes, 1 divergence documentée** — quota ≥5 atteint
+
+> **Sélection** : l'Étape 1bis ne désigne **aucun** écran front fraîchement mergé (zéro fichier
+> `front/` touché depuis le registre R187). La rotation a donc visé les maquettes d'**écran** les
+> plus anciennes du ledger — `Praticien Consultation PC` et `Ecrans PC` (16–17/11) — plus la zone
+> labo (dernier gros chantier front) et les deux apps sans maquette dédiée.
+>
+> ⚠️ `Nubia Spotlight`, `Nubia Back-office` et `Nubia Comparatif` apparaissaient comme « les plus
+> anciennes » d'un simple tri par date, mais `INDEX.md` les range dans **« Transverse (pas un
+> écran : décisions & synthèses) »** : elles ne décrivent aucun écran et **ne comptent pas** dans
+> le quota. Vérifié en les ouvrant : elles dépendent de `lib/` + des `.jsx` et rendent une page
+> blanche hors contexte. À ne plus faire remonter par la rotation.
+>
+> Méthode : maquette ouverte en `file:///workspace/nubiadoc-qa/design/mockups/v2/<fichier>` dans le
+> même navigateur et au même viewport, capturée, puis comparée à l'écran live côte à côte. Captures
+> de maquette : `qa/screenshots/MAQUETTE-*.png`.
+
+| app | écran/route | maquette | verdict | divergences | last_check ISO |
+|---|---|---|---|---|---|
+| praticien | `/lab-work-orders` (1280) | `Praticien Travaux labo v2.html` | **conforme** | Structure respectée : 4 tuiles de KPI (bons en cours / en retard / attendus cette semaine / engagé chez les labos), 4 colonnes de statut (Envoyé au labo · Essayage · Retourné · Posé) avec compteur en tête, carte organisée **autour du patient** (nom en titre) puis nature du travail, labo en sous-ligne, date attendue + prix. La pastille FDI de dent (décision ①) **est implémentée** (`_ToothFdiBadge`, `lab_work_orders_page.dart:906-908`) et conditionnée à `tooth_fdi`, lui-même issu de `quote_item.tooth` : elle n'apparaît pas sur les bons de démo « Non rattaché à un devis » — **donnée, pas rendu**. Écart mineur non bloquant : la carte ajoute une rangée de puces de statut (`En fabrication`/`Expédié`/`Reçu au cabinet`) **en plus** de l'action explicite que prescrit la décision ④ ; l'intention (« Avancer ne dit pas vers où » → libellés explicites) reste respectée. | 2026-11-29T13:00Z |
+| praticien | `/consultation?id=…` (**1366**) | `Praticien Consultation PC.html` | **conforme (rendu + mécanique)** | Les 3 colonnes de la maquette sont là : colonne contexte @x=251–539 (« Alertes du dossier » — *Allergie pénicilline*, *Anticoagulant (AVK)*, *ALD* —, « Dernières séances », « Plan en cours » avec « Ouvrir le plan »), schéma dentaire @539–990 (32 dents, **4 rangées**), colonne de saisie @990–1366 (recherche `Code CCAM ou libellé` + FAVORIS, « Note de séance » + « Modèle »). **Mécanique vérifiée en l'exécutant** : 3 actes ajoutés en live (`POST /v1/cabinet/consultations/:id/acts`) apparaissent aussitôt dans l'encart « Actes de la séance » au format exact de la maquette — `26 / QA R188 Couronne ceramo-metallique / HBLD038 / 14:09 / 1 200,00 €`. « Terminer la séance » présent en barre d'identité. | 2026-11-29T13:30Z |
+| praticien | `/consultation?id=…` (**1280**) | `Praticien Consultation PC.html` | **divergent — mais arbitrage DOCUMENTÉ, non rapporté** | La maquette énonce « ≥ 1280 · PC · 3 colonnes » ; à 1280 l'app rend **2 colonnes** (pas de colonne contexte). Ce n'est pas une régression : `kThreeColumnBreakpoint = 1115.0` (largeur *disponible*, soit 1366 de fenêtre) a été **délibérément recalé par #8661** après mesure — à 1280 la colonne centrale réelle (1029 − 288 − 376 = 365 px) tombe sous les ~384 px nécessaires à un quadrant de 8 dents, et l'arcade passait de 4 à 8 rangées. L'historique complet (#6386 → #6955 → #8190 → #8191 → #8202 → #8661) est tracé dans `consultation_layout_breakpoints.dart:1-54`. **Aucun finding émis** : rouvrir cet arbitrage sans nouvelle mesure relancerait le ping-pong. | 2026-11-29T13:20Z |
+| praticien | `/ordonnances` (1280) | `Ecrans PC - Praticien et Pharmacie.html` (panneau « PRATICIEN · NOUVELLE ORDONNANCE ») | **conforme** | État vide légitime : sans patient sélectionné l'écran n'offre que « Choisir un patient » (@679,509), ce que la maquette suppose en amont du panneau 3 colonnes (« Ce que la largeur achète : les traitements en cours »). Chrome design-v2 conforme : barre `⌘K`, rail de navigation groupé, aucune 4xx/5xx au chargement. | 2026-11-29T13:10Z |
+| pharmacie | `/` file des commandes (1280) | `Pharmacie File des commandes v2.html` | **conforme (rendu + mécanique)** | Bandeau de facettes complet avec compteurs (`En cours 158 · Reçues 1 · En préparation 17 · Prêtes 140 · Retirées 235 · Refusées 33 · Annulées 20`), tableau `REÇUE / PATIENT / PRESCRIPTEUR / LIGNES / STATUT / ACTION`, **action contextuelle au statut** comme la maquette : `Reçue → Préparer`, `En préparation → Marquer prête`, `Prête → Délivrer`. **Mécanique vérifiée** : chaque facette filtre réellement (ex. « Reçues » : 13 → 3 lignes) et l'état sélectionné est correctement exposé (`1/7` nœuds `aria-checked=true`). | 2026-11-29T13:25Z |
+| secrétariat | `/stock` (1280) | `Secretariat Stock v2.html` | **conforme** | Même squelette que la maquette : ligne de KPI (`en attente de réponse` / `acceptées, à recevoir` / `honorées`), puces de statut avec compteurs (`Envoyées 24 · Acceptées 69 · Honorées 200 · Refusées 38 · Annulées 60`), recherche « Article, pharmacie… », en-têtes `DEMANDE / PHARMACIE DESTINATAIRE / ARTICLES / STATUT / RÉPONSE / ACTION`, et **l'action dépend du statut** exactement comme prescrit (`Honorée → Renouveler`, `Refusée → Réorienter`, `Annulée → Voir`). « Nouvelle demande » en CTA primaire. Compteur « Honorées 200 » vérifié non tronqué : il y a réellement 200 lignes honorées (`?status=fulfilled&offset=200` → 0). | 2026-11-29T13:50Z |
+| infirmière | `/` (390) | *(aucune maquette v2 — INDEX.md ; évalué contre `03-design-system/01-tokens.md` + patterns mobile de `Patient Accueil v2.html`)* | **divergent (accessibilité)** | Rendu et tokens conformes (shell mobile, cartes, pastilles, `switch` design-system). **Écart rapporté** : le curseur « Rayon d'intervention » affiche « 20 km » mais s'annonce `aria-valuetext="39%"` **sans aucun `aria-label`**, là où les deux `switch` voisins portent bien le leur → **#8725**, corrigé et mergé le jour même (#8727) puis **re-vérifié en live** : `aria-label="Rayon d'intervention"` sur le nœud parent + `aria-valuetext="20 kilomètres"`. | 2026-11-29T13:05Z |
+| patient | `/home-care`, `/home-care/:id` (390) | *(aucune maquette v2 dédiée — tokens + patterns `Patient Accueil v2.html`)* | **divergent (mécanique)** | Rendu conforme (`StatusPill`, carte, `NubiaMoney`). **Écart rapporté** : la pastille de suivi affiche « Infirmière en route » **dès le statut `accepted`** (`en_route_at: null`) — les deux états distincts du serveur sont indiscernables côté patient → **#8722**. | 2026-11-29T12:25Z |
+
+> **Mécanique vérifiée en plus du rendu, cette ronde** : (1) les créneaux du tunnel SSR sont bien
+> cliquables et mènent à la réservation — `/dr-hugo-marin-implantologie` rend une grille semaine
+> (6 jours × jusqu'à 6 créneaux) dont chaque créneau pointe
+> `/reservation/confirmer?providerId=…&slotId=…`, et la page de confirmation répond `410` sur un
+> `slotId` périmé, `404` sur un paramètre manquant ; (2) l'encart « Actes de la séance » se remplit
+> réellement (cf. ligne praticien 1366) ; (3) les facettes pharmacie filtrent réellement.
+
 ## Ronde R187 — 2026-11-29 (06:30–08:4x UTC) — **9 écrans comparés à LEUR maquette : 7 conformes, 2 divergents** — quota ≥5 atteint (les 2 divergents CORRIGÉS et re-vérifiés en live dans la ronde)
 
 > **Sélection** : l'Étape 1bis ne désigne qu'un seul écran front touché depuis le registre R185 —
