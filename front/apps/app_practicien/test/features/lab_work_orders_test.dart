@@ -572,7 +572,7 @@ void main() {
   group('LabWorkOrdersPage — chips de statut d\'expédition (#7207)', () {
     testWidgets(
         'un bon "sent" affiche les chips des autres statuts d\'expédition, '
-        'pas le statut courant (déjà affiché par le StatusPill)',
+        'pas le statut courant (déjà porté par la colonne, #8708)',
         (tester) async {
       await _setSurface(tester);
       final bloc = MockLabWorkOrdersBloc();
@@ -740,7 +740,7 @@ void main() {
   });
 
   group('LabWorkOrdersBloc (via LabWorkOrdersPage, vrai Bloc)', () {
-    testWidgets('changer le statut d\'un bon met à jour le badge affiché',
+    testWidgets('changer le statut d\'un bon le déplace vers sa nouvelle colonne',
         (tester) async {
       await _setSurface(tester);
       final mockList = MockListLabWorkOrdersUseCase();
@@ -762,8 +762,8 @@ void main() {
 
       expect(
         find.descendant(
-          of: find.byKey(const Key('lab_work_order_order-1')),
-          matching: find.text('Envoyé au labo'),
+          of: find.byKey(const Key('lab_work_column_sent')),
+          matching: find.byKey(const Key('lab_work_order_order-1')),
         ),
         findsOneWidget,
       );
@@ -773,8 +773,8 @@ void main() {
 
       expect(
         find.descendant(
-          of: find.byKey(const Key('lab_work_order_order-1')),
-          matching: find.text('Essayage'),
+          of: find.byKey(const Key('lab_work_column_try_in')),
+          matching: find.byKey(const Key('lab_work_order_order-1')),
         ),
         findsOneWidget,
       );
@@ -845,8 +845,8 @@ void main() {
 
       expect(
         find.descendant(
-          of: find.byKey(const Key('lab_work_order_order-1')),
-          matching: find.text('Essayage'),
+          of: find.byKey(const Key('lab_work_column_try_in')),
+          matching: find.byKey(const Key('lab_work_order_order-1')),
         ),
         findsOneWidget,
       );
