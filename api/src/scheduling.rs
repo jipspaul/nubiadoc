@@ -1893,7 +1893,10 @@ pub struct ConfirmAppointmentResponse {
 ///
 /// Token pro requis (secretary+). `cabinet_id` extrait du JWT — jamais du body.
 /// RLS scopé via `app.current_cabinet_id` : 404 si le RDV n'appartient pas au cabinet.
-/// Statut attendu : `requested` → `409 invalid_status` sinon.
+/// Statut attendu : `requested` → `409 invalid_status` sinon, sous verrou `FOR UPDATE`
+/// sur la ligne `appointment` (#8735 : même pattern que `payment_schedules.rs::
+/// create_payment_schedule`/`cabinet_payments_manual.rs::create_manual_payment` — sans lui,
+/// N confirmations concurrentes lisaient toutes `requested` et passaient toutes la garde).
 /// Toute confirmation est auditée dans `audit_log`.
 pub async fn confirm_appointment(
     State(state): State<AppState>,
@@ -1928,7 +1931,8 @@ pub async fn confirm_appointment(
                WHERE pr.practitioner_id = a.practitioner_id \
                  AND ps.secretariat_id = $3 \
                  AND ps.active = true \
-           ))",
+           )) \
+         FOR UPDATE OF a",
     )
     .bind(appt_id)
     .bind(claims.cabinet_id)
