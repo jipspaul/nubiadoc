@@ -11924,6 +11924,30 @@ Le correctif définit bien `VALID_SORT_VALUES = ["relevance","distance","next_sl
 (`marketplace.rs:432`) et documente que `relevance`/`next_slot` coïncident volontairement avec le tri
 par défaut. **Aucune régression.**
 
+### Sonde ciblée de fuite sur les SOUS-ressources (ajout post-commit)
+
+Les **194 routes à paramètre de chemin** ont été appelées en GET avec un UUID **inexistant** :
+`59 × 404`, `120 × 405` (méthode), `8 × 401` (FHIR), `3 × 403`, `1 × 422` — et **0 × 5xx**.
+**Trois** rendent `200 {"data":[]}` au lieu de `404` : `/v1/providers/:id/reviews`,
+`/v1/quotes/:id/attachments`, `/v1/quotes/:id/events`.
+
+**Vérifié que ce n'est PAS une fuite**, sur le cas le plus défavorable : le devis
+`e0027be5-…` appartient à un **autre patient** (`8facc981-…`) et **possède réellement des events**
+(`sent`, `reminded`, `reminded`… — visibles du cabinet, qui y a droit).
+
+| appelant | route | résultat |
+|---|---|---|
+| patient Marc | `/v1/billing/quotes/e0027be5-…` | **404** |
+| patient Marc | `/v1/quotes/e0027be5-…/events` | **200 `{"data":[]}`** — la RLS filtre, **rien ne sort** |
+| patient Marc | `/v1/quotes/e0027be5-…/attachments` | **200 `{"data":[]}`** |
+| praticien | `/v1/cabinet/quotes/e0027be5-…/events` | 200 + les events (légitime) |
+| patient Marc | `/v1/quotes/<uuid inexistant>/events` | **200 `{"data":[]}`** — indistinguable du cas ci-dessus |
+
+**Conclusion : aucune fuite, et aucun signal d'énumération** (devis d'autrui et devis inexistant rendent
+la même réponse). Il reste une **incohérence de contrat** : la ressource parente rend `404` quand ses
+sous-ressources rendent `200` vide. Le handler ne vérifie pas l'appartenance du devis avant de répondre ;
+c'est la RLS seule qui protège. Consigné, **non déposé** (pas de défaut observable à l'usage).
+
 ### Hygiène d'état laissée aux rondes suivantes
 
 La ronde a **hérité** d'un patient bloqué **358 minutes** en salle d'attente (`6c6c4599-…`, statut
