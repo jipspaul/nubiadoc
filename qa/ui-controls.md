@@ -66,8 +66,17 @@
 | infirmiere | `/` — onglets Disponibilité / Offres / Ma visite (390×844) | 7 | 6 | 5 | 1 (onglet déjà actif) | 0 | 2026-11-29T06:25Z |
 | infirmiere | `/notification-preferences` (390×844) | 3 | 3 | 3 | 0 | 0 | 2026-11-29T06:27Z |
 | infirmiere | `/` — cycle de visite complet (accept → je pars → arrivée → terminée) (390×844) | 4 | 4 | 4 | 0 | 0 | 2026-11-29T06:30Z |
+| patient | `/treatment-plans` (1280×800) | 20 | 20 | 20 | 0 | 0 | 2026-11-29T07:50Z |
+| patient | `/profile/referring-doctor` (1280×800) | 2 | 2 | 2 | 0 | 0 | 2026-11-29T07:52Z |
+| patient | `/messaging` (1280×800) | 9 | 9 | 9 | 0 | 0 | 2026-11-29T07:55Z |
+| patient | `/prescriptions` (1280×800) | 26 | 26 | 26 | 0 | 0 | 2026-11-29T07:20Z |
+| patient | `/documents` (1280×800) | 23 | 17 | 16 | 1 (facette déjà active) | 0 | 2026-11-29T07:18Z |
+| patient | `/pharmacy/orders/:id` — timeline de suivi (390×844) | 4 | 4 | 4 | 0 | 0 | 2026-11-29T07:45Z |
+| praticien | `/stock-inventory` (390×844) | 6 | 1 | 1 | 0 | 0 | 2026-11-29T07:50Z |
+| praticien | `/notification-preferences` (390×844) | 14 | 14 | 14 | 0 | 0 | 2026-11-29T07:53Z |
+| praticien | `/consent-templates` (390×844) | 11 | 11 | 11 | 2 bruts — **RÉFUTÉS** (les tuiles se déplient, l'aperçu est porté par un `aria-label`) | 0 | 2026-11-29T08:00Z |
 
-**Totaux R187** : 377 inventoriés · **262 activés** · 0 MORT confirmé · 0 CASSÉ · 1 DÉSACTIVÉ légitime.
+**Totaux R187** : **492 inventoriés · 366 activés · 0 MORT confirmé · 0 CASSÉ · 1 DÉSACTIVÉ légitime** (10 verdicts « MORT » bruts, **10 réfutés**).
 
 **À faire en priorité à la ronde suivante** : les 2 lignes de `pharmacie /devis` non reconcluantes
 ci-dessus ; `pharmacie /` et `/messages` à **390 px** (seulement 2 et 1 contrôles activés — l'audit
