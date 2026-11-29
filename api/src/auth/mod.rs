@@ -198,6 +198,13 @@ pub(crate) enum AppError {
     /// retombait silencieusement sur le tri par défaut au lieu d'un 400
     /// (#8698).
     InvalidSortFilter,
+    /// `?type=` hors de `notifications::VALID_NOTIFICATION_TYPES` sur
+    /// `GET /v1/notifications` — même lacune que `InvalidCategoryFilter`
+    /// (#8635) : le bras `_` attrape-tout de `type_filter_sql` retombait sur
+    /// `None`, interprété comme « aucune ligne ne matche » (`1=0`) plutôt que
+    /// comme une valeur d'appel invalide, et rendait silencieusement
+    /// `data: []` + `page.total: 0` au lieu d'un 400 (#8724).
+    InvalidTypeFilter,
     /// `PATCH /v1/cabinet/quotes/:id` sur un devis déjà signé — remonte le
     /// trigger `enforce_quote_immutable` (migration 0051, SQLSTATE `P0001`)
     /// en `409 quote_locked` (contrat documenté doc12 §16, #4065).
@@ -696,6 +703,14 @@ impl IntoResponse for AppError {
                 Json(json!({
                     "code": "invalid_sort_filter",
                     "message": "`sort` doit être l'une des valeurs : relevance, distance, next_slot, rating.",
+                })),
+            )
+                .into_response(),
+            AppError::InvalidTypeFilter => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "code": "invalid_type_filter",
+                    "message": "`type` doit être l'une des valeurs : appointment, document, payment.",
                 })),
             )
                 .into_response(),
