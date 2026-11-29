@@ -273,6 +273,9 @@ class _ServiceRadiusSliderState extends State<_ServiceRadiusSlider> {
           min: 1,
           max: 50,
           divisions: 49,
+          semanticLabel: 'Rayon d\'intervention',
+          semanticFormatterCallback: (v) =>
+              '${v.round()} kilomètre${v.round() > 1 ? 's' : ''}',
           onChanged: widget.enabled
               ? (v) => setState(() => _dragValueKm = v)
               : null,

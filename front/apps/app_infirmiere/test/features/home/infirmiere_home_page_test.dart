@@ -618,4 +618,36 @@ void main() {
         .widget<SwitchListTile>(find.byKey(const Key('is_listed_switch')));
     expect(updatedSwitch.value, isFalse);
   });
+
+  testWidgets(
+      'le curseur « Rayon d\'intervention » annonce son nom et sa valeur '
+      'métier, pas le pourcentage brut de la plage (#8725)', (tester) async {
+    await GetIt.instance.reset();
+    final authInterceptor = AuthInterceptor(FakeTokenStorage());
+    final api = ApiClient(authInterceptor)
+      ..dio.httpClientAdapter = ScriptedAvailabilitySettingsAdapter();
+    final notificationRepository = MockNotificationRepository();
+    when(() => notificationRepository.getNotifications())
+        .thenAnswer((_) async => const Right([]));
+    GetIt.instance
+      ..registerFactory<NurseCubit>(() => NurseCubit(api))
+      ..registerFactory<NotificationsBloc>(
+        () => NotificationsBloc(repository: notificationRepository),
+      );
+
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      MaterialApp(theme: NubiaTheme.light, home: const InfirmiereHomePage()),
+    );
+    await tester.pumpAndSettle();
+
+    final data = tester
+        .getSemantics(find.byKey(const Key('service_radius_slider')))
+        .getSemanticsData();
+    expect(data.label, 'Rayon d\'intervention');
+    expect(data.value, '20 kilomètres');
+
+    semantics.dispose();
+  });
 }
