@@ -25,9 +25,11 @@ pub const MAX_DUE_DATE_YEAR: i32 = 9_999;
 pub const MIN_DUE_DATE_YEAR: i32 = 1_900;
 
 /// `422 validation_error` si `due_date` sort de [`MIN_DUE_DATE_YEAR`],
-/// [`MAX_DUE_DATE_YEAR`], sinon `Ok(())`. Partagé entre `compliance-items`
-/// (#7656) et `cabinet/tasks` (#7799 — le même trou, oublié sur la ressource
-/// jumelle).
+/// [`MAX_DUE_DATE_YEAR`], sinon `Ok(())`. Borne de *format* uniquement — tout
+/// appelant exposé à un horizon métier doit empiler sa propre fenêtre
+/// par-dessus, comme [`validate_task_due_date`],
+/// [`validate_payment_schedule_due_date`] et
+/// [`validate_compliance_due_date`] (#7656/#7799/#8733).
 pub fn validate_due_date(due_date: chrono::NaiveDate) -> Result<(), AppError> {
     use chrono::Datelike;
     if due_date.year() > MAX_DUE_DATE_YEAR || due_date.year() < MIN_DUE_DATE_YEAR {
@@ -73,6 +75,29 @@ pub fn validate_payment_schedule_due_date(due_date: chrono::NaiveDate) -> Result
     validate_due_date(due_date)?;
     let today = chrono::Utc::now().date_naive();
     let window = chrono::Duration::days(PAYMENT_SCHEDULE_WINDOW_DAYS);
+    if due_date < today - window || due_date > today + window {
+        return Err(AppError::ValidationError);
+    }
+    Ok(())
+}
+
+/// Fenêtre métier (en jours, de part et d'autre de `now()`) tolérée pour une
+/// échéance de conformité du cabinet (#8733). Contrairement à `cabinet/tasks`
+/// (#8187), une échéance de conformité peut légitimement courir sur
+/// plusieurs années via `recurrence_months` (`compliance::MAX_RECURRENCE_MONTHS`
+/// = 1200 mois, soit 100 ans) — la fenêtre reprend cet horizon, pas celui des
+/// tâches quotidiennes.
+pub const COMPLIANCE_DUE_DATE_WINDOW_DAYS: i64 = 36_525;
+
+/// `422 validation_error` si `due_date` échoue [`validate_due_date`] ou sort
+/// de la fenêtre [`COMPLIANCE_DUE_DATE_WINDOW_DAYS`] autour d'aujourd'hui,
+/// sinon `Ok(())`. `validate_due_date` seul ne borne que le *format*
+/// (1900-9999), pas l'horizon métier : une échéance en l'an 9999 le
+/// traversait (#8733).
+pub fn validate_compliance_due_date(due_date: chrono::NaiveDate) -> Result<(), AppError> {
+    validate_due_date(due_date)?;
+    let today = chrono::Utc::now().date_naive();
+    let window = chrono::Duration::days(COMPLIANCE_DUE_DATE_WINDOW_DAYS);
     if due_date < today - window || due_date > today + window {
         return Err(AppError::ValidationError);
     }

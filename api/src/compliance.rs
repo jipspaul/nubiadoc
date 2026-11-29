@@ -292,7 +292,7 @@ pub async fn create_compliance_item(
     )?;
     let due_date = chrono::NaiveDate::parse_from_str(&body.due_date, "%Y-%m-%d")
         .map_err(|_| AppError::ValidationError)?;
-    text_validation::validate_due_date(due_date)?;
+    text_validation::validate_compliance_due_date(due_date)?;
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
@@ -380,7 +380,7 @@ pub async fn patch_compliance_item(
         .transpose()
         .map_err(|_| AppError::ValidationError)?;
     if let Some(due_date) = due_date {
-        text_validation::validate_due_date(due_date)?;
+        text_validation::validate_compliance_due_date(due_date)?;
     }
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
