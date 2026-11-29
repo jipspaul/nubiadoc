@@ -75,8 +75,25 @@
 | praticien | `/stock-inventory` (390×844) | 6 | 1 | 1 | 0 | 0 | 2026-11-29T07:50Z |
 | praticien | `/notification-preferences` (390×844) | 14 | 14 | 14 | 0 | 0 | 2026-11-29T07:53Z |
 | praticien | `/consent-templates` (390×844) | 11 | 11 | 11 | 2 bruts — **RÉFUTÉS** (les tuiles se déplient, l'aperçu est porté par un `aria-label`) | 0 | 2026-11-29T08:00Z |
+| secretariat | `/cabinet-stats` (1280×800) | 14 | 10 | 10 | 0 | 0 | 2026-11-29T08:05Z |
+| secretariat | `/admin-membres` (1280×800) | 13 | 9 | 9 | 0 | 0 | 2026-11-29T08:08Z |
+| secretariat | `/admin-secretariats` (1280×800) | 13 | 9 | 9 | 0 | 0 | 2026-11-29T08:11Z |
+| secretariat | `/team-messages` (1280×800) | 20 | 16 | 14 | 1 (nav de l'écran courant) | 0 | 2026-11-29T08:14Z |
+| patient | `/profile` (390×844) | 14 | 14 | 12 | 1 brut — **RÉFUTÉ** (« Modifier la photo de profil » ouvre le sélecteur de fichiers, évènement `filechooser` capté) | 0 | 2026-11-29T08:05Z |
+| patient | `/profile/dependents` (390×844) | 5 | 5 | 5 | 0 | 0 | 2026-11-29T08:08Z |
+| patient | `/profile/consents` (390×844) | 11 | 10 | 8 | 0 | 0 | 2026-11-29T08:11Z |
+| patient | `/notifications` (390×844) | 22 | 7 | 6 | 1 brut — **RÉFUTÉ** (les 4 actions de notification naviguent toutes, cf. ci-dessous) | 0 | 2026-11-29T08:20Z |
 
-**Totaux R187** : **492 inventoriés · 366 activés · 0 MORT confirmé · 0 CASSÉ · 1 DÉSACTIVÉ légitime** (10 verdicts « MORT » bruts, **10 réfutés**).
+> **Les 4 boutons d'action des notifications patient, vérifiés un par un** — chacun marque la
+> notification lue **et** ouvre la bonne ressource :
+> « Voir le devis » → `/financial?id=ce82ee25-…` (+ `GET /v1/billing/quotes/ce82ee25-…`) ·
+> « Voir le rendez-vous » → `/mes-rdv?id=75a2909b-…` · « Donner mon avis » →
+> `/reviews?appointmentId=3c71782b-…` · « Voir la visite » → `/home-care/3641fd71-…`
+> (+ `GET /v1/account/visit-requests/3641fd71-…`). Le lien profond de X12 est donc exact,
+> pas seulement présent.
+
+
+**Totaux R187** : **604 inventoriés · 446 activés · 0 MORT confirmé · 0 CASSÉ · 4 DÉSACTIVÉS légitimes** (13 verdicts « MORT » bruts, **13 réfutés** — 5 facettes/onglets déjà actifs, 2 sélecteurs de fichiers natifs, 2 tuiles dépliantes dont le corps est un `aria-label`, 1 `progressbar`, 1 bascule de segment, 4 actions de notification qui naviguent bien ; restent 2 lignes de `pharmacie /devis` non reconcluantes).
 
 **À faire en priorité à la ronde suivante** : les 2 lignes de `pharmacie /devis` non reconcluantes
 ci-dessus ; `pharmacie /` et `/messages` à **390 px** (seulement 2 et 1 contrôles activés — l'audit
