@@ -218,6 +218,13 @@ pub async fn list_documents(
         }
     }
 
+    // #8716 : un octet NUL dans `q` fait échouer le bind() Postgres en 500
+    // au lieu du 422 attendu sur un input malformé (même défaut que
+    // #4394/#4397/#4410, oublié sur ce module — cf. nurse/directory.rs).
+    if let Some(q) = params.q.as_deref() {
+        crate::text_validation::reject_nul_byte(q)?;
+    }
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     // Résout le compte effectif (tuteur → proche, ou soi-même).
