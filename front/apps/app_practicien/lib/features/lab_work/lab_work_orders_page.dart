@@ -382,6 +382,7 @@ class _PatientPickerSheet extends StatefulWidget {
 
 class _PatientPickerSheetState extends State<_PatientPickerSheet> {
   Timer? _debounce;
+  String _query = '';
 
   @override
   void dispose() {
@@ -391,6 +392,7 @@ class _PatientPickerSheetState extends State<_PatientPickerSheet> {
 
   /// Même délai que la recherche patients (#4043, `patients_page.dart`).
   void _onSearchChanged(PatientsBloc bloc, String value) {
+    setState(() => _query = value);
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), () {
       bloc.add(PatientsSearchChanged(value));
@@ -431,6 +433,7 @@ class _PatientPickerSheetState extends State<_PatientPickerSheet> {
                   const Divider(height: 1),
                   Expanded(
                     child: _PatientPickerBody(
+                      query: _query,
                       onPatientSelected: widget.onPatientSelected,
                     ),
                   ),
@@ -445,7 +448,8 @@ class _PatientPickerSheetState extends State<_PatientPickerSheet> {
 }
 
 class _PatientPickerBody extends StatelessWidget {
-  const _PatientPickerBody({required this.onPatientSelected});
+  const _PatientPickerBody({required this.query, required this.onPatientSelected});
+  final String query;
   final void Function(CabinetPatient patient) onPatientSelected;
 
   static String _initials(String fullName) {
@@ -474,10 +478,16 @@ class _PatientPickerBody extends StatelessWidget {
           );
         }
         if (state is PatientsLoaded) {
-          if (state.patients.isEmpty) {
+          if (state.patients.isEmpty && query.isEmpty) {
             return const Padding(
               padding: EdgeInsets.symmetric(vertical: 24, horizontal: 16),
               child: Text('Aucun patient enregistré'),
+            );
+          }
+          if (state.patients.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+              child: Text('Aucun patient ne correspond à « $query ».'),
             );
           }
           return ListView.builder(

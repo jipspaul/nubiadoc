@@ -361,6 +361,41 @@ void main() {
     });
 
     testWidgets(
+        'une recherche patient sans résultat dans le sélecteur du bon labo '
+        'affiche "Aucun patient ne correspond à..." et non "Aucun patient '
+        'enregistré" (#8704 : #8701 a câblé la recherche serveur sans '
+        'mettre à jour l\'état vide)', (tester) async {
+      await _setSurface(tester);
+      final bloc = MockLabWorkOrdersBloc();
+      when(() => bloc.state)
+          .thenReturn(const LabWorkOrdersLoaded([_sentOrder]));
+
+      final mockPatientsBloc = MockPatientsBloc();
+      when(() => mockPatientsBloc.state).thenReturn(const PatientsLoaded([]));
+      GetIt.instance.registerFactory<PatientsBloc>(() => mockPatientsBloc);
+      addTearDown(GetIt.instance.reset);
+
+      await tester.pumpWidget(_wrap(bloc));
+
+      await tester.tap(find.byKey(const Key('lab_work_orders_new_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aucun patient enregistré'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('lab_work_order_patient_picker_search')),
+        'ZZZQQQ',
+      );
+      await tester.pump();
+
+      expect(find.text('Aucun patient enregistré'), findsNothing);
+      expect(
+        find.text('Aucun patient ne correspond à « ZZZQQQ ».'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
         'un bon en retard affiche "Relancer le labo" au lieu du bouton '
         'd\'avancement (#5062)', (tester) async {
       await _setSurface(tester);
