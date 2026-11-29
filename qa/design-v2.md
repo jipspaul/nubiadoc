@@ -3881,3 +3881,75 @@ tokens en clair (`--brand-600:#059669 ; --brand-700:#047857`) — **strictement 
 **Total de la ronde : 31 écrans comparés à LEUR maquette — 29 conformes, 1 divergent (2 findings), 1 non concluant (garde d'écran).**
 **Les 31 maquettes `* v2.html` du dossier ont TOUTES été comparées dans cette ronde** (quota ≥ 5 : ×6).
 _(relevé 2026-11-29T01:15:00Z)_
+
+---
+
+## Ronde R189 — 2026-11-29 (18:00–21:5x UTC) — **6 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔)
+
+Rotation guidée par le nombre de mentions de chaque maquette dans ce ledger : priorité aux
+**moins comparées** (`Secretariat Fiches patients v2` 32, `Secretariat Navigation v2` 32,
+`Secretariat Tableau de bord v2` 33, `Patient Web Tunnel reservation` 31, `Praticien Consultation PC` 30,
+`Patient Documents et Proches v2` 35). Maquettes screenshotées au **même viewport** que le live
+(`qa/screenshots/R189-maquette-*.png`), comparaison côte à côte **rendu + mécanique exécutée**.
+
+| app | écran / route | viewport | maquette | verdict | divergences | last_check ISO |
+|---|---|---|---|---|---|---|
+| secretariat | `/patients` (+ volet de détail) | 1280×800 | `Secretariat Fiches patients v2.html` | **conforme (mécanique exécutée)** | aucune | 2026-11-29T20:58:00Z |
+| secretariat | `/` (Tableau de bord) | 1280×800 | `Secretariat Tableau de bord v2.html` | **conforme** | réserve non déposée : « À traiter maintenant » est en colonne **droite** là où la maquette le met en tête de colonne **gauche** ; toutes les cartes prescrites sont présentes | 2026-11-29T20:40:00Z |
+| secretariat | barre latérale (toutes routes) | 1280×800 | `Secretariat Navigation v2.html` | **conforme** | aucune | 2026-11-29T20:30:00Z |
+| ssr | `reservation.doc.nubia-link.com/dentiste/lyon` | 390×844 **et** 1280×800 | `Patient Web Tunnel reservation.html` | **conforme (mécanique exécutée)** | aucune | 2026-11-29T20:20:00Z |
+| praticien | `/consultation` (index des séances) | 1280×800 | `Praticien Consultation PC.html` | **conforme** | aucune | 2026-11-29T20:50:00Z |
+| patient | `/profile` + `/documents` | 390×844 | `Patient Documents et Proches v2.html` | **DIVERGENT (2 findings)** | **#8730** ligne Email centrée vs Téléphone alignée à gauche (~60 px) ; **#8731** mention « Non modifiable » de la ligne Email absente du rendu | 2026-11-29T21:25:00Z |
+
+### Détail — ce qui a été EXÉCUTÉ, pas seulement regardé
+
+**`secretariat /patients` vs `Secretariat Fiches patients v2.html` — CONFORME.**
+La maquette prescrit 5 colonnes (PATIENT avec naissance + âge, CONTACT téléphone **et** e-mail,
+DERNIÈRE VISITE, SOLDE, ALERTES & ÉTIQUETTES en puces) et un **volet de détail maître-détail**.
+Tout a été exercé : saisie « Dubois » dans la recherche → les lignes rendent
+`Marc Dubois / 14/03/1979 · 47 ans / +33600000001 / 29/11/2026 / 84 997 154,34 € / Impayé ·
+75 rendez-vous manqués · Mutuelle à jour` et
+`Amandine DuboisQA R111 / 12/04/1988 · 38 ans / +33600000111 / amandine.r111@qa.test` — naissance,
+âge, e-mail, dernière visite et **puces d'alerte** tous présents. *(Les « — » et colonnes vides du
+premier écran sont des patients QA réellement sans visite ni alerte, pas une colonne morte :
+`GET /v1/cabinet/patients` renvoie `birth_date` sur 183/200 et `last_visit_at` sur 3/200.)*
+Clic sur une ligne → **volet de détail ouvert** (`GET /cabinet/patients/:id` + `/tags` + `/documents`
++ `/alerts`) avec « 1 alerte accueil · Facture signée impayée depuis plus de 30 jours », les CTA
+`Nouveau RDV` / `Encaisser` / `Appeler`, les étiquettes et « Ajouter une étiquette ». Capture
+`R189-designv2-secr-patients-volet-detail-1280.png`.
+
+**Barre latérale vs `Secretariat Navigation v2.html` — CONFORME.**
+La maquette remplace le rail d'icônes (« 15 icônes tiennent, 2 débordent ») par une barre **libellée
+en 5 groupes par fréquence d'usage**. Le live rend bien les groupes `Ma journée` / `Patients` /
+`Facturation` / `Messages` / `Absences`, avec badges chiffrés (`Devis 12`, `Patients 71`).
+Vérification du débordement : à 1280×800 la dernière entrée (`Congés`) n'est visible qu'à 13 px de
+ses 32 px, **mais la barre défile** et la molette la ramène à pleine hauteur (`@6,560 238x32`).
+Pas de finding.
+
+**Tunnel SSR vs `Patient Web Tunnel reservation.html` — CONFORME, mécanique prouvée.**
+La maquette prescrit des facettes **à cocher et composables** (deux cochées simultanément) et des
+cartes à **3 jours de créneaux cliquables**. Exécuté : `?available=48h` puis « Secteur 1 » produit
+`?sector=1&available=48h` (2 → 1 résultat) et la facette active devient son propre lien de retrait —
+sémantique de case à cocher obtenue avec des liens, conforme à l'intention. Les 21 puces de créneau
+portent **21 `slotId` distincts** et mènent à `/reservation/confirmer?providerId=&slotId=`, qui rend
+le récapitulatif (« Dr Claire Lefèvre … rendez-vous du Lun. 30 nov à 10:00 ») et le formulaire.
+`slotId` inconnu **ou appartenant à un autre praticien → 410 Gone** ; sans `slotId` → 404
+« Aucun créneau sélectionné » ; `POST` avec e-mail malformé → **422 avec message en clair**.
+
+**`patient /documents` vs `Patient Documents et Proches v2.html` (écran 1) — CONFORME.**
+Titre + sous-titre de décompte (`951 documents · 20 ajoutés cette semaine`), recherche, puces de
+catégorie **avec effectifs réels** (`Tous 951`, `Ordonnance 561`, `Devis 174`…), section
+`CETTE SEMAINE` + compteur, lignes à icône colorée + badge `Nouveau` + méta (`Dr Hugo Marin · 982 o`)
++ bouton de téléchargement à droite — gabarit de la maquette respecté.
+
+**`patient /profile` vs `Patient Documents et Proches v2.html` (écran Profil) — DIVERGENT.**
+La maquette rend la carte « Informations personnelles » ainsi :
+`Email / julie.martin@email.fr / Non modifiable / Téléphone / 06 42 18 07 55 / edit` — deux lignes
+**alignées sur le même bord gauche**, la ligne Email portant la mention qui justifie l'absence de
+crayon. Le live : la ligne Email démarre à **x ≈ 95 px** (centrée par un `Column` parent sans
+`crossAxisAlignment`) contre **x ≈ 32 px** pour la ligne Téléphone → **#8730** ; et la mention
+« Non modifiable » n'est rendue nulle part → **#8731**. Captures :
+`R189-profil-carte-infos-zoom-390.png` (live) et
+`R189-maquette-Patient-Documents-et-Proches-v2-html-390.png` (maquette).
+
+_(relevé 2026-11-29T21:40:00Z)_

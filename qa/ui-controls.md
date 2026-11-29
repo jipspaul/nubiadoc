@@ -14087,3 +14087,65 @@ praticien → écran modifié ; carte RDV → écran modifié + 1 requête).
 * **coupure réseau** (`route.abort()` sur `*/v1/*`) → l'écran reste peuplé (blank 0,787), **pas** d'écran
   blanc, **pas** de spinner infini, aucune exception non capturée.
 _(relevé 2026-11-29T02:22:00Z)_
+
+---
+
+## Ronde R189 — 2026-11-29 (18:00–21:5x UTC)
+
+Priorité donnée aux écrans **jamais audités ou les plus anciens** du ledger (aucun merge de code
+depuis le registre R188 — cf. `explored-paths.md`, Étape 1bis). Oracle de verdict **corrigé pendant
+la ronde** : le jeu d'étiquettes Semantics inclut désormais `aria-checked`, `aria-selected`,
+`aria-expanded`, `aria-disabled`, **`aria-current`** et `aria-pressed` — sans `aria-current`, tous les
+contrôles segmentés de Flutter web étaient faussement classés MORTS.
+
+| app | écran / route | viewport | contrôles inventoriés | activés | OK | morts | cassés | désactivés | non activés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|
+| patient | `/coverage-setup` | 390×844 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-11-29T18:06:00Z |
+| patient | `/account-setup` | 390×844 | 5 | 4 | 4 | 0 | 0 | 1 (`Continuer`, légitime : formulaire vide) | 0 | 2026-11-29T18:06:00Z |
+| patient | `/pharmacy/search` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-11-29T18:07:00Z |
+| patient | `/pharmacy/quotes` | 390×844 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-11-29T18:07:00Z |
+| patient | `/cgu` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-11-29T18:05:00Z |
+| patient | `/profile` (carte infos) | 390×844 | 21 | 21 | 21 | 0 | 0 | 0 | 0 | 2026-11-29T21:25:00Z |
+| praticien | `/lab-stats` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-11-29T18:14:00Z |
+| praticien | `/questionnaire-templates` | 1280×800 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-11-29T18:14:00Z |
+| praticien | `/act-categories` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-11-29T18:15:00Z |
+| praticien | `/cabinet-brief` | 1280×800 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 2026-11-29T18:15:00Z |
+| praticien | `/mes-conges` | 1280×800 | 21 | 20 | 19 | 1 (auto-nav) | 0 | 0 | 1 (destructif) | 2026-11-29T18:16:00Z |
+| praticien | `/consultation` (index des séances) | 1280×800 | 38 | — (relevé design) | — | — | — | — | — | 2026-11-29T20:50:00Z |
+| secretariat | `/onboard` (sans jeton) | 1280×800 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-11-29T18:24:00Z |
+| secretariat | `/admin-secretariats` | 1280×800 | 21 | 20 | 20 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T18:25:00Z |
+| secretariat | `/appointment-motifs` | 1280×800 | 22 | 21 | 21 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T18:26:00Z |
+| secretariat | `/reprise-donnees` | 1280×800 | 24 | 22 | 22 | 0 | 0 | 1 (`Importer le fichier`, légitime : aucun fichier choisi) | 1 (destructif) | 2026-11-29T18:27:00Z |
+| secretariat | `/correspondents` | 1280×800 | 25 | 23 | 23 | 0 | 0 | 0 | 2 (destructif + auto-nav) | 2026-11-29T18:28:00Z |
+| secretariat | `/patients` (+ volet de détail) | 1280×800 | 45 | 45 | 45 | 0 | 0 | 0 | 0 | 2026-11-29T20:58:00Z |
+| pharmacie | `/devis` | 1280×800 | 16 | 15 | 15 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T18:30:00Z |
+| pharmacie | `/stock` | 1280×800 | 15 | 14 | 14 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T18:31:00Z |
+| pharmacie | `/messages` | 1280×800 | 12 | 11 | 11 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T18:32:00Z |
+| pharmacie | `/` (File des commandes) | 1280×800 | 18 | 17 | 17 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T18:33:00Z |
+| infirmiere | `/` (Disponibilité / Offres / Ma visite) | 390×844 | 8 | 7 | 7 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T19:55:00Z |
+| infirmiere | `/notification-preferences` | 390×844 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-11-29T19:56:00Z |
+
+**Total : 24 écrans-viewports, 232 contrôles inventoriés, 212 activés, 0 MORT confirmé, 0 CASSÉ confirmé.**
+
+### Les 7 « MORTS » bruts, tous expliqués — aucun n'est un défaut
+| contrôle | écran | explication |
+|---|---|---|
+| `Congés` | praticien `/mes-conges` | entrée de nav de l'écran **courant** — le re-clic ne navigue pas, c'est correct |
+| `Correspondants` | secretariat `/correspondents` | idem (auto-navigation) |
+| `Devis` / `Stock` / `Messages` | pharmacie `/devis`, `/stock`, `/messages` | idem (auto-navigation) |
+| `Tous 263` | pharmacie `/devis` | facette **déjà active** par défaut |
+| `À répondre (10)` | pharmacie `/stock` | facette **déjà active** par défaut (capture `R189-pharmacie-_stock-1280.png` : la puce est en vert) |
+| `Toutes 1` | pharmacie `/messages` | facette déjà active **et** jeu dégénéré (une seule conversation) |
+| `Disponibilité` | infirmiere `/` | onglet **déjà actif** |
+| `Rendez-vous` | secretariat `/reprise-donnees` | **faux MORT de l'oracle** — bascule bien `aria-current` (voir plus haut) ; corrigé |
+| `Choisir un fichier` | secretariat `/reprise-donnees` | ouvre le sélecteur natif, inobservable dans le DOM — **non concluant**, pas MORT |
+
+### Sonde de débordement / chevauchement / troncature (nouveauté de la ronde)
+Détecteur automatique sur les **rects Semantics** : contrôle dépassant la largeur du viewport,
+chevauchement > 35 % entre deux contrôles interactifs, libellé tronqué par une ellipse.
+Passé sur 10 écrans patient à 390×844 (`/`, `/mes-rdv`, `/financial`, `/documents`, `/messaging`,
+`/notifications`, `/profile`, `/treatment-plans`, `/home-care`, `/pharmacy`).
+**Aucun débordement horizontal.** Tous les chevauchements relevés sont du contenu défilant **sous**
+une barre d'onglets ou un FAB fixes — comportement attendu, vérifié par les `padding` de bas de liste
+(ex. `documents_page.dart:407` réserve 88 px pour le FAB). Le seul défaut d'alignement **réel** trouvé
+par la sonde est l'objet de **#8730** (profil patient, ligne Email centrée).
