@@ -651,7 +651,9 @@ class _WaitingEntryTile extends StatelessWidget {
             '${appointmentTime.minute.toString().padLeft(2, '0')}'
         : null;
     final subtitle = reason == null || reason.isEmpty
-        ? null
+        ? timeLabel == null
+            ? null
+            : 'RDV $timeLabel'
         : timeLabel == null
             ? reason
             : '$reason · RDV $timeLabel';
