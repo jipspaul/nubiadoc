@@ -43,6 +43,7 @@ front pour le détail.
 | sweep-5xx-parametres-et-corps | 2026-11-29T13:45Z | OK | **0 × 5xx** sur 14 endpoints × 12 charges utiles de `?q=`/`?cursor=` (octet NUL, UTF-8 invalide, emoji, `'`, `<script>`, `../`, entiers géants) **et** sur 31 corps JSON malformés (types inattendus, `null`, `[]`, scalaire, `i64::MAX`, `1e308`, dates impossibles) sur 7 endpoints d'écriture. Tout est rendu en 400/422 propres. |
 | filtres-de-liste-vocabulaire | 2026-11-29T13:00Z | **bug** (#8724) | Balayage de 33 couples (endpoint, filtre) : `?status=` de `/cabinet/quotes`, `/pharmacy/orders`, `/pharmacy/stock-requests`, `/cabinet/stock-requests`, `/cabinet/tasks`, `/cabinet/consultations`, `/appointments` et `?category=` de `/documents`, `?view=` de `/cabinet/agenda`, `?date=`/`?from_date=` de `/cabinet/appointments`, `?period=` de `/me/kpis` et `/cabinet/quotes/overview` rejettent tous proprement (400/422). **Seul `/notifications?type=` rendait « 0 résultat » en 200** → #8724, corrigé dans la ronde. |
 
+| B9-avis-praticien | 2026-11-29T14:36Z | OK | `POST /v1/reviews` : **`Idempotency-Key` obligatoire** (absent → `400 missing_idempotency_key`) ; `rating` **borné 1–5** (`0` et `6` → 422, `1` → 201 `pending` — modération avant publication) ; RDV d'un autre patient → **404** (anti-énumération) ; **second avis sur le MÊME RDV → 409 `review_already_exists`** (contrainte `review_appointment_unique`). `GET /v1/providers/:id/reviews` ne sert que des avis `published` avec un auteur minimisé (« Marc D. »). |
 | concurrence-anti-double (API) | 2026-11-29T14:32Z | OK | **Requêtes mutantes SIMULTANÉES** (deux `curl` lancés en parallèle, même ressource, même jeton) : `POST /v1/appointments` sur le MÊME créneau → **201 / 409 `slot_taken`**, et l'agenda cabinet confirme **1 seul RDV actif** ; `POST /v1/cabinet/prescriptions/:id/sign` → **200 / 409** ; `POST /v1/account/prescriptions/:id/order` → **201 / 409 `already_ordered`**, **1 seule commande** côté pharmacie ; `POST /v1/account/visit-requests` → **409 / 409** (index unique partiel), **1 seule demande active**. Témoin négatif : `POST /v1/cabinet/stock-requests` → **201 / 201**, conforme (aucune contrainte d'unicité sur ce flux). Aucun doublon créé nulle part, aucun 5xx sous concurrence. |
 | B1-paiements-acompte-idempotence | 2026-11-29T14:30Z | OK | `POST /v1/payments/intent` : **`Idempotency-Key` obligatoire** (absent → 422) ; même clé + même corps → **même `payment_id`** (vraie idempotence, pas un doublon) ; **même clé + corps différent → 409 `idempotency_key_conflict`** ; `amount_cents` négatif, `kind` et `method` hors vocabulaire → 422 ; **RBAC : le praticien ne peut pas créer d'intent sur le devis d'un patient (403)**. `GET /v1/cabinet/payouts` (encaissements secrétariat) → 200 avec statut de rapprochement par versement. |
 
@@ -55,6 +56,13 @@ front pour le détail.
 | pharmacie (1280) | `/`, `/stock`, `/devis`, `/messages` | Facettes vérifiées filtrantes ; action contextuelle au statut conforme à la maquette. |
 | infirmière (390) | `/`, `/notification-preferences` | Dump ARIA complet de l'onglet Disponibilité (2 `switch` + 1 `slider`). |
 | tunnel SSR | `/`, `/robots.txt`, `/sitemap.xml`, `/dentiste/lyon`, `/dentiste/paris`, `/dr-hugo-marin-implantologie`, `/reservation/confirmer` | Grille semaine → créneau cliquable → page de confirmation (8 champs + consentement) ; `410` sur slot périmé, `404` sur paramètre manquant, `404` sur slug inexistant. |
+
+### État de l'environnement en fin de ronde
+Aucune ressource laissée bloquée par la ronde : salle d'attente **vide**, **0** consultation
+`in_progress` créée par R188 (les 2 restantes datent de juillet/août et préexistaient), **0** demande
+de visite active (la demande `accepted` ayant servi de preuve à #8722 a été menée jusqu'à `done`),
+tous les devis/commandes/demandes de stock créés ont atteint un état terminal ou restent
+légitimement ouverts.
 
 ### Captures
 **200 captures** produites cette ronde dans `qa/screenshots/` (par rôle + 11 captures de maquette
