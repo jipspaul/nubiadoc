@@ -43,6 +43,8 @@ front pour le détail.
 | sweep-5xx-parametres-et-corps | 2026-11-29T13:45Z | OK | **0 × 5xx** sur 14 endpoints × 12 charges utiles de `?q=`/`?cursor=` (octet NUL, UTF-8 invalide, emoji, `'`, `<script>`, `../`, entiers géants) **et** sur 31 corps JSON malformés (types inattendus, `null`, `[]`, scalaire, `i64::MAX`, `1e308`, dates impossibles) sur 7 endpoints d'écriture. Tout est rendu en 400/422 propres. |
 | filtres-de-liste-vocabulaire | 2026-11-29T13:00Z | **bug** (#8724) | Balayage de 33 couples (endpoint, filtre) : `?status=` de `/cabinet/quotes`, `/pharmacy/orders`, `/pharmacy/stock-requests`, `/cabinet/stock-requests`, `/cabinet/tasks`, `/cabinet/consultations`, `/appointments` et `?category=` de `/documents`, `?view=` de `/cabinet/agenda`, `?date=`/`?from_date=` de `/cabinet/appointments`, `?period=` de `/me/kpis` et `/cabinet/quotes/overview` rejettent tous proprement (400/422). **Seul `/notifications?type=` rendait « 0 résultat » en 200** → #8724, corrigé dans la ronde. |
 
+| B1-paiements-acompte-idempotence | 2026-11-29T14:30Z | OK | `POST /v1/payments/intent` : **`Idempotency-Key` obligatoire** (absent → 422) ; même clé + même corps → **même `payment_id`** (vraie idempotence, pas un doublon) ; **même clé + corps différent → 409 `idempotency_key_conflict`** ; `amount_cents` négatif, `kind` et `method` hors vocabulaire → 422 ; **RBAC : le praticien ne peut pas créer d'intent sur le devis d'un patient (403)**. `GET /v1/cabinet/payouts` (encaissements secrétariat) → 200 avec statut de rapprochement par versement. |
+
 ### Parcours UI (Playwright, fr-FR, 2 viewports) — R188
 | app | écrans audités | parcours métier complet |
 |---|---|---|
@@ -53,7 +55,11 @@ front pour le détail.
 | infirmière (390) | `/`, `/notification-preferences` | Dump ARIA complet de l'onglet Disponibilité (2 `switch` + 1 `slider`). |
 | tunnel SSR | `/`, `/robots.txt`, `/sitemap.xml`, `/dentiste/lyon`, `/dentiste/paris`, `/dr-hugo-marin-implantologie`, `/reservation/confirmer` | Grille semaine → créneau cliquable → page de confirmation (8 champs + consentement) ; `410` sur slot périmé, `404` sur paramètre manquant, `404` sur slug inexistant. |
 
-### Cas adversariaux joués (secrétariat `/stock`, 1280)
+### Captures
+**200 captures** produites cette ronde dans `qa/screenshots/` (par rôle + 11 captures de maquette
+`MAQUETTE-*.png` pour les comparaisons design-v2) — publiées sur `qa-screenshots-snapshot`.
+
+### Cas adversariaux joués (secrétariat `/stock`, patient `/messaging`, pharmacie `/stock`, 1280/390)
 | cas | résultat |
 |---|---|
 | texte très long (260 caractères) dans un champ libre | **pas de débordement** : `scrollWidth == clientWidth == 1280`, 36 contrôles toujours présents |
@@ -61,6 +67,9 @@ front pour le détail.
 | double-clic sur un bouton d'action | **0 requête mutante dupliquée** |
 | coupure réseau (`route.abort()` sur `*/v1/*`) pendant une action | **message digne** : « Impossible de charger les demandes de stock. » + « Réessayer » — ni spinner infini ni écran blanc |
 | BACK navigateur au milieu d'un flux | état cohérent, 32 contrôles, pas d'écran blanc |
+| coupure réseau pendant l'ouverture d'un fil (patient `/messaging`) | **« Pas de connexion Internet. » + « Réessayer »** (capture `patient/adv-reseau-coupe-_messaging-390.png`) |
+| texte très long + saisie invalide (pharmacie `/stock`) | aucun débordement (`scrollW == clientW`), **aucun 4xx ni 5xx** |
+| expiration de session après ~40 min de navigation continue | redirection vers `/login` + « Votre session a expiré, veuillez vous reconnecter. » (#6902) |
 | double-clic sur le CTA de réservation (patient) | **1 seul RDV créé**, aucun doublon de créneau |
 
 ## Ronde R187 — 2026-11-29 (06:00–07:4x UTC) — **8 findings (2 × P1, 6 × P2)**, 5/5 apps parcourues + tunnel SSR, **7 écrans design-v2 comparés à LEUR maquette (5 conformes, 2 divergents)**, **23 écrans-viewports de ledger + ~12 écrans d'audit ciblé / 377 contrôles inventoriés / 262 activés → 0 mort CONFIRMÉ, 0 cassé**, **12/12 lignes de la matrice cross-app**, 3 correctifs de la ronde re-vérifiés CORRIGÉS en live avant la clôture
