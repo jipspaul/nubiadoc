@@ -14213,7 +14213,9 @@ Les 4 tuiles « Pilotage du cabinet » confrontées à `GET /v1/cabinet/stats/bi
 | patient | `/mes-rdv` | **1280×800** | 12 | 12 | 12 | 0 | 0 | 2026-11-29T19:33:00Z |
 | patient | `/financial` | **1280×800** | 8 | 8 | 8 | 0 | 0 | 2026-11-29T19:48:00Z |
 
-**Total consolidé de la ronde : 47 écrans-viewports, 579 contrôles inventoriés, 555 activés, 0 MORT confirmé, 0 CASSÉ confirmé.**
+| patient | `/documents` | **1280×800** | 21 | 21 | 21 | 0 | 0 | 2026-11-29T19:29:00Z |
+
+**Total consolidé de la ronde : 48 écrans-viewports, 600 contrôles inventoriés, 576 activés, 0 MORT confirmé, 0 CASSÉ confirmé.**
 
 Verdicts bruts de cette vague, réfutés :
 * `MORT « À venir (61) »` (patient `/mes-rdv` @1280) — **onglet déjà actif** ;
@@ -14227,3 +14229,24 @@ La sonde initiale envoyait `\{\}` (accolades échappées par le shell) comme cor
 /v1/appointments/:id/checkin` rendait alors `400 bad_request`. Avec un corps correct — ou **sans
 corps du tout**, `appointments_checkin.rs:61` utilisant `parse_optional_json_body` — la réponse est
 `409 too_early`, ce qui est juste (le RDV visé est à J+1 11:00, hors fenêtre ±60 min). **Aucun défaut.**
+
+### Piège de harnais n°10 — une navigation déclenchée par le clic fait passer l'XHR en vol pour une erreur CORS
+Sur patient `/documents` @1280, le clic sur l'onglet **Messages** a été classé CASSÉ :
+```
+BROKEN [tab] "Messages" →/messaging  req:GET /v1/conversations
+ERR: Access to XMLHttpRequest at 'https://api.doc.nubia-link.com/v1/conversations'
+     from origin 'https://patient.doc.nubia-link.com' has been blocked by CORS policy
+```
+**Faux.** Trois contre-épreuves :
+1. **En-têtes CORS corrects** côté serveur — `GET /v1/conversations` avec `Origin: https://patient.doc.nubia-link.com` → `200` + `access-control-allow-origin: *` ; le préflight `OPTIONS` → `200` + `access-control-allow-{headers,methods,origin}: *`.
+2. **Pas de réponse d'erreur sans en-têtes** : 20 appels rapprochés → **20 × 200**, aucun `429`.
+3. **Rejoué sans la re-navigation de l'auditeur** (on laisse simplement le clic aboutir) :
+   `RESP 200 /v1/conversations`, **0 erreur console**, l'écran messagerie rend ses 15 contrôles et
+   ses vraies conversations — dont `QA R189 reponse secretariat 1922`, écrite pendant cette ronde.
+
+**Cause** : l'auditeur fait un `page.goto` de restauration dès que l'URL change ; il interrompt
+l'XHR encore en vol, et Chromium journalise un transfert cross-origin avorté comme une violation
+CORS. **À corriger dans le harnais** : attendre la fin du chargement (ou `requestfinished`) avant de
+restaurer l'écran, et ne pas compter une `console.error` CORS comme CASSÉ quand le clic a navigué.
+
+**28 verdicts bruts MORT/CASSÉ sur la ronde, 28 réfutés.**
