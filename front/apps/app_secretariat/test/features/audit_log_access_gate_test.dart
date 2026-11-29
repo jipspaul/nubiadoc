@@ -93,21 +93,25 @@ void main() {
 
     test(
         'canManageMembers=false et canViewAuditLog=false : masque les '
-        'quatre entrées admin', () {
+        'trois entrées admin, mais pas « Reprise de données » (#8713)', () {
       final config = ProConfig.shellConfigFor(
           canManageMembers: false, canViewAuditLog: false);
       expect(
         config.destinations.where((d) =>
             d.route == ProConfig.membersRoute ||
             d.route == ProConfig.secretariatsRoute ||
-            d.route == ProConfig.auditLogRoute ||
-            d.route == ProConfig.dataImportRoute),
+            d.route == ProConfig.auditLogRoute),
         isEmpty,
       );
-      // Membres + Secrétariats + Reprise de données (#5156/#7178, même
-      // signal canManageMembers) + Journal d'accès.
+      expect(
+        config.destinations
+            .where((d) => d.route == ProConfig.dataImportRoute),
+        isNotEmpty,
+      );
+      // Membres + Secrétariats (#5156, signal canManageMembers) + Journal
+      // d'accès.
       expect(config.destinations.length,
-          ProConfig.shellConfig.destinations.length - 4);
+          ProConfig.shellConfig.destinations.length - 3);
     });
   });
 }

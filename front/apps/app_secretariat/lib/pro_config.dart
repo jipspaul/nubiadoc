@@ -67,8 +67,10 @@ class ProConfig {
   static const String secretariatsRoute = '/admin-secretariats';
 
   /// Route de l'entrée « Reprise de données » (#7178, DP-F14.c) : import
-  /// CSV patients/RDV. `POST /v1/cabinet/imports` exige `ProAdminClaims`
-  /// (rôle strict `admin`, #7179) — même gate que [membersRoute].
+  /// CSV patients/RDV. `POST /v1/cabinet/imports` ainsi que ses endpoints
+  /// `dry-run`/`run` exigent `ProSecretaryPlusClaims` (#8713 : tout
+  /// secrétaire, pas seulement admin) — contrairement à [membersRoute], ce
+  /// n'est donc pas une entrée gatée par [canManageMembers].
   static const String dataImportRoute = '/reprise-donnees';
 
   /// Groupe « Réglages du cabinet » (#5139, maquette design-v2) — paramétrage
@@ -273,11 +275,15 @@ class ProConfig {
   /// désormais dérivé du rôle de l'appelant au sein de la liste retournée par
   /// `GET /v1/cabinet/members` (#7925, `MembersAccessCubit`). Le journal
   /// d'accès reste gaté séparément (`ProAdminOrManagerClaims`, admin ou
-  /// manager, #4155). Les autres destinations gardent leur ordre relatif — on
-  /// retire l'entrée de la liste plutôt que de la neutraliser, donc pas de
-  /// trou d'index côté [shell.ProShell] ; si le groupe entier est retiré, son
-  /// en-tête disparaît aussi — [shell.ProShell] n'affiche jamais l'en-tête
-  /// d'un groupe vide (#5139).
+  /// manager, #4155). [dataImportRoute] n'est PAS gatée par
+  /// [canManageMembers] (#8713) : contrairement à [membersRoute] et
+  /// [secretariatsRoute], ses endpoints back exigent `ProSecretaryPlusClaims`
+  /// — tout secrétaire y a droit, pas seulement un admin. Les autres
+  /// destinations gardent leur ordre relatif — on retire l'entrée de la liste
+  /// plutôt que de la neutraliser, donc pas de trou d'index côté
+  /// [shell.ProShell] ; si le groupe entier est retiré, son en-tête disparaît
+  /// aussi — [shell.ProShell] n'affiche jamais l'en-tête d'un groupe vide
+  /// (#5139).
   static shell.ProConfig shellConfigFor({
     required bool canManageMembers,
     required bool canViewAuditLog,
@@ -299,9 +305,7 @@ class ProConfig {
       destinations: shellConfig.destinations
           .where((d) =>
               (canManageMembers ||
-                  (d.route != membersRoute &&
-                      d.route != secretariatsRoute &&
-                      d.route != dataImportRoute)) &&
+                  (d.route != membersRoute && d.route != secretariatsRoute)) &&
               (canViewAuditLog || d.route != auditLogRoute))
           .map((d) {
         final badgeCount = badgeCounts[d.route];
