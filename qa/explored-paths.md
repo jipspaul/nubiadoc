@@ -12766,13 +12766,25 @@ ce chemin.
 
 ---
 
-## Ronde R189 — 2026-11-29 (18:00–21:5x UTC) — **2 findings (P2 #8730, P3 #8731)**, 5/5 apps parcourues + tunnel SSR, **6 écrans design-v2 comparés à LEUR maquette (6 conformes au rendu, 1 divergence de carte → les 2 findings)**, **18 écrans-viewports audités / 232 contrôles inventoriés / 212 activés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **9/12 lignes de la matrice cross-app exécutées**
+## Ronde R189 — 2026-11-29 (18:00–21:0x UTC) — **5 findings (P2 ×4, P3 ×1)**, 5/5 apps parcourues + tunnel SSR, **6 écrans design-v2 comparés à LEUR maquette**, **30 écrans-viewports audités / ~300 contrôles inventoriés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **11/12 lignes de la matrice cross-app**, et — jalon — **les 375 routes déclarées de `api/src/routes/*.rs` sont désormais toutes citées dans ce registre**
 
 ### Findings de la ronde
 | # | gravité | sujet | état en fin de ronde |
 |---|---|---|---|
+| #8735 | P2 | **`POST /cabinet/appointments/:id/confirm` (et `/cancel`) : garde `409 invalid_status` NON sérialisée.** 5 requêtes simultanées → 2 à 4 × `200` au lieu d'un seul, et **autant de notifications `appointment_confirmed` / `appointment_cancelled` envoyées au patient** (4 doublons mesurés). `scheduling.rs:1922` lit `status` **sans `FOR UPDATE`**. `pharmacy/orders/:id/accept` et `nurse/visits/:id/accept` passent la même sonde — le défaut est propre à `scheduling.rs`. | ouvert |
+| #8733 | P2 | `POST /cabinet/compliance-items` : `due_date` en l'an **9999** acceptée en 201 — dernière ressource de la famille restée sur `validate_due_date` nu (`tasks` #8187 et `payment-schedules` #8253 sont bornées). L'écran `/conformite` affiche en conséquence des échéances en 2306, 2726, 8026, 9999 que `alert_level` ne qualifiera jamais. | ouvert |
+| #8734 | P2 | Inscription patient : avec un e-mail malformé, « Créer mon compte » reste **grisé sans un mot d'explication** (formulaire rempli, CGU cochées, aucun nœud de message dans l'arbre). `signup_page.dart:124` annule `onPressed` sur un `_formValid` agrégé dont une seule des trois conditions est énoncée à l'écran. | ouvert |
 | #8730 | P2 | Profil patient, carte « Informations personnelles » : la ligne **Email est centrée** (x≈95) alors que la ligne **Téléphone** juste en dessous est alignée à gauche (x≈32) — `Column` parent sans `crossAxisAlignment` + `_InfoRow` rendu non contraint | ouvert |
 | #8731 | P3 | Profil patient : la mention **« Non modifiable »** de la ligne Email, prescrite par `Patient Documents et Proches v2.html`, n'est rendue nulle part — rien n'explique l'absence de crayon sur l'e-mail | ouvert |
+
+### Sonde de concurrence (nouveauté de la ronde) — 5 requêtes mutantes simultanées par transition
+| transition | codes obtenus | sérialisée ? |
+|---|---|---|
+| `/cabinet/appointments/:id/confirm` | `200 409 409 409 200` puis `200 200 200 409 200` | **NON → #8735** |
+| `/cabinet/appointments/:id/cancel` | `409 200 200 200 200` | **NON → #8735** |
+| `/pharmacy/orders/:id/accept` | `200 409 409 409 409` | oui |
+| `/nurse/visits/:id/accept` | `409 409 409 409 200` | oui (fonction SQL `claim_visit`) |
+| `/account/prescriptions/:id/order` | `201` + 2 × `409 already_ordered` | oui (1 seule commande créée) |
 
 ### Ciblage diff-driven (Étape 1bis)
 Dernier commit de registre : `7438fc1` (R188, 14:31 UTC). **Aucun merge de code depuis** — les 4 correctifs
@@ -12812,6 +12824,27 @@ donc allé intégralement au **jamais couvert** : routes absentes du registre et
 | cloisonnement-matrice-tokens | 2026-11-29T18:42Z | OK | Matrice complète token × famille de routes : patient `403/403/403/200`, praticien `200/403/403/403`, secrétariat `200/403/403/403`, pharma `403/200/403/403` (+ `/cabinet/consultations` 403), nurse `403/403/200/403`. **Token `pro` NON scopé refusé sur les 3 routes `/nurse/*` (403) et sur `/pharmacy/orders` (403).** |
 | annuaire-et-filtres (B7) | 2026-11-29T18:27Z | OK | `/search/providers` : `q`, `specialty`, `teleconsult`, `sector`, `available`, `sort` **appliqués** (13/8/8/8/0/17 résultats distincts) ; valeurs hors vocabulaire → 400 sur `sort`/`sector`/`available`. `/search/parse`, `/search/suggest`, `/account/referring-doctor`, `/appointments/:id/preparation` et `/directions` → 200 cohérents. |
 | tunnel-ssr-reservation | 2026-11-29T18:24Z | OK | `/` 200, `/robots.txt` + `/sitemap.xml` 200, `/dentiste/lyon` et `/dentiste/paris-2e` 200 avec **grille 3 jours de créneaux**, `/orthodontiste/lyon` → **état vide digne** (« Aucun résultat… Élargissez la recherche »), ville inconnue → **404 « Ville introuvable »**. **Facettes composables** (`?available=48h` puis « Secteur 1 » → `?sector=1&available=48h`, 2 → 1 résultat, et la facette active devient son propre lien de retrait). **Chaque puce de créneau porte son `slotId` unique** (21 liens, 21 `slotId` distincts) → `/reservation/confirmer?providerId=&slotId=` rend le récapitulatif + formulaire ; `slotId` inconnu ou **appartenant à un autre praticien → 410 Gone** ; sans `slotId` → 404 « Aucun créneau sélectionné » ; `POST` avec e-mail malformé → **422 avec message en clair**, rien créé. |
+
+### Scénarios API couverts — complément (2e moitié de ronde)
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| conformite-items (B-CONF) | 2026-11-29T19:02Z | **bug #8733** | `kind` hors `[training,equipment_check,register,other]` → 422 ; `label` vide → 422 ; `due_date` `-0001-01-01` → 422 **mais `9999-12-31` → 201** (#8733) ; `recurrence_months` `0`/`-1`/`1201`/`12000` → 422, `1200` → 201 ; `complete` → 200 puis 409 ; `PATCH` sur un item clos → 409 ; item inconnu → 404. *`?kind=` est ignoré : `list_compliance_items` n'a **aucun** extracteur `Query` — pas un filtre nommé qui ne filtre pas.* |
+| modeles-de-consentement | 2026-11-29T18:58Z | OK | `POST /cabinet/consent-templates` → 201 `{id, version:1}` ; `PATCH` → **nouvelle version** `{id:<nouveau>, version:2}` ; `PATCH` sur la version **périmée** → **404** (pas de perte de mise à jour) ; `PATCH` sur la version courante → `version:3` ; la liste ne montre que la version courante ; `title` vide → 422 ; modèle inconnu → 404 ; **secrétariat → 403**. |
+| ccam-stock-mappings | 2026-11-29T18:59Z | OK | `POST` → 201 ; `ccam_code` vide / `quantity` `0` ou `-5` → 422 ; `stock_item_id` inconnu → 404 ; `DELETE` → 204 puis 404. |
+| secretariats-et-membres (B11) | 2026-11-29T18:56Z | OK | `GET /cabinet/secretariats/:id/members` → 200 ; secrétariat inconnu → 404 ; **`POST /cabinet/secretariats` → 403 pour une secrétaire** (réservé admin) ; `POST /cabinet/members` → **403 pour un praticien**. |
+| creneaux-et-indisponibilites | 2026-11-29T20:25Z | OK | `PUT /cabinet/slots/:id/online` → 200 (bascule `true`/`false`), valeur non booléenne → 422, créneau inconnu → 404 ; `POST /cabinet/unavailability` → 201, **bornes inversées (`ends_at < starts_at`) → 422**, `DELETE` → 204. |
+| campagnes-de-rappel | 2026-11-29T19:02Z | OK | `months_since_last_appointment` `-1` / `0` / `9999` → 422 (bornes présentes). |
+| robustesse-charges-malformees | 2026-11-29T18:58Z | OK | 5 endpoints × 8 charges utiles invalides (`{`, `[]`, `null`, `"texte"`, JSON tronqué, type faux, clé vide) = **40 requêtes, 0 × 5xx**. Query strings dégénérées sur `/cabinet/patients` : `limit=abc` → 400, `limit=99999999999999999999` → 400, `cursor=%00` → 422, `q=%00` → 422, `q=<5000 car.>` → 200, `limit=-1` / `offset=-5` → 200 (bornés par `clamp`). |
+
+### Cas adversariaux joués dans l'UI (patient, 390×844)
+| cas | résultat |
+|---|---|
+| **Texte très long** (238 car.) dans le champ de message | aucun contrôle ne déborde du viewport, 0 erreur console, canvas vivant |
+| **Double-clic rapide** sur « Accepter » (devis pharmacie) | **une seule** requête mutante émise (`POST /account/pharmacy-quotes/:id/accept`), 0 × 4xx, 0 erreur console |
+| **Double-clic rapide** sur « Confirmer » (agenda secrétariat, 1280) | **une seule** requête — `agenda_page.dart:1549` annule `onPressed` via `actionInProgress`, posé avant l'`await` (`agenda_bloc.dart:134`) |
+| **BACK navigateur** au milieu du tunnel de réservation | retour à `/appointments`, canvas vivant (blank 0,521), 18 contrôles, **0 `pageerror`** |
+| **Coupure réseau** (`route.abort()` sur `*/v1/*`) pendant la navigation vers `/financial` | **« Erreur réseau. Vérifiez votre connexion. » + « Réessayer »** — pas d'écran blanc, pas de spinner infini |
+| **E-mail malformé** à l'inscription | la garde fonctionne (CTA grisé) mais **sans aucune explication** → **#8734** |
 
 ### Familles de filtres — sweep de non-régression
 25 couples route/paramètre éprouvés avec une valeur hors vocabulaire. Les filtres **déclarés** rendent

@@ -14125,7 +14125,18 @@ contrôles segmentés de Flutter web étaient faussement classés MORTS.
 | infirmiere | `/` (Disponibilité / Offres / Ma visite) | 390×844 | 8 | 7 | 7 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T19:55:00Z |
 | infirmiere | `/notification-preferences` | 390×844 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-11-29T19:56:00Z |
 
-**Total : 24 écrans-viewports, 232 contrôles inventoriés, 212 activés, 0 MORT confirmé, 0 CASSÉ confirmé.**
+| patient | `/prescriptions` | 390×844 | 11 | 11 | 11 | 0 | 0 | 0 | 0 | 2026-11-29T18:49:00Z |
+| patient | `/reviews` (sans `providerId`) | 390×844 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-11-29T18:50:00Z |
+| patient | `/implant-passport` | 390×844 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-11-29T18:51:00Z |
+| patient | `/pharmacy/send` | 390×844 | 61 | 60 | 60 | 0 | 0 | 1 (`Transmettre à la pharmacie`, légitime : aucune officine choisie) | 0 | 2026-11-29T18:53:00Z |
+| patient | `/oubliettes` | 390×844 | 9 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-11-29T18:54:00Z |
+| patient | `/signup` (adversarial) | 390×844 | 5 | 5 | 4 | 0 | 0 | 1 (`Créer mon compte` — **grisé sans raison → #8734**) | 0 | 2026-11-29T19:28:00Z |
+| secretariat | `/conformite` | 1280×800 | 6 | 6 | 6 | 0 | 0 | 0 | 0 | 2026-11-29T20:12:00Z |
+| secretariat | `/liste-attente` | 1280×800 | 22 | 21 | 20 | 1 (auto-nav) | 0 | 0 | 1 (destructif) | 2026-11-29T20:05:00Z |
+| secretariat | `/bookable-slots` | 1280×800 | 25 | 24 | 24 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T20:10:00Z |
+| secretariat | `/cabinet-stats` | 1280×800 | 22 | 21 | 21 | 0 | 0 | 0 | 1 (destructif) | 2026-11-29T20:40:00Z |
+
+**Total : 34 écrans-viewports, 391 contrôles inventoriés, 376 activés, 0 MORT confirmé, 0 CASSÉ confirmé.**
 
 ### Les 7 « MORTS » bruts, tous expliqués — aucun n'est un défaut
 | contrôle | écran | explication |
@@ -14149,3 +14160,22 @@ Passé sur 10 écrans patient à 390×844 (`/`, `/mes-rdv`, `/financial`, `/docu
 une barre d'onglets ou un FAB fixes — comportement attendu, vérifié par les `padding` de bas de liste
 (ex. `documents_page.dart:407` réserve 88 px pour le FAB). Le seul défaut d'alignement **réel** trouvé
 par la sonde est l'objet de **#8730** (profil patient, ligne Email centrée).
+
+### Les « MORT » et « CASSÉ » bruts de la 2e moitié — tous réfutés par contre-épreuve
+| verdict brut | écran | contre-épreuve |
+|---|---|---|
+| MORT `Itinéraire` / `Appeler` | patient `/pharmacy/send` | **faux** — `window.open` intercepté : `https://www.google.com/maps/search/?api=1&query=12+quai+du+Rhône%2C+69006%2C+Lyon` et `tel:+33478000084`. Bonne adresse, bon numéro. Inobservable dans le DOM, pas mort. |
+| MORT `À venir / échu` | secretariat `/conformite` | **faux** — case **déjà** `aria-checked="true"` (filtre par défaut d'un couple à choix unique). La case sœur `Clôturés` bascule bien : `À venir/échu true→false`, `Clôturés false→true`, et la liste passe de 0 à 20 blocs `Échéance`. |
+| MORT `Demandes de créneau` | secretariat `/liste-attente` | **faux** — entrée de nav de l'écran courant. |
+| CASSÉ `Retour` / `Retour à la connexion` | secretariat `/conformite`, `/onboard` | **faux** — le `403 GET /v1/cabinet/audit-log` est une **sonde de capacité** qui masque une entrée de nav ; la navigation demandée aboutit. |
+| CASSÉ `Actualiser` | secretariat `/cabinet-stats` | **faux** — `403 GET /v1/cabinet/stats/activity` **géré à l'écran** : bloc « Réservé aux praticiens · Votre rôle ne permet pas d'afficher l'activité par praticien » avec icône cadenas, les 4 tuiles de KPI restant rendues. |
+
+### Contrôle de cohérence donnée affichée ⟷ API (secretariat `/cabinet-stats`)
+Les 4 tuiles « Pilotage du cabinet » confrontées à `GET /v1/cabinet/stats/billing` au même instant :
+
+| tuile | affiché | API | |
+|---|---|---|---|
+| CA encaissé | `6 473,46 €` | `revenue_collected_cents: 647346` | ✓ |
+| Reste à encaisser | `86 015 928,22 €` | `outstanding_cents: 8601592822` | ✓ |
+| Taux de transformation | `61 %` | `conversion_rate: 0.612759…` | ✓ |
+| Devis signés / envoyés | `413 / 674` | `signed_count: 413`, `sent_total: 674` | ✓ |
