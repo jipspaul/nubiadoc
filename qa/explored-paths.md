@@ -12926,3 +12926,12 @@ calculée, la chaîne se réalimente hors horizon — d'où les échéances 2306
 | échéanciers de paiement de test | tous annulés |
 | équipements / correspondants / modèles CR de test | supprimés |
 | RDV, ordonnances, commandes, devis `QA R189` | **laissés en base volontairement** (suivi long terme, cf. brief) |
+
+### Contrôles de cohérence « affiché ⟷ serveur » exécutés cette ronde
+| écran | contrôle | résultat |
+|---|---|---|
+| secretariat `/cabinet-stats` | 4 tuiles de pilotage vs `GET /v1/cabinet/stats/billing` | **exactes** (6 473,46 € / 86 015 928,22 € / 61 % / 413 sur 674) |
+| praticien `/lab-stats` | invariants d'agrégat de `GET /v1/cabinet/lab-stats` | `Σ by_act == total` sur les 3 colonnes, `marge == CA − coût` sur **les 14 lignes** et au total |
+| pharmacie `/orders/:id` | bloc de montants vs `GET /v1/pharmacy/orders/:id` | **exact au centime** (45 € / −10 € / 0 € / 35 €) |
+| patient `/` (1280, fuseau Europe/Paris) | carte héros vs `GET /v1/appointments?filter=upcoming` | **exacte, conversion de fuseau comprise** : l'API rend `2026-11-30T08:00:00+00:00` / Dr Claire Lefèvre, la carte affiche « Lundi 30 novembre · **09:00** · Dr Claire Lefèvre » (UTC+1 en novembre) |
+| secretariat `/patients` | colonnes naissance/âge, e-mail, dernière visite, puces d'alerte | peuplées depuis `GET /v1/cabinet/patients` (`birth_date` sur 183/200, `last_visit_at` sur 3/200) — les « — » sont des patients réellement sans visite |

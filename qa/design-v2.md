@@ -3955,7 +3955,41 @@ crayon. Le live : la ligne Email démarre à **x ≈ 95 px** (centrée par un `C
 | patient | `/notifications` | 390×844 | `Patient Notifications v2.html` | **conforme (réserves)** | 2 réserves non déposées, cf. ci-dessous | 2026-11-29T19:16:00Z |
 | patient | `/documents` | 390×844 | `Patient Documents et Proches v2.html` (écran 1) | **conforme** | aucune | 2026-11-29T19:10:00Z |
 
-**Total de la ronde : 8 écrans comparés à LEUR maquette — 7 conformes, 1 divergent (2 findings : #8730, #8731).** Quota ≥ 5 : ✔ (×1,6)
+| pharmacie | `/orders/:id` (Délivrance & scan) | 1280×800 | `Pharmacie Delivrance v2.html` | **conforme (mécanique + données vérifiées)** | aucune | 2026-11-29T20:51:00Z |
+
+**Total de la ronde : 9 écrans comparés à LEUR maquette — 8 conformes, 1 divergent (2 findings : #8730, #8731).** Quota ≥ 5 : ✔ (×1,8)
+
+### `pharmacie /orders/:id` vs `Pharmacie Delivrance v2.html` — conforme, chaîne cross-app bouclée à l'écran
+
+La maquette prescrit : frise à 4 étapes, identité minimisée, **lignes d'ordonnance visibles** avec
+en-tête prescripteur complet (#8497), coche de préparation par ligne, compteur, CTA de scan, bloc
+de montants. Tout est rendu — texte relevé dans l'arbre Semantics :
+
+```
+Reçue · Préparation · Prête · Retirée      ← frise 4 étapes
+Marc D.  ·  Prête                          ← identité minimisée + pastille
+Reçue 29 nov. 2026 à 19:09 · Prête 29 nov. 2026 à 19:41
+Ordonnance — 1 ligne                       [Voir l'original]
+Prescripteur Dr Hugo Marin · RPPS 10100000001 · Prescrite le 29 nov. 2026 · Valable jusqu'au 28 févr. 2027
+  Amoxicilline 1g QA R189 — 1 cp matin et soir, 7 jours — Substituable
+[Préparée — Amoxicilline 1g QA R189]  (coche DÉSACTIVÉE : la commande est déjà `ready`)
+1 sur 1 préparées
+[Créer un devis]  [Scanner le retrait]
+Montant total 45 € · Part AMO −10 € · Part AMC 0 € · À encaisser 35 €
+```
+
+**Ce que cet écran prouve en plus du rendu** : la ligne affichée est **exactement l'ordonnance créée
+par le praticien en API pendant cette ronde** (`Amoxicilline 1g QA R189`, posologie et durée
+comprises), commandée par le patient chez Pharmacie du Rhône — **la chaîne X1 → X2 → X3 est donc
+bouclée visuellement**, et pas seulement en HTTP. Le bloc de montants correspond au centime près à
+`GET /v1/pharmacy/orders/:id` (`billing_total_cents: 4500`, `billing_amo_share_cents: 1000`,
+`billing_amc_share_cents: 0`, `billing_patient_share_cents: 3500`). La coche de préparation est
+grisée parce que la commande est passée `ready` plus tôt dans la ronde — garde cohérente avec le
+`409 items_not_prepared` observé côté API.
+
+Capture : `qa/screenshots/pharmacie/R189-designv2-pharma-delivrance-1280.png`.
+
+_(relevé 2026-11-29T20:52:00Z)_
 
 ### `patient /notifications` vs `Patient Notifications v2.html` — conforme, deux réserves assumées
 
