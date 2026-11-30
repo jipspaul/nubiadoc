@@ -2620,6 +2620,13 @@ pub struct StartConsultationResponse {
 /// (#3822) ; depuis `checked_in`/`in_progress`, `now ≥ starts_at − 2 h` →
 /// sinon `409 too_early` / `409 out_of_window`.
 /// Pose `started_at = now()` sur l'appointment. Audité (`start_consultation`, `appointment`).
+///
+/// Le `SELECT` de statut est posé sous verrou `FOR UPDATE` (#8742, même
+/// pattern que `confirm_appointment`/`cancel_cabinet_appointment_tx`,
+/// #8735/#8740) : sans lui, N démarrages concurrents lisaient tous un statut
+/// démarrable, passaient tous la garde `existing_session.is_none()` (lue
+/// avant que quiconque ait commité son `INSERT`), et créaient chacun sa
+/// propre `consultation_session` `in_progress` sur le même RDV.
 pub async fn start_consultation(
     State(state): State<AppState>,
     claims: ProPractitionerClaims,
@@ -2634,8 +2641,9 @@ pub async fn start_consultation(
         .map_err(|_| AppError::Internal)?;
 
     let row = sqlx::query(
-        "SELECT id, status, practitioner_id, starts_at FROM appointment \
-         WHERE id = $1 AND cabinet_id = $2 AND deleted_at IS NULL",
+        "SELECT id, status, practitioner_id, starts_at FROM appointment a \
+         WHERE id = $1 AND cabinet_id = $2 AND deleted_at IS NULL \
+         FOR UPDATE OF a",
     )
     .bind(appt_id)
     .bind(claims.cabinet_id)
