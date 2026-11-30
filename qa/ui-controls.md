@@ -4,6 +4,125 @@
 > (shadow-DOM percé), activés un par un, et jugés OK / MORT / CASSÉ / DÉSACTIVÉ.
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
+## Ronde R190 — 2026-11-30 (00:00–03:xx UTC) — **5/5 apps · 47 écrans-viewports audités · 930 contrôles inventoriés · 354 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé**
+
+> **Priorité au NEUF (Étape 1bis).** Un seul fichier `front/` a bougé depuis le registre R189 :
+> `app_patient/lib/features/profile/profile_page.dart` (#8741, correctif de #8730). `patient /profile`
+> a donc été ré-audité **en premier**, contrôle par contrôle, et comparé à sa maquette (cf. `design-v2.md`) :
+> **#8730 et #8731 sont corrigés**, et les 14 contrôles de l'écran ont été activés.
+
+### Ce que l'audit de contrôles a trouvé cette ronde
+Aucun contrôle mort ni cassé **confirmé**. En revanche l'audit a produit **1 finding P1 de plein droit**
+qui ne vient pas d'un contrôle inerte mais d'un contrôle **trop réactif** : **#8746** — un double-clic sur
+« Créer » (Nouvelle tâche, praticien) crée **deux** tâches et laisse l'écran **blanc**
+(`blankRatio 1.000`, 1 nœud Semantics, 2 × `Bad state: Cannot add new events after calling close`).
+Contre-épreuve faite le même soir sur le dialogue jumeau **« Nouvelle demande de stock » (secrétariat)** :
+double-clic → **un seul `POST`**, aucun écran blanc. Le défaut n'est donc **pas** systémique au design
+system : il est localisé à `tasks_page.dart` / `tasks_bloc.dart`.
+
+Deuxième finding issu du même parcours : **#8751** — le champ « Titre * » n'est pas borné à 200 caractères
+alors que le serveur l'est, et le 422 est aplati en « Tâche invalide. » qui n'énonce pas la règle.
+
+### 16 verdicts bruts « MORT », **0 confirmé** — contre-épreuve de chacun
+| verdict brut | écran | ce qu'il était réellement |
+|---|---|---|
+| `tab` « Disponibilité » | infirmiere `/` | **onglet déjà sélectionné** — `aria-checked` inchangé, c'est le comportement attendu |
+| `switch` « Tous 958 » | patient `/documents` | **facette déjà sélectionnée** |
+| `button` « À venir (67) » | patient `/mes-rdv` | **onglet déjà sélectionné** |
+| `switch` « En cours 163 » | pharmacie `/` | **facette déjà sélectionnée** |
+| `switch` « Tous 263 » | pharmacie `/devis` | **facette déjà sélectionnée** |
+| `checkbox` « À venir / échu » | secretariat `/conformite` | **case déjà cochée** |
+| `button` « Encaissements » | secretariat `/cabinet-payouts` | **entrée de nav de la route courante** (no-op voulu, décision #5155) |
+| `button` « Devis, 11 » | secretariat `/devis` | idem — entrée de nav de la route courante |
+| `button` « Correspondants » | secretariat `/correspondents` | idem |
+| `button` « QA R189 plan de soins » | praticien `/patients/:id/treatment-plans` | **plan déjà sélectionné** — capture `R190-plan-QA-R189-…png` : le panneau droit affichait déjà CE plan |
+| `button` « Modifier la photo de profil » | patient `/profile` | ouvre le **sélecteur de fichier natif** de l'OS — invisible du DOM et du réseau. *Angle mort du harnais, à documenter (piège n°12 ci-dessous).* |
+| `button` « DEV-P-0268 … » | pharmacie `/devis` | **rect périmé** : la ligne s'était retrouvée à `y=20`, sous l'en-tête collant. Contre-épreuve : les lignes de ce tableau sont des `role=group` (jamais des boutons), l'action est portée par `Préparer`/`Voir` à droite — vérifié en re-inventoriant l'écran (8 lignes, toutes `group`). |
+| `button` « Absences » (×3) et « Facturation » | secretariat `/liste-attente`, `/correspondents`, `/appointment-motifs` | **faux négatif de MON heuristique** : le groupe se replie bien (« Congés » disparaît, « Réglages du cabinet » apparaît), mais le **nombre** de contrôles reste 24 — comparer des **ensembles**, pas des cardinalités (piège n°13). |
+
+### Deux pièges d'outillage ajoutés cette ronde
+**Piège n°12 — le sélecteur de fichier natif rend un faux MORT.** Un `InkWell` qui appelle
+`FilePickerService.pickFile()` (`profile_page.dart:757-770`) ouvre une boîte **de l'OS** : pas de
+navigation, pas de requête, pas de repeinture du canvas. Le verdict automatique ne peut être que
+« MORT ». Règle : tout contrôle dont le `.dart` appelle un service de fichier/caméra/partage
+natif doit être marqué **non jugeable automatiquement**, et vérifié par lecture de code.
+
+**Piège n°13 — juger un repli de groupe sur le nombre de contrôles.** `R190-ctrl-direct.js` déclarait
+un effet dès que `|n1 − n0| ≥ 1`. Un en-tête de groupe de barre latérale qui replie 1 entrée et en
+révèle 1 autre laisse le compte **identique** → faux MORT. Règle : comparer la **liste triée des
+`role|label`**, jamais sa longueur.
+
+**Rappel du piège n°11 (R189), re-confirmé** : les rects d'un tableau défilant sont périmés dès que la
+liste bouge. Toujours re-inventorier et vérifier `60 < y < hauteur−40` **juste avant** le clic ; une
+ligne à `y=20` est sous l'en-tête collant et le clic part dans le décor.
+
+### Couverture par écran
+| app | écran / route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|
+| patient | `/profile` (**1bis**) | 390 | 14 | 13 | 11 | 0 (1 non jugeable : sélecteur natif) | 0 | 1 (biométrie — justifiée, #7070) | 2026-11-30T00:20Z |
+| patient | `/profile/consents` | 390 | 11 | 10 | 8 | 0 | 0 | 2 (socle légal non révocable — justifiées) | 2026-11-30T00:25Z |
+| patient | `/implant-passport` | 390 | 48 | 14 | 14 | 0 | 0 | 0 | 2026-11-30T00:22Z |
+| patient | `/mes-rdv` | 390 | 7 | 5 | 4 | 0 | 0 | 0 | 2026-11-30T00:40Z |
+| patient | `/notifications` | 390 | 54 | 12 | 12 | 0 | 0 | 0 | 2026-11-30T00:42Z |
+| patient | `/home-care` | 390 | 116 | 9 | 9 | 0 | 0 | 0 | 2026-11-30T00:45Z |
+| patient | `/documents` | 390 | 22 | 10 | 9 | 0 | 0 | 0 | 2026-11-30T00:52Z |
+| patient | `/messaging` | 390 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-11-30T00:53Z |
+| patient | `/reviews` | 390 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-11-30T00:54Z |
+| patient | `/oubliettes` | 390 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-11-30T01:06Z |
+| patient | `/prescriptions` | 390 | 107 | 10 | 10 | 0 | 0 | 0 | 2026-11-30T01:07Z |
+| patient | `/appointments` → `/appointments/slots` → confirmation | 390 | parcours | **tunnel complet** | réservation 201 | 0 | 0 | 1 (CTA sans motif — justifié) | 2026-11-30T01:02Z |
+| patient | `/rdv/:id/modifier` | 390 | parcours | reprogrammation réelle | `PATCH` 200 | 0 | 0 | 0 | 2026-11-30T01:25Z |
+| patient | `/pharmacy/orders/:id` | 390 | parcours | timeline + QR | 0 | 0 | 0 | 0 | 2026-11-30T01:18Z |
+| praticien | `/patients/:id/treatment-plans` | 1280 | 14 | 13 | 12 | 0 | 0 | 0 | 2026-11-30T00:15Z |
+| praticien | `/patients/:id` (dossier) | 1280 | 24 | 6 facettes | 6 | 0 | 0 | 0 | 2026-11-30T01:35Z |
+| praticien | `/lab-work-orders` | 1280 | 8 | 5 | 5 | 0 | 0 | 0 | 2026-11-30T00:17Z |
+| praticien | `/tasks` | 1280 | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-30T00:18Z |
+| praticien | `/tasks` → dialogue « Nouvelle tâche » | 1280 | 6 | 6 | 4 | **→ #8746 / #8751** | 0 | 1 (Créer sans titre — justifié) | 2026-11-30T00:30Z |
+| praticien | `/stock-inventory` | 1280 | 6 | 6 | 6 | 0 | 0 | 0 | 2026-11-30T00:50Z |
+| praticien | `/act-categories` | 1280 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-11-30T00:51Z |
+| praticien | `/cabinet-brief` | 1280 | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-30T00:52Z |
+| praticien | `/devis` | 1280 | 72 | 10 | 3 (7 hors cadre) | 0 | 0 | 0 | 2026-11-30T01:00Z |
+| praticien | `/ordonnances` | 1280 | 2 | 2 | 1 | 0 | 0 | 0 | 2026-11-30T01:33Z |
+| praticien | `/mes-conges` | 1280 | 3 | 3 | 2 | 0 | 0 | 0 | 2026-11-30T01:33Z |
+| praticien | `/notification-preferences` | 1280 | 12 | 12 | 12 | 0 | 0 | 0 | 2026-11-30T01:34Z |
+| praticien | `/questionnaire-templates` | 1280 | 3 | 2 | 2 | 0 | 0 | 0 | 2026-11-30T01:36Z |
+| praticien | `/opportunites` | 1280 | 13 | 13 | 9 | 0 (1 tuile KPI « 0 ») | 0 | 0 | 2026-11-30T01:37Z |
+| praticien | `/waiting-room` | 1280 | parcours X5 | 5 | 5 | 0 | 0 | 0 | 2026-11-30T00:36Z |
+| secretariat | `/cabinet-payouts` | 1280 | 20 | 11 | 8 | 0 | 0 | 0 | 2026-11-30T00:38Z |
+| secretariat | `/team-messages` | 1280 | 21 | 12 | 8 | 0 | 0 | 0 | 2026-11-30T00:40Z |
+| secretariat | `/stock` | 1280 | 33 | 12 | 8 | 0 | 0 | 0 | 2026-11-30T00:42Z |
+| secretariat | `/stock` → dialogue « Nouvelle demande » | 1280 | 11 | 11 | 11 | 0 | 0 | 1 (Diminuer à qty=1 — justifié) | 2026-11-30T01:30Z |
+| secretariat | `/conformite` | 1280 | 6 | 6 | 5 | 0 | 0 | 0 | 2026-11-30T00:55Z |
+| secretariat | `/correspondents` | 1280 | 17 | 10 | 8 | 0 | 0 | 0 | 2026-11-30T01:32Z |
+| secretariat | `/liste-attente` | 1280 | 14 | 7 | 5 | 0 | 0 | 0 | 2026-11-30T01:31Z |
+| secretariat | `/bookable-slots` | 1280 | 18 | 10 | 7 | 0 | 0 | 0 | 2026-11-30T01:05Z |
+| secretariat | `/cabinet-stats` | 1280 | 14 | 10 | 6 | 0 | 0 | 0 | 2026-11-30T01:38Z |
+| secretariat | `/admin-membres` | 1280 | 13 | 10 | 6 | 0 | 0 | 0 | 2026-11-30T01:39Z |
+| secretariat | `/reprise-donnees` | 1280 | 16 | 10 | 7 | 0 | 0 | 0 | 2026-11-30T01:40Z |
+| secretariat | `/agenda` | 1280 | 49 | 10 | 7 | 0 | 0 | 0 | 2026-11-30T01:45Z |
+| secretariat | `/salle-attente` | 1280 | parcours X5 | « Appeler » réel | 1 | 0 | 0 | 1 (Appeler suivant, file vide — justifié) | 2026-11-30T00:35Z |
+| pharmacie | `/` (file des commandes) | 1280 | 20 | 14 | 9 | 0 | 0 | 0 | 2026-11-30T01:15Z |
+| pharmacie | `/devis` | 1280 | 21 | 12 | 10 | 0 | 0 | 0 | 2026-11-30T00:33Z |
+| pharmacie | `/stock` | 1280 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-11-30T00:35Z |
+| pharmacie | `/messages` (+ fil ouvert) | 1280 | 6 + 15 | 21 | 21 | 0 | 0 | 0 | 2026-11-30T00:41Z |
+| pharmacie | `/notification-preferences` | 1280 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-11-30T01:16Z |
+| infirmiere | `/` — onglet **Disponibilité** | 390 | 9 | 8 | 5 | 0 | 0 | 0 | 2026-11-30T01:10Z |
+| infirmiere | `/` — onglet **Offres** | 390 | 8 | 8 | 8 | 0 | 0 | 0 | 2026-11-30T01:12Z |
+| infirmiere | `/` — onglet **Ma visite** (cycle complet) | 390 | 7 | 7 | 7 | 0 | 0 | 0 | 2026-11-30T01:14Z |
+| infirmiere | `/notification-preferences` | 390 | 3 | 3 | 3 | 0 | 0 | 0 | 2026-11-30T01:11Z |
+
+### Cas adversariaux joués cette ronde
+| cas | cible | résultat |
+|---|---|---|
+| **Double-clic** sur un CTA d'action | praticien « Créer » (Nouvelle tâche) | **2 tâches + écran blanc → #8746** |
+| **Double-clic** sur un CTA d'action | secrétariat « Envoyer » (Nouvelle demande de stock) | **1 seul `POST`**, aucun écran blanc — contre-épreuve qui circonscrit #8746 |
+| **Double-clic** sur un CTA d'action | pharmacie « Préparer » (file des commandes) | **1 seul `POST`**, navigation vers le détail — propre |
+| **Saisie invalide** (requis vide) | praticien « Créer » sans titre | CTA **désactivé**, dialogue maintenu, 0 requête — propre |
+| **Texte très long** (244 car.) | praticien « Titre * » | accepté à la saisie, `422` serveur, message sans la règle → **#8751** |
+| **Coupure réseau** (`route.abort()` sur `*/v1/*`) | patient `/financial` | **erreur digne** : « Erreur réseau. Vérifiez votre connexion. » + « **Réessayer** » exposé dans Semantics ; réseau rétabli + clic → l'écran se recharge entièrement. Aucun spinner infini, aucun écran blanc. |
+| **BACK navigateur au milieu d'un flux** | patient tunnel de réservation (`/appointments` → `/appointments/slots`) | état **cohérent** : retour à l'étape 1 intacte, **aucune écriture** pendant le retour, `goForward` restaure l'étape 2 avec ses compteurs de disponibilité réactualisés |
+| **Échap sur une palette ⌘K ouverte** | praticien `/mes-conges`, `/ordonnances` | inventaire restauré à l'identique (24 → 18 → 24 ; 22 → 18 → 22), canvas vivant — #8514/#8539 toujours corrigés |
+
 ## Ronde R188 — 2026-11-29 (12:00–15:xx UTC) — **5/5 apps · 35 écrans-viewports de ledger + 11 écrans d'audit ciblé · 867 contrôles inventoriés · 629 activés · 0 MORT confirmé · 0 CASSÉ confirmé**
 
 > **Priorité donnée au NEUF** (Étape 1bis) : aucun fichier `front/` n'a bougé depuis le registre
