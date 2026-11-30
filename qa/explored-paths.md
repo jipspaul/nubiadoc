@@ -8,7 +8,7 @@ root-cause dans le code avant tout finding). Voir issues `qa:auto` non liées à
 front pour le détail.
 
 
-## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **4 findings (1 × P1, 3 × P2)**, 5/5 apps parcourues, **16 écrans design-v2 comparés à LEUR maquette (16 conformes, 0 divergence)**, **95 écrans-viewports audités (73 routes distinctes) / 2 228 contrôles inventoriés / 1 437 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**, **6 merges de la nuit re-vérifiés, tous CORRIGÉS**
+## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **4 findings (1 × P1, 3 × P2)**, 5/5 apps parcourues, **16 écrans design-v2 comparés à LEUR maquette (16 conformes, 0 divergence)**, **105 écrans-viewports audités (83 routes distinctes, écrans publics compris) / 2 284 contrôles inventoriés / 1 536 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**, **6 merges de la nuit re-vérifiés, tous CORRIGÉS**
 
 ### Findings de la ronde
 | # | gravité | sujet | état au dépôt |
@@ -94,6 +94,7 @@ C'est **l'amont** de l'issue ouverte **#7888** (« le même praticien a deux sp�
 suivie.
 
 ### Ce qui reste à couvrir en priorité à la ronde suivante
+- `secretariat /agenda` : 109 contrôles inventoriés mais **25 seulement activés** même à plafond relevé (la grille se recompose à chaque clic et fait sortir les suivants du viewport) — à reprendre avec une stratégie de scroll par colonne de jour.
 - Rejouer la sonde de concurrence `checkin` sur un RDV **`confirmed`** (cette ronde l'a mesurée sur un RDV `requested` : les 5 `409` sont la garde de statut, pas une preuve de sérialisation).
 - Maquettes v2 les moins comparées après cette rotation : `Patient Mon plan de soins v2`, `Secretariat Navigation v2`, `Secretariat Devis v2`, `Praticien Ordonnance v2`, `Praticien Travaux labo v2`.
 - `/account/dependents` : vérifier le correctif de #8756 (pagination + `limit`).

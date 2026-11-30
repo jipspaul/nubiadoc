@@ -4,7 +4,7 @@
 > (shadow-DOM percé), activés un par un, et jugés OK / MORT / CASSÉ / DÉSACTIVÉ.
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
-## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **5/5 apps · 95 écrans-viewports audités (73 routes distinctes) · 2 228 contrôles inventoriés · 1 437 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé**
+## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **5/5 apps · 105 écrans-viewports audités (83 routes distinctes, écrans publics compris) · 2 284 contrôles inventoriés · 1 536 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé**
 
 > **Priorité au NEUF (Étape 1bis).** Un seul domaine front a bougé depuis le registre R190 :
 > praticien `/tasks` (#8746 `tasks_bloc.dart` + `tasks_page.dart`, #8751 bornage du titre) et
@@ -16,16 +16,40 @@
 ### Couverture par app et viewport
 | app | viewport | écrans-viewports | inventoriés | activés | OK | MORT conf. | CASSÉ conf. |
 |---|---|---|---|---|---|---|---|
-| patient | 390×844 | 21 | 353 | 272 | 256 | 0 | 0 |
+| patient | 390×844 | 25 | 376 | 309 | 293 | 0 | 0 |
 | patient | 1280×800 | 7 | 139 | 114 | 111 | 0 | 0 |
-| praticien | 1280×800 | 20 | 432 | 322 | 319 | 0 | 0 |
+| praticien | 1280×800 | 22 | 450 | 339 | 335 | 0 | 0 |
 | praticien | 390×844 | 6 | 66 | 44 | 44 | 0 | 0 |
-| secretariat | 1280×800 | 24 | 767 | 474 | 445 | 0 | 0 |
+| secretariat | 1280×800 | 26 | 774 | 490 | 467 | 0 | 0 |
 | secretariat | 390×844 | 6 | 190 | 53 | 53 | 0 | 0 |
-| pharmacie | 1280×800 | 4 | 134 | 82 | 77 | 0 | 0 |
+| pharmacie | 1280×800 | 5 | 138 | 107 | 95 | 0 | 0 |
 | pharmacie | 390×844 | 4 | 110 | 49 | 48 | 0 | 0 |
-| infirmiere | 390×844 (3 onglets) | 3 | 37 | 27 | 26 | 0 | 0 |
-| **TOTAL** | | **95** | **2 228** | **1 437** | **1 379** | **0** | **0** |
+| infirmiere | 390×844 (3 onglets + login) | 4 | 41 | 31 | 30 | 0 | 0 |
+| **TOTAL** | | **105** | **2 284** | **1 536** | **1 476** | **0** | **0** |
+
+> Les chiffres retiennent, par écran, la passe la **plus profonde** : les écrans à fort inventaire
+> (`secretariat /agenda` 109 contrôles, `/stock` 52, `/devis` 51 ; `pharmacie /stock` 46 ;
+> `patient /documents` 39) ont été re-audités en fin de ronde avec un plafond relevé à 65
+> activations — **205 activations de plus, 0 nouveau défaut**.
+
+### Écrans PUBLICS (sans session) — audités pour la première fois cette ronde
+Les 5 écrans de connexion, `patient /signup`, `patient /forgot-password`, `praticien /register-pro`,
+`secretariat /onboard` et une route inexistante : **51 contrôles inventoriés, 48 activés, 0 mort
+confirmé**. Points notables, tous conformes :
+- chaque app porte sa propre identité (« Espace patient / praticien / secrétariat / pharmacie /
+  **infirmier — soins à domicile** ») et son message d'accès (« Accès réservé aux pharmacies
+  partenaires — compte créé par votre administrateur. ») ;
+- `patient /signup` : CGU en case à cocher et « Créer mon compte » **désactivé** tant qu'elle n'est
+  pas cochée ; `/forgot-password` : « Envoyer le lien » désactivé tant que l'e-mail est vide ;
+- une **route inexistante en session fermée** renvoie proprement sur `/login` (pas d'écran blanc) ;
+- `secretariat /onboard` **sans jeton d'invitation** rend « Invitation invalide » + « Retour à la
+  connexion » — état d'erreur correct (mon seuil de blank-canvas l'a signalé à tort : 0.9915 de
+  near-white pour une page d'erreur minimale mais **fonctionnelle**) ;
+- `praticien /register-pro` : formulaire complet (identité, RPPS/ADELI « au moins l'un des deux »,
+  cabinet, SIRET optionnel) et le menu **« Spécialité » s'ouvre bien** sur 9 entrées — le verdict
+  MORT du balayage venait de sa position **hors viewport** (y = 804 sur 800 px). *C'est en
+  l'auditant que j'ai relevé la divergence de vocabulaire des spécialités, versée en commentaire
+  sur l'issue ouverte #7888 plutôt qu'en doublon.*
 
 ### Ce que l'audit de contrôles a trouvé cette ronde
 **Un finding P1 de plein droit, issu d'un parcours UI complet** : **#8754** — secrétariat
@@ -44,7 +68,7 @@ créneau » a donc été rejoué à l'identique : le `POST` émis est désormais
 donc plus mort-né** — mais l'écran aplatit ce refus en « Impossible de créer le créneau. », sans
 nommer la cause pourtant renvoyée par l'API : c'est **#8760** (P2, même classe que #8751).
 
-### 9 verdicts bruts « MORT » et 49 « CASSÉ », **0 confirmé après contre-épreuve** — contre-épreuve de chacun
+### 18 verdicts bruts « MORT » et 42 « CASSÉ », **0 confirmé après contre-épreuve** — contre-épreuve de chacun
 Le moteur d'audit lève un drapeau sur un signal faible (pas d'effet observable, ou HTTP ≥ 400) ;
 **chaque** drapeau a été rejoué à la main avant d'être retenu ou écarté. Aucun n'a survécu.
 
@@ -53,7 +77,7 @@ Le moteur d'audit lève un drapeau sur un signal faible (pas d'effet observable,
 | `button` « Télécharger » ×2 | patient `/documents` | **OK** — le clic émet bien `GET /v1/documents/:id/download` et **un fichier est réellement téléchargé** (`53730c2f….pdf`, `03039843….pdf`). Le téléchargement ouvre un *popup* et ne modifie pas l'arbre Semantics : c'est la sonde qui était aveugle, pas le bouton. |
 | `button` carte praticien « AM · Dr Antoine Mercier… » ×2 | patient `/appointments`, `/book` (même écran) | **OK** — le clic navigue vers `/appointments/slots?providerId=…&slotId=…` et émet `GET /v1/providers/:id/availability` **+ `POST /v1/slots/:id/hold`**. La carte était simplement hors viewport au moment du clic de la sonde. |
 | `button` « Voir sa fiche et ses coordonnées » ×2 | patient `/appointments`, `/book` | **OK** — replie/déplie la fiche : repeinture confirmée et arbre Semantics modifié (33 → 30 nœuds). |
-| `button` « Refuser » ×2 | pharmacie `/stock` | **OK** — ouvre la **feuille de confirmation** « Refuser la demande / Annuler / Refuser » (repaint + Semantics 81 → 11). Le drapeau venait d'un clic tombé pendant qu'une feuille précédente était encore ouverte. |
+| `button` « Refuser » ×11 | pharmacie `/stock` | **OK** — ouvre la **feuille de confirmation** « Refuser la demande / Annuler / Refuser » (repaint + Semantics 81 → 11). Le drapeau venait d'un clic tombé pendant qu'une feuille précédente était **encore ouverte** : la passe profonde le prouve à l'évidence — l'arbre Semantics enfle de 91 à **489 puis 1 089 nœuds** au fil des clics, c'est-à-dire des feuilles de confirmation **empilées** que mon `Escape` n'avait pas refermées. Pollution d'état de la sonde, pas un contrôle inerte. |
 | `tablist` (conteneur) | infirmiere `/` | **Pas un contrôle** — c'est le conteneur d'onglets ; son centre géométrique tombe entre deux onglets. Les 3 onglets eux-mêmes répondent. |
 | `button` « Marquer prête » ×3 | pharmacie `/` | **Garde métier légitime, message digne** — `409 items_not_prepared` et l'écran affiche « **0 sur 1 lignes préparées — ouvrez le détail pour les cocher.** ». Le serveur refuse à raison (`ready` exige toutes les lignes cochées, #8586) et l'UI dit quoi faire. |
 | 29 verdicts « CASSÉ » | secretariat (tous écrans) | **Sonde de rôle délibérée** — `403 GET /v1/cabinet/audit-log` émis **une fois au démarrage** par `AuditLogAccessCubit.probe()` (`audit_log_access_cubit.dart:22-33`). Le 403 est le **signal** qui masque l'entrée « Journal d'accès » pour un secrétaire non-admin (#4155/#3468) ; il est documenté en code. Rien n'est cassé — la sonde l'imputait au contrôle actif au moment du chargement. |
