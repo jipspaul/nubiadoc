@@ -37,6 +37,17 @@ class WaitingRoomEntry extends Equatable {
   /// pas été appelé — alimente « Retard sur le planning » (#8182).
   final DateTime? calledAt;
 
+  /// Alerte clinique affichable (ex. « Allergie pénicilline ») — n'est
+  /// jointe que sur la tête de file une fois celle-ci résolue (#8782,
+  /// jumeau de #7962 côté hero « Patient suivant » du tableau de bord) :
+  /// jamais présente sur les autres entrées, pour ne pas multiplier les
+  /// appels au dossier médical sur une file de plusieurs patients.
+  final String? allergyLabel;
+
+  /// Dernière visite du patient qui attend — même jointure que
+  /// [allergyLabel], réservée à la tête de file.
+  final DateTime? lastVisitAt;
+
   const WaitingRoomEntry({
     required this.id,
     required this.cabinetId,
@@ -53,7 +64,30 @@ class WaitingRoomEntry extends Equatable {
     this.practitionerName,
     this.scheduledAt,
     this.calledAt,
+    this.allergyLabel,
+    this.lastVisitAt,
   });
+
+  WaitingRoomEntry copyWith({String? allergyLabel, DateTime? lastVisitAt}) =>
+      WaitingRoomEntry(
+        id: id,
+        cabinetId: cabinetId,
+        patientId: patientId,
+        patientName: patientName,
+        appointmentId: appointmentId,
+        arrivedAt: arrivedAt,
+        estimatedWaitMinutes: estimatedWaitMinutes,
+        status: status,
+        reason: reason,
+        appointmentReason: appointmentReason,
+        appointmentTime: appointmentTime,
+        practitionerId: practitionerId,
+        practitionerName: practitionerName,
+        scheduledAt: scheduledAt,
+        calledAt: calledAt,
+        allergyLabel: allergyLabel ?? this.allergyLabel,
+        lastVisitAt: lastVisitAt ?? this.lastVisitAt,
+      );
 
   Duration get waitSoFar => DateTime.now().difference(arrivedAt);
 
