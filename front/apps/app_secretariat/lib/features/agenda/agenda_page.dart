@@ -416,30 +416,47 @@ class _LoadedViewState extends State<_LoadedView> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _PractitionerFilterChips(
-                  practitioners: practitioners,
-                  entries: widget.state.entries,
-                  selected: _practitionerFilter,
-                  onToggle: _togglePractitionerFilter,
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 240,
-                child: NubiaSearchBar(
-                  key: const Key('agenda_patient_search'),
-                  focusNode: _searchFocusNode,
-                  hint: 'Rechercher un patient',
-                  onChanged: (value) => setState(() => _searchQuery = value),
-                  locationChip:
-                      _searchQuery.isEmpty ? const _SearchShortcutHint() : null,
-                ),
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final chips = _PractitionerFilterChips(
+                practitioners: practitioners,
+                entries: widget.state.entries,
+                selected: _practitionerFilter,
+                onToggle: _togglePractitionerFilter,
+              );
+              final search = NubiaSearchBar(
+                key: const Key('agenda_patient_search'),
+                focusNode: _searchFocusNode,
+                hint: 'Rechercher un patient',
+                onChanged: (value) => setState(() => _searchQuery = value),
+                locationChip:
+                    _searchQuery.isEmpty ? const _SearchShortcutHint() : null,
+              );
+              // Repli en colonne sous ce seuil (#8774) : au-delà, la barre
+              // de recherche (240px fixe) + sa gouttière (12px) ne laissent
+              // plus assez de place à la bande de puces praticien pour
+              // afficher une puce complète — elle se trouve comprimée sous
+              // sa largeur de contenu, à l'encontre de l'intention du
+              // SingleChildScrollView de _PractitionerFilterChips (#3896).
+              if (constraints.maxWidth < 444) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    chips,
+                    const SizedBox(height: 8),
+                    search,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: chips),
+                  const SizedBox(width: 12),
+                  SizedBox(width: 240, child: search),
+                ],
+              );
+            },
           ),
         ),
         const Divider(height: 1),
