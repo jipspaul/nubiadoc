@@ -151,6 +151,9 @@ pub async fn create_prescription(
         if let Some(structured_posology) = &item.structured_posology {
             validate_structured_posology(structured_posology)?;
         }
+        if let Some(product_reference) = &item.product_reference {
+            crate::text_validation::reject_nul_byte_in_json(product_reference)?;
+        }
     }
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
