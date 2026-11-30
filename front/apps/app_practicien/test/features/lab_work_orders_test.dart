@@ -221,6 +221,29 @@ void main() {
     });
 
     testWidgets(
+        'à 390 px (mobile), les colonnes s\'empilent et les boutons '
+        'd\'action gardent leur libellé visible, sans déborder (#8784)',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final bloc = MockLabWorkOrdersBloc();
+      when(() => bloc.state)
+          .thenReturn(LabWorkOrdersLoaded([_sentOrder, _fittedOrder]));
+      await tester.pumpWidget(_wrap(bloc));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('lab_work_order_advance_order-1')),
+          matching: find.text("Passer à l'essayage"),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
         'un bon non rattaché à une ligne de devis (tooth_fdi/work_nature '
         'absents) s\'affiche sans planter (#6174)', (tester) async {
       await _setSurface(tester);
