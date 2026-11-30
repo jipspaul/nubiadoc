@@ -14537,3 +14537,126 @@ l'objet change désigne l'instrument.
 4. résultat non reproductible d'une exécution à l'autre ⇒ suspecter l'instrument d'abord.
 
 **Bilan honnête de la ronde : 6 findings déposés, 1 retiré (#8738) — 5 tiennent.**
+
+
+---
+
+## R192 — 2026-11-30 — 73 écrans-viewports, 5/5 apps, 2 viewports
+
+Audit de contrôles sur les **5 apps** aux deux viewports (390×844 et 1280×800). Totaux de la ronde :
+**1 426 contrôles inventoriés**, **653 activés et jugés** — **512 OK, 0 CASSÉ, 0 MORT confirmé**,
+8 DÉSACTIVÉ (tous prouvés légitimes), 114 non reconstruits après défilement (`AUTRE`).
+
+### Les 19 verdicts MORT sont TOUS des faux positifs — vérifiés un par un
+
+| famille | n | preuve apportée cette ronde |
+|---|---|---|
+| **Item de nav de la page COURANTE** | 9 | Le même bouton score **OK avec navigation + requête** quand on le clique depuis une autre page. Relevé dans les logs pour `Correspondants`, `Fiches patients`, `Patients, 73`, `Équipe`, `Prendre un RDV` ; et re-prouvé en direct pour les deux qui n'apparaissaient que sur leur propre page : depuis `/agenda`, `Devis, 9` → `/devis` et `Encaissements` → `/cabinet-payouts`. |
+| **Segment/onglet/puce DÉJÀ actif** | 5 | `À venir / échu` (`/conformite`), `Tous 266` et `À répondre (12)` (pharmacie 390), onglet `Disponibilité` (infirmière). `aria-checked` inchangé *parce que* l'élément était déjà sélectionné — c'est un sélecteur, pas une bascule. Le segment voisin (`Clôturés`) score OK. |
+| **`progressbar`** | 2 | Rôle non interactif — ne devrait pas entrer dans le périmètre « bouton ». |
+| **Clic hors viewport** | 3 | `/consent-templates` : les 3 cartes `Prothèse …` étaient à y≈1022 sur un viewport de 800. **Vérifié à la main** : en amenant la carte dans le viewport, le panneau d'expansion s'ouvre et son contenu s'affiche (capture `R192-consent-prothese-after.png`). |
+
+### Les 8 DÉSACTIVÉ sont tous légitimes — raison prouvée pour chacun
+
+| écran | contrôle | preuve de légitimité |
+|---|---|---|
+| praticien `/waiting-room` | `Appeler suivant`, `Appeler` | `_nextCallableEntry` (`waiting_room_page.dart:240`) exclut les entrées `in_consultation` ; les 2 patients présents l'étaient. Documenté #6636/#7217/#8631. |
+| praticien `/team-messages` | `Envoyer` | Composeur vide. Vérifié : la saisie l'active. |
+| patient `/profile/notifications` | 5 bascules | Chacune porte sa raison **à l'écran** : `Toujours activé` (verrouillé par conception) ou `Bientôt disponible`. **Deux d'entre elles sont néanmoins un finding** → #8770 (les notifications correspondantes SONT émises). |
+| patient `/home-care/new` | `Obtenir un devis` | Aucun soin coché et adresse vide. Vérifié : en cochant 2 soins + adresse, le bouton s'active et rend `Prix estimé : 60,00 €`. |
+
+### Piège d'outillage n°15 — le rect Semantics est parfois CENTRÉ, pas top-left
+
+`inventory()` lit `getBoundingClientRect()`, mais pour une partie des nœuds `flt-semantics` Flutter
+pose une transformation telle que le `x`/`y` remonté correspond au **centre** du contrôle, pas à son
+coin haut-gauche (`button "Confirmer le rendez-vous" @195,711 358x52` sur un viewport de **390** :
+195 = 390/2, et 195+358/2 = 374 tombe hors du bouton). Conséquence mesurée : tous les clics en
+`x + w/2, y + h/2` **manquent leur cible** et produisent de faux MORT / de faux « sans effet ».
+
+**Règle retenue : cliquer en `(x, y)` directement**, pas en `(x + w/2, y + h/2)`. C'est en appliquant
+cette règle que le parcours de réservation patient est allé jusqu'au bout (`Confirmer le rendez-vous`
+→ « Demande de rendez-vous envoyée », RDV `099eab44` confirmé en base).
+
+Corollaire : `document.querySelectorAll('flt-semantics')` **ne voit pas** ces nœuds (ils vivent dans
+un shadow root) — seul le `__deepAll` de `inventory()` les atteint. Un dump « 0 nœud trouvé » en
+`querySelectorAll` n'est **pas** une preuve d'absence.
+
+### Ledger par écran (73 écrans-viewports)
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | last_check |
+|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 390×844 | 7 | 7 | 5 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| infirmiere | `/notification-preferences` | 390×844 | 3 | 3 | 3 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/` | 390×844 | 13 | 13 | 13 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/` | 1280×800 | 13 | 12 | 12 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/appointments` | 390×844 | 15 | 14 | 13 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/book` | 390×844 | 18 | 14 | 14 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/cgu` | 390×844 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/home-care` | 390×844 | 115 | 14 | 14 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/home-care/new` | 1280×800 | 13 | 12 | 11 | 0 | 0 | 1 | 2026-11-30T13:45:00Z |
+| patient | `/implant-passport` | 390×844 | 48 | 14 | 14 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/implant-passport` | 1280×800 | 48 | 12 | 12 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/messaging` | 390×844 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/oubliettes` | 390×844 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/prescriptions` | 390×844 | 107 | 14 | 14 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/prescriptions` | 1280×800 | 137 | 12 | 12 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/profile/dependents` | 390×844 | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/profile/notifications` | 390×844 | 14 | 14 | 9 | 0 | 0 | 5 | 2026-11-30T13:45:00Z |
+| patient | `/profile/referring-doctor` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/reviews` | 390×844 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| patient | `/treatment-plans` | 390×844 | 20 | 14 | 14 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| pharmacie | `/` | 390×844 | 12 | 12 | 2 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| pharmacie | `/devis` | 390×844 | 20 | 12 | 9 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| pharmacie | `/devis` | 1280×800 | 21 | 14 | 10 | 2 | 0 | 0 | 2026-11-30T13:45:00Z |
+| pharmacie | `/messages` | 390×844 | 7 | 7 | 1 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| pharmacie | `/messages` | 1280×800 | 6 | 6 | 6 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| pharmacie | `/notification-preferences` | 1280×800 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| pharmacie | `/stock` | 390×844 | 10 | 10 | 9 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| pharmacie | `/stock` | 1280×800 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/` | 1280×800 | 12 | 12 | 8 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/act-categories` | 390×844 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/act-categories` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/agenda` | 1280×800 | 11 | 11 | 11 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/cabinet-brief` | 1280×800 | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/consent-templates` | 1280×800 | 13 | 13 | 10 | 3 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/consultation` | 1280×800 | 53 | 12 | 12 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/devis` | 390×844 | 75 | 12 | 6 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/devis` | 1280×800 | 72 | 14 | 3 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/lab-stats` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/lab-work-orders` | 390×844 | 8 | 8 | 5 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/lab-work-orders` | 1280×800 | 8 | 8 | 5 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/mes-conges` | 1280×800 | 4 | 4 | 1 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/messages` | 1280×800 | 10 | 10 | 3 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/opportunites` | 1280×800 | 14 | 14 | 10 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/ordonnances` | 390×844 | 3 | 3 | 3 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/ordonnances` | 1280×800 | 3 | 3 | 1 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/patients` | 1280×800 | 158 | 12 | 12 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/questionnaire-templates` | 1280×800 | 3 | 3 | 2 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/stock` | 1280×800 | 4 | 4 | 1 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/stock-inventory` | 1280×800 | 6 | 6 | 6 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/tasks` | 1280×800 | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| praticien | `/team-messages` | 1280×800 | 11 | 11 | 8 | 0 | 0 | 1 | 2026-11-30T13:45:00Z |
+| praticien | `/waiting-room` | 1280×800 | 6 | 6 | 4 | 0 | 0 | 2 | 2026-11-30T13:45:00Z |
+| secretariat | `/` | 1280×800 | 20 | 14 | 10 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/admin-membres` | 1280×800 | 13 | 12 | 8 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/admin-secretariats` | 1280×800 | 13 | 13 | 9 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/appointment-motifs` | 1280×800 | 14 | 14 | 10 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/appointments` | 1280×800 | 20 | 12 | 8 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/audit-log` | 1280×800 | 18 | 14 | 11 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/bookable-slots` | 1280×800 | 18 | 14 | 11 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/cabinet-payouts` | 1280×800 | 19 | 14 | 11 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/conformite` | 1280×800 | 6 | 6 | 5 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/conges` | 1280×800 | 17 | 12 | 9 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/correspondents` | 1280×800 | 17 | 14 | 10 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/devis` | 1280×800 | 30 | 14 | 11 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/liste-attente` | 1280×800 | 14 | 14 | 10 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/maintenance` | 1280×800 | 32 | 14 | 11 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/messages` | 1280×800 | 23 | 12 | 8 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/patients` | 1280×800 | 172 | 14 | 10 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/reprise-donnees` | 1280×800 | 16 | 14 | 10 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/salle-attente` | 1280×800 | 18 | 14 | 11 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/stock` | 1280×800 | 32 | 14 | 11 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/tasks` | 1280×800 | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-30T13:45:00Z |
+| secretariat | `/team-messages` | 1280×800 | 22 | 12 | 8 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
+
+_(relevé 2026-11-30T13:45:00Z — R192)_

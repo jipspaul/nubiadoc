@@ -4121,3 +4121,49 @@ en respectent une. Cosmétique, non déposé.
 _(relevé 2026-11-29T19:20:00Z)_
 
 _(relevé 2026-11-29T21:40:00Z)_
+
+---
+
+## R192 — 2026-11-30 — 8 écrans comparés (quota 5 dépassé), rotation sur les plus anciens
+
+Rotation choisie depuis l'ancienneté du relevé : les maquettes les moins récemment comparées
+(`Mesure de protection` 2026-11-02, `Nubia Spotlight` / `Patient Invitation proche adulte`
+2026-11-17) d'abord, puis les mécaniques que la consigne nomme explicitement.
+
+| app | écran/route | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|
+| patient | `/profile/dependents` | `Mesure de protection - depot et verification.html` | divergent (manque connu) | parcours de preuve Tutelle/Curatelle absent front **et** API — **#8034, déjà tranché et fermé**, non re-déposé | 2026-11-30T13:45:00Z |
+| secretariat + praticien | palette ⌘K | `Nubia Spotlight.html` | conforme (rendu) / 1 finding a11y | ⌘K ouvre bien la palette, « Demander à Nubia » **est** la 1re rangée. Désactivation **légitime et prouvée** (`global_search_dialog.dart:359-365` : aucun endpoint NL, `Tooltip`, exclue de ↑/↓). Mais les 3 puces décoratives sortent en `role=switch` → **#8764** | 2026-11-30T13:45:00Z |
+| pharmacie | `/` (file des commandes) | `Pharmacie File des commandes v2.html` | conforme | tuiles KPI, recherche, `Scanner un retrait`, puces à effectifs, table `Reçue/Patient/Prescripteur/Lignes/Statut/Action`. Cohérence des compteurs vérifiée : `En préparation 21` + `Prêtes 142` + `Reçues 0` = `En cours 163` = « 163 commandes affichées sur 163 ». `0 à préparer d'urgence` est **correct** : `urgentCount` ne compte que les `received` (`orders_kpis.dart:33-36`), et `Reçues = 0` | 2026-11-30T13:45:00Z |
+| patient | `/pharmacy/orders/:id` | `Patient Suivi de commande v2.html` | conforme — **mécanique prouvée en l'exécutant** | la timeline a été remplie **en direct** en pilotant la pharmacie : `received 13:28 → preparing 13:29 → ready 13:29 → picked_up 13:30` (heures de Paris = les horodatages UTC de l'API +1h). Les 4 étapes portent leur heure réelle, et « Votre ordonnance — 1 ligne » montre la ligne. Le bloc QR n'apparaît pas : la commande est déjà `picked_up` — état correct, pas une divergence (le token avait bien été émis à `ready`, `short_code FZBW-2259`) | 2026-11-30T13:45:00Z |
+| secretariat | `/agenda` | `Secretariat Agenda v2.html` | conforme | **grille SEMAINE** (pas une liste plate) : 7 colonnes `LUN 30 … DIM 6` portant les dates, effectifs par jour `21/10/1/2/0/0/0` (somme = 34 = « 34 RDV » de l'en-tête), lignes horaires, créneaux libres `+ HH:00` cliquables, légende praticiens, bandeau de cloisonnement « Aucune donnée clinique côté secrétariat » | 2026-11-30T13:45:00Z |
+| praticien | `/consultation` (au fauteuil) | `Praticien Consultation v2.html` | conforme — **mécanique prouvée en l'exécutant** | layout **2 colonnes conservé** à 1280. L'encart « Actes de la séance » s'est **réellement rempli** : ajout de `HBLD055` sur la dent 26 → la carte passe de `0` à `1`, la ligne `26 · Ablation d'un inlay-core · HBLD055 · 14:19 · 40,00 €` apparaît, **TOTAL SÉANCE 0,00 € → 40,00 €**, et la dent 26 passe en **vert** dans le schéma dentaire (légende « Acte de la séance ») | 2026-11-30T13:45:00Z |
+| praticien | `/waiting-room` | `Praticien Salle d'attente v2.html` | conforme (différences d'état) | hero « Personne à appeler », file numérotée, `Rythme de la salle`, `Mes patients dans la file`, `Praticiens présents`, bandeau de cloisonnement. La maquette montre un patient appelable ; le live affiche « 0 patient en attente » car les 2 présents sont `in_consultation` — **différence d'état, pas de structure**. *Réserve non déposée* : l'en-tête compte les **en attente** alors que la maquette compte les **présents** (« 5 présents ») — libellé, non trompeur sur la donnée | 2026-11-30T13:45:00Z |
+| patient | `/mes-rdv` | `Patient Mes RDV v2.html` | conforme | onglets `À venir` / `Historique`, tri `Plus proche d'abord`, cartes à pastille jour (`LUN 30`), heure, praticien, `motif · spécialité`, puce de statut, adresse, `Questionnaire médical`, `Plus d'actions`, et le CTA de check-in **`Je suis là`** — tous présents | 2026-11-30T13:45:00Z |
+
+### Mécaniques de la consigne vérifiées en les EXÉCUTANT (pas seulement regardées)
+
+- **« 3 jours de créneaux » cliquables → réservation** : sur le tunnel SSR `/dentiste/lyon`, chaque
+  carte praticien rend exactement **3 jours** (`Mar. 1 déc`, `Mer. 2 déc`, `Jeu. 3 déc`) et **22**
+  puces horaires, toutes porteuses d'un lien
+  `/reservation/confirmer?providerId=…&slotId=…`. L'état **« Aucun créneau en ligne »** s'affiche
+  bien sur le praticien qui n'en a pas (`Dr Annuaire Test`). Côté app, la même mécanique mène
+  `/appointments` → `/appointments/slots` → feuille de confirmation → **RDV créé**.
+- **Spotlight ⌘K** : ouverture OK, `Demander à Nubia` en tête, `Échap` referme.
+- **Timeline de suivi de commande** et **Actes de la séance** : cf. tableau ci-dessus, prouvées en
+  pilotant réellement les transitions.
+- **Délivrance pharmacie** : les **lignes de l'ordonnance sont visibles** dans le volet de détail
+  (`QA R165 course ordo`, `1, 1j`, `Substituable`) et la préparation est **gardée** — `Marquer prête`
+  est grisé tant que `0 sur 1 préparées`. Depuis la file, le même clic rend `409 items_not_prepared`
+  et l'app affiche un message **exact et actionnable** : « 0 sur 1 lignes préparées — ouvrez le
+  détail pour les cocher. » (capture `pharmacie/R192-j4-premature.png`) — l'opposé d'un 409 aplati.
+
+### App infirmière — évaluée contre les tokens (maquette v2 absente, manque connu, non redéposé)
+
+3 onglets parcourus à 390×844. `Offres` et `Ma visite` ont chacun un **état vide en bonne et due
+forme** (icône + titre + phrase d'action : « Aucune visite en cours / Acceptez une offre pour
+démarrer une visite. »). `Disponibilité` porte la bascule `En ligne`, le curseur `Rayon
+d'intervention` et `Référencement dans l'annuaire`, chacun avec son libellé explicatif. Aucun écart
+de token relevé.
+
+_(relevé 2026-11-30T13:45:00Z — R192)_
