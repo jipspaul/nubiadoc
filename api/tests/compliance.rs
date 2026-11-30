@@ -877,3 +877,59 @@ async fn completing_legacy_item_with_overflowing_due_date_closes_without_recreat
 
     cleanup(&db, &f).await;
 }
+
+// ── Test 11 : la recréation récurrente ne doit pas contourner la fenêtre
+//    métier de #8733 (#8762) ─────────────────────────────────────────────────
+
+#[tokio::test]
+async fn completing_item_does_not_bypass_compliance_due_date_window() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_jwt(f.user_id, f.cabinet_id, "secretary");
+
+    // due_date à la limite haute de la fenêtre (#8733), recurrence_months
+    // suffisant pour que `due_date + recurrence_months` déborde de la
+    // fenêtre métier (sans déborder `NaiveDate`, à la différence du test 10).
+    let due_date = chrono::Utc::now().date_naive() + chrono::Months::new(1188);
+    let (status, created) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/compliance-items",
+        &token,
+        Some(json!({
+            "kind": "other",
+            "label": "QA R192 horizon bypass",
+            "due_date": due_date.to_string(),
+            "recurrence_months": 1200
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let item_id = created["item_id"].as_str().unwrap();
+
+    let (status, completed) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/cabinet/compliance-items/{item_id}/complete"),
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "la clôture doit réussir même quand la prochaine occurrence sortirait de la fenêtre : {completed}"
+    );
+    assert_eq!(completed["status"], "done");
+    assert!(
+        completed.get("next_item_id").is_none(),
+        "aucune occurrence suivante ne doit être recréée quand due_date + recurrence_months \
+         sort de la fenêtre métier de validate_compliance_due_date, même si elle ne déborde pas \
+         NaiveDate : {completed}"
+    );
+
+    cleanup(&db, &f).await;
+}

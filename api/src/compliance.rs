@@ -632,12 +632,20 @@ pub async fn complete_compliance_item(
 
     // #7656 : `due_date` n'était pas bornée avant ce correctif (seul
     // `recurrence_months` l'était, #7486) — un item créé avant peut donc
-    // encore déborder ici. On clôture quand même l'item (pas de recréation
-    // de l'occurrence suivante) plutôt que d'échouer en 422 et de figer le
-    // bouton « Clôturer » indéfiniment.
+    // encore déborder ici. #8762 : la fenêtre métier de #8733
+    // (`validate_compliance_due_date`) doit aussi s'appliquer à l'occurrence
+    // recréée, pas seulement au chemin de création — sinon `due_date +
+    // recurrence_months` produit une échéance que l'API refuserait en 422
+    // par la porte d'entrée, et le dépassement se cumule à chaque clôture.
+    // Dans les deux cas (overflow de `NaiveDate` ou hors fenêtre), on clôture
+    // quand même l'item (pas de recréation de l'occurrence suivante) plutôt
+    // que d'échouer en 422 et de figer le bouton « Clôturer » indéfiniment.
     let next_item_id = match recurrence_months.and_then(|months| {
         due_date
             .checked_add_months(chrono::Months::new(months as u32))
+            .filter(|next_due_date| {
+                text_validation::validate_compliance_due_date(*next_due_date).is_ok()
+            })
             .map(|next_due_date| (months, next_due_date))
     }) {
         Some((months, next_due_date)) => {
