@@ -165,7 +165,12 @@ class NubiaChip extends StatelessWidget {
     );
 
     if (variant == NubiaChipVariant.filter) {
-      return Semantics(toggled: selected, enabled: enabled, child: chip);
+      // Sans `onTap`/`onRemove`, la puce n'a aucune action : exposer
+      // `toggled` la rendrait `role=switch` (lecteurs d'écran) alors qu'elle
+      // n'est qu'un libellé décoratif (#8764).
+      return enabled
+          ? Semantics(toggled: selected, enabled: enabled, child: chip)
+          : Semantics(enabled: enabled, child: chip);
     }
     return chip;
   }
