@@ -108,6 +108,23 @@ message digne. Le moteur d'audit a été corrigé en cours de ronde pour ne verd
    lisible. Le blank réel se qualifie en **croisant** le ratio ET l'absence d'arbre Semantics
    (retenu : `> 0.985`, ou `> 0.95` avec ≤ 4 nœuds).
 
+### Piège n°14 — les sélecteurs natifs Material (date/heure) ne se pilotent pas au clavier synthétique
+Trois tentatives de fixer l'heure du dialogue « Créer un créneau » ont échoué **côté outillage** :
+le `TimePicker` Flutter rend un **cadran**, avec deux `textbox` **sans libellé** et un bouton
+« Passer au mode de saisie au format texte » ; `Control+A` puis frappe n'y écrit rien (le dialogue
+reste sur `09:00`). Le `DatePicker`, lui, n'expose que le mois courant (`1`…`30 novembre`) et un
+bouton « Sélectionner une année » — il faut donc naviguer de mois en mois pour atteindre une date
+future. Même famille que le piège n°6 (`Checkbox` + `.click()` DOM) : **l'arène de gestes Flutter
+veut de vrais PointerEvents**, et pour ces widgets il faut d'abord basculer en « mode saisie texte »
+avant d'espérer taper.
+
+**Conséquence assumée sur la vérification de #8754** : le correctif a été validé sur ce qui
+constituait réellement le défaut — **la forme du corps émis** (`status` + bornes UTC, vérifié dans
+la requête réelle) — et le fait que **ce corps exact rende `201`** sur une plage libre (prouvé en
+curl). La création **aboutie depuis l'UI** n'a pas pu être filmée parce que le dialogue s'ouvre sur
+un `09:00` fixe devenu passé en cours de ronde et que je ne sais pas encore piloter le cadran.
+C'est écrit tel quel ici et dans #8760 plutôt que présenté comme un succès complet.
+
 ### Cas adversariaux joués (Étape 2f)
 | cas | écran | résultat |
 |---|---|---|
