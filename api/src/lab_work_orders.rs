@@ -252,11 +252,16 @@ pub struct CreateLabWorkOrderResponse {
     pub order_id: Uuid,
 }
 
+/// Borne haute de `lab_name` (#8776 — aucune borne jusqu'ici, 200 008
+/// caractères acceptés et re-servis tels quels). Même ordre de grandeur que
+/// `compliance::MAX_LAB_NAME_LEN`/`MAX_LABEL_LEN`.
+const MAX_LAB_NAME_LEN: usize = 200;
+
 /// `POST /v1/cabinet/lab-work-orders` — crée un bon de travail (statut
 /// `sent` par défaut).
 ///
-/// `lab_name` non vide, `0 <= purchase_price_cents <=
-/// lab_price_list::MAX_ITEM_PRICE_CENTS` → 422 sinon (déclaration du prix
+/// `lab_name` non vide et ≤ [`MAX_LAB_NAME_LEN`], `0 <= purchase_price_cents
+/// <= lab_price_list::MAX_ITEM_PRICE_CENTS` → 422 sinon (déclaration du prix
 /// d'achat obligatoire, #4147 ; borne haute #8495, même doctrine que la
 /// grille tarifaire labo qui pré-remplit ce champ). `patient_id` (et
 /// `quote_item_id`/`appointment_id` si fournis) doivent exister dans ce cabinet → 404 sinon
@@ -279,6 +284,9 @@ pub async fn create_lab_work_order(
     }
     // #4600 : NUL byte non filtré → bind Postgres échoue, masqué en 500.
     crate::text_validation::reject_nul_byte(&body.lab_name)?;
+    // #8776 : aucune borne haute → 200 008 caractères persistés et re-servis
+    // tels quels à l'écran « Travaux labo ».
+    crate::text_validation::validate_max_len(&body.lab_name, MAX_LAB_NAME_LEN)?;
 
     let expected_return_at: Option<chrono::DateTime<chrono::Utc>> =
         match body.expected_return_at.as_deref() {

@@ -369,6 +369,34 @@ async fn purchase_price_above_max_returns_422() {
     cleanup(&db, &f).await;
 }
 
+// ── Test : lab_name hors borne haute → 422 (#8776) ──────────────────────────
+
+#[tokio::test]
+async fn lab_name_above_max_len_returns_422() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_practitioner_token(f.user_id, f.cabinet_id);
+
+    let (status, _) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/lab-work-orders",
+        &token,
+        Some(json!({
+            "patient_id": f.patient_id,
+            "lab_name": "A".repeat(201),
+            "purchase_price_cents": 1000
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    cleanup(&db, &f).await;
+}
+
 // ── Test : appointment_id d'un AUTRE patient du cabinet → 404 (#4353) ───────
 
 #[tokio::test]
