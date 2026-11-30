@@ -2099,6 +2099,11 @@ pub async fn no_show_appointment(
         None
     };
 
+    // Le SELECT de statut est posé sous verrou FOR UPDATE (#8743, même
+    // pattern que cancel_cabinet_appointment_tx/confirm_appointment) : sans
+    // lui, N appels no-show concurrents lisaient tous un statut encore
+    // "no-showable", passaient tous la garde, et dupliquaient chacun
+    // l'UPDATE, l'audit_log et la notification patient.
     let row = sqlx::query(
         "SELECT id, status, slot_id, starts_at, patient_id FROM appointment a \
          WHERE a.id = $1 AND a.cabinet_id = $2 AND a.deleted_at IS NULL \
@@ -2108,7 +2113,8 @@ pub async fn no_show_appointment(
                WHERE pr.practitioner_id = a.practitioner_id \
                  AND ps.secretariat_id = $3 \
                  AND ps.active = true \
-           ))",
+           )) \
+         FOR UPDATE OF a",
     )
     .bind(appt_id)
     .bind(claims.cabinet_id)
