@@ -26,6 +26,13 @@ class TasksBloc extends Bloc<TasksEvent, TasksState>
   final CreateCabinetTaskUseCase _createTask;
   final CompleteCabinetTaskUseCase _completeTask;
 
+  /// Pendant de `safeEmit` pour `add()` : une requête en vol peut se résoudre
+  /// après la fermeture du bloc (navigation, double pop) — sans cette garde
+  /// `add()` lève `Bad state: Cannot add new events after calling close`.
+  void _safeAdd(TasksEvent event) {
+    if (!isClosed) add(event);
+  }
+
   Future<void> _onLoad(
     TasksLoadRequested event,
     Emitter<TasksState> emit,
@@ -58,7 +65,7 @@ class TasksBloc extends Bloc<TasksEvent, TasksState>
         actionInProgress: false,
         actionError: failure.message,
       )),
-      (_) => add(TasksLoadRequested(
+      (_) => _safeAdd(TasksLoadRequested(
         assigneeId: current.assigneeId,
         status: current.status,
       )),
@@ -83,7 +90,7 @@ class TasksBloc extends Bloc<TasksEvent, TasksState>
         actionInProgress: false,
         actionError: failure.message,
       )),
-      (_) => add(TasksLoadRequested(
+      (_) => _safeAdd(TasksLoadRequested(
         assigneeId: current.assigneeId,
         status: current.status,
       )),
