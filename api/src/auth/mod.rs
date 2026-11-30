@@ -198,6 +198,14 @@ pub(crate) enum AppError {
     /// retombait silencieusement sur le tri par défaut au lieu d'un 400
     /// (#8698).
     InvalidSortFilter,
+    /// `?languages=` hors de `marketplace::VALID_LANGUAGES` sur
+    /// `GET /v1/search/providers` et `GET /v1/search/slots` — même lacune
+    /// que `InvalidSectorFilter`/`InvalidSortFilter` (#8675/#8698) : seule
+    /// `reject_nul_byte` (#5694) gardait `languages`, toute autre valeur
+    /// passait telle quelle dans le chevauchement de tableaux
+    /// `p.languages && $n` et rendait silencieusement une liste vide au
+    /// lieu d'un 400 (#8758).
+    InvalidLanguagesFilter,
     /// `?type=` hors de `notifications::VALID_NOTIFICATION_TYPES` sur
     /// `GET /v1/notifications` — même lacune que `InvalidCategoryFilter`
     /// (#8635) : le bras `_` attrape-tout de `type_filter_sql` retombait sur
@@ -710,6 +718,15 @@ impl IntoResponse for AppError {
                 Json(json!({
                     "code": "invalid_sort_filter",
                     "message": "`sort` doit être l'une des valeurs : relevance, distance, next_slot, rating.",
+                })),
+            )
+                .into_response(),
+            AppError::InvalidLanguagesFilter => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "code": "invalid_languages_filter",
+                    "message": "`languages` doit être l'une des valeurs : \
+                                fr, en, es, de, it, pt, ar, vi.",
                 })),
             )
                 .into_response(),
