@@ -78,8 +78,20 @@ void main() {
     expect(toggle.value, isTrue);
     expect(toggle.onChanged, isNull);
 
-    expect(find.text('Toujours activé'), findsOneWidget);
-    expect(find.byIcon(Icons.lock), findsOneWidget);
+    final badgeFinder =
+        find.byKey(const Key('notif_appointments_locked_badge'));
+    expect(badgeFinder, findsOneWidget);
+    expect(
+      find.descendant(
+        of: badgeFinder,
+        matching: find.text('Toujours activé'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: badgeFinder, matching: find.byIcon(Icons.lock)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('le canal push reste actionnable indépendamment',
@@ -129,7 +141,7 @@ void main() {
     expect(updated.appointments, isTrue);
   });
 
-  testWidgets('les quatre blocs thématiques sont affichés avec leurs icônes',
+  testWidgets('les cinq blocs thématiques sont affichés avec leurs icônes',
       (tester) async {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
@@ -142,6 +154,11 @@ void main() {
     expect(find.byKey(const Key('notif_block_care')), findsOneWidget);
     expect(find.text('Mes soins'), findsOneWidget);
     expect(find.byIcon(Icons.medical_services), findsOneWidget);
+
+    await scrollTo(tester, find.byKey(const Key('notif_block_home_care')));
+    expect(find.byKey(const Key('notif_block_home_care')), findsOneWidget);
+    expect(find.text('Soins à domicile'), findsOneWidget);
+    expect(find.byIcon(Icons.home_filled), findsOneWidget);
 
     await scrollTo(tester, find.byKey(const Key('notif_block_billing')));
     expect(find.byKey(const Key('notif_block_billing')), findsOneWidget);
@@ -231,16 +248,15 @@ void main() {
   });
 
   testWidgets(
-      'les sous-bascules sans champ API dédié sont désactivées et ne '
-      'déclenchent aucune sauvegarde', (tester) async {
+      'les rappels de RDV, pas encore émis, sont désactivés avec le badge '
+      '"Bientôt disponible" et ne déclenchent aucune sauvegarde',
+      (tester) async {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
     for (final key in [
       'notif_appointments_reminder_48h',
       'notif_appointments_reminder_2h',
-      'notif_pharmacy_order',
-      'notif_quote',
     ]) {
       final finder = find.byKey(Key(key));
       await scrollTo(tester, finder);
@@ -249,6 +265,41 @@ void main() {
       expect(toggle.onChanged, isNull, reason: key);
       expect(find.text('Bientôt disponible'), findsAtLeastNWidgets(1),
           reason: key);
+    }
+
+    verifyNever(() => mockUpdate.call(any()));
+  });
+
+  testWidgets(
+      'les familles déjà envoyées en production mais sans réglage API '
+      '(devis, commande pharmacie, soins à domicile) sont verrouillées '
+      'activées avec le badge "Toujours activé", pas "Bientôt disponible"',
+      (tester) async {
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    for (final entry in const {
+      'notif_pharmacy_order': 'notif_pharmacy_order_locked_badge',
+      'notif_home_care': 'notif_home_care_locked_badge',
+      'notif_quote': 'notif_quote_locked_badge',
+    }.entries) {
+      final finder = find.byKey(Key(entry.key));
+      await scrollTo(tester, finder);
+      expect(finder, findsOneWidget, reason: entry.key);
+      final toggle = tester.widget<NubiaToggle>(finder);
+      expect(toggle.value, isTrue, reason: entry.key);
+      expect(toggle.onChanged, isNull, reason: entry.key);
+
+      final badgeFinder = find.byKey(Key(entry.value));
+      expect(badgeFinder, findsOneWidget, reason: entry.key);
+      expect(
+        find.descendant(
+          of: badgeFinder,
+          matching: find.text('Toujours activé'),
+        ),
+        findsOneWidget,
+        reason: entry.key,
+      );
     }
 
     verifyNever(() => mockUpdate.call(any()));
