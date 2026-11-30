@@ -8,13 +8,14 @@ root-cause dans le code avant tout finding). Voir issues `qa:auto` non liées à
 front pour le détail.
 
 
-## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **3 findings (1 × P1, 2 × P2)**, 5/5 apps parcourues, **10 écrans design-v2 comparés à LEUR maquette (10 conformes, 0 divergence)**, **95 écrans-viewports audités (73 routes distinctes) / 2 228 contrôles inventoriés / 1 437 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**, **6 merges de la nuit re-vérifiés, tous CORRIGÉS**
+## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **4 findings (1 × P1, 3 × P2)**, 5/5 apps parcourues, **16 écrans design-v2 comparés à LEUR maquette (16 conformes, 0 divergence)**, **95 écrans-viewports audités (73 routes distinctes) / 2 228 contrôles inventoriés / 1 437 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**, **6 merges de la nuit re-vérifiés, tous CORRIGÉS**
 
 ### Findings de la ronde
 | # | gravité | sujet | état au dépôt |
 |---|---|---|---|
 | #8754 | **P1** | Secrétariat « **Créer un créneau** » (`/bookable-slots`) est **mort-né** : le `POST /v1/cabinet/slots` part avec `is_available` (champ inconnu d'un `CreateSlotBody` en `deny_unknown_fields`, qui attend `status`) **et** une date **sans fuseau** (`toIso8601String()` sur un `DateTime` local) → **422 systématique**, « Impossible de créer le créneau. ». Les deux écarts isolés séparément en curl, **chacun suffisant**. Root cause `front/packages/nubia_data/lib/src/remote/slots/slots_api.dart:34-45` vs `api/src/scheduling.rs:3297-3305`. `SlotsApi.update` (`:47-58`) porte les deux mêmes défauts. | ouvert |
 | #8756 | P2 | `GET /v1/account/dependents` : `?limit=` **silencieusement jeté** et `SELECT` **sans `LIMIT`** — 66 proches rendus quel que soit `limit`, réponse en tableau plat **sans curseur ni total** donc impossible à paginer, alors que les 6 endpoints de liste frères honorent tous `limit`. Root cause `api/src/auth/mod.rs:4838-4858` (aucun extracteur `Query`, aucune clause `LIMIT`). | ouvert |
+| #8760 | P2 | Créneau secrétariat : le `409 slot_taken` est **aplati** en « Impossible de créer le créneau. » — le message n'énonce pas la règle enfreinte, alors que le serveur l'a nommée. Découvert **en re-vérifiant #8754** (une fois le contrat réparé, le refus légitime apparaît… et reste muet). Root cause `slots_repository_impl.dart:60-76` (littéral unique pour 409/422/5xx, `statusCode` transporté mais jamais relu) ; la granularité existe pourtant dans le **même fichier** (`update` mappe le 404). Même classe que #8751. | ouvert |
 | #8758 | P2 | `?languages=` est le **dernier filtre** de `/v1/search/providers` (et `/v1/search/slots`) à avaler n'importe quelle valeur : `languages=ZZZ` → **200 avec `data:[]`** là où `sector`/`available`/`sort` rendent tous un `400` nommé. Root cause `api/src/marketplace.rs:861-872` — dans le **même bloc de validation**, `languages` n'a reçu que la garde NUL (#5694), jamais la garde de vocabulaire de #8655/#8675. 2e site : `:1242`. | ouvert |
 
 ### Re-vérification des merges de la nuit (Étape 1bis) — **6/6 CORRIGÉS et DÉPLOYÉS**
@@ -68,6 +69,14 @@ front pour le détail.
 | B7 annuaire : **chaque filtre réellement appliqué** | 2026-11-30T07:15Z | **1 bug (#8758)** | `sector`, `teleconsult`, `pmr`, `tiers_payant`, `available`, `radius_km`, `per_page` **tous appliqués** (jeux de résultats distincts, empreintes md5 différentes) ; hors vocabulaire → `400` **nommé** pour `sector`/`available`/`sort`, `422` pour `radius_km` négatif, `422` pour `sort=distance` sans point de référence. **Seul `languages` fait exception → #8758.** `?limit=` ignoré au profit de `per_page` = **#8471, déjà ouvert, non redéposé**. |
 | famille « filtre hors vocabulaire » — balayage de 13 endpoints | 2026-11-30T06:55Z | **OK** | `cabinet/quotes`, `cabinet/tasks`, `cabinet/conversations` (`status` **et** `scope`), `cabinet/consultations`, `pharmacy/orders`, `pharmacy/stock-requests`, `cabinet/stock-requests`, `appointments`, `cabinet/appointments` rendent tous **400 ou 422** sur une valeur bogus. Famille saine hors `languages`. |
 | famille « `?limit=` honoré » — balayage de 17 endpoints | 2026-11-30T07:10Z | **1 bug (#8756)** | 16/17 honorent `limit=3` et `limit=7`. Seul `/account/dependents` rend ses 66 éléments quoi qu'il arrive. |
+
+### Clôture — re-vérification en live de MES propres findings (les correctifs sont arrivés pendant la ronde)
+| # | correctif | verdict live en fin de ronde |
+|---|---|---|
+| **#8754** (P1) | #8755 (`f385a5aa1`) | **CORRIGÉ et DÉPLOYÉ.** Parcours UI rejoué : le corps émis est désormais `{"practitioner_id":"…","starts_at":"2026-11-30T08:00:00.000Z","ends_at":"…Z","status":"open"}` — `status` au lieu de `is_available`, **et les deux bornes en UTC**. La réponse n'est plus `422 validation_error` mais `409 slot_taken`, c'est-à-dire un refus **métier** légitime (la plage par défaut du dialogue est déjà occupée). Contre-épreuve : le **même corps** sur une plage libre rend `201`, et le `PATCH` corrigé rend `200`. Le correctif a aussi retiré `practitioner_id` du `PATCH`, que `PatchSlotBody` n'accepte pas — bonne prise du fixer. |
+| **#8756** (P2) | #8757 (`f8350c58e`) | **CORRIGÉ et DÉPLOYÉ.** `limit=3` → **3**, `limit=7` → **7**. Bornes saines : `limit=0` et `limit=-1` → **1** (clamp bas), `limit=99999` → les 67 (clamp haut), `limit=` vide et `limit=abc` → **400 bad_request**. |
+| **#8758** (P2) | `32c8c0e47` (branche, **non mergée**) | **NON déployé** à l'heure de la clôture — `languages=ZZZ` rend toujours `200` avec `data:[]`. À re-vérifier à la ronde suivante. |
+| **#8760** (P2) | — | déposé en fin de ronde, pas encore de correctif. |
 
 ### Ce qui reste à couvrir en priorité à la ronde suivante
 - Rejouer la sonde de concurrence `checkin` sur un RDV **`confirmed`** (cette ronde l'a mesurée sur un RDV `requested` : les 5 `409` sont la garde de statut, pas une preuve de sérialisation).

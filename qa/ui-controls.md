@@ -37,6 +37,13 @@ correctement son travail côté UI et dont la requête est invalide par construc
 root-cause dans l'issue ; les deux écarts (`is_available` au lieu de `status`, date sans fuseau)
 ont été **isolés séparément en curl**, chacun suffisant à lui seul à produire le 422.
 
+### Suite de l'audit : #8754 re-vérifié dans l'UI après correctif, et un 2e finding en sort
+Le correctif #8755 a été mergé **pendant** la ronde. Le parcours `/bookable-slots` → « Créer un
+créneau » a donc été rejoué à l'identique : le `POST` émis est désormais conforme au contrat
+(`status` + bornes UTC) et le serveur répond `409 slot_taken` au lieu de `422`. **Le contrôle n'est
+donc plus mort-né** — mais l'écran aplatit ce refus en « Impossible de créer le créneau. », sans
+nommer la cause pourtant renvoyée par l'API : c'est **#8760** (P2, même classe que #8751).
+
 ### 9 verdicts bruts « MORT » et 49 « CASSÉ », **0 confirmé après contre-épreuve** — contre-épreuve de chacun
 Le moteur d'audit lève un drapeau sur un signal faible (pas d'effet observable, ou HTTP ≥ 400) ;
 **chaque** drapeau a été rejoué à la main avant d'être retenu ou écarté. Aucun n'a survécu.
