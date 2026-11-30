@@ -43,6 +43,17 @@ front pour le détail.
 > soit à une contrainte `UNIQUE` en base (checkin, création de RDV). `start` et `no-show` n'ont
 > ni l'un ni l'autre.
 
+
+### Clôture R190 — les 6 findings corrigés DANS la ronde, 5 re-vérifiés en live
+| # | correctif mergé | re-vérification live |
+|---|---|---|
+| **#8742 (P0)** | #8745 (`FOR UPDATE` sur `start_consultation`) | ✅ **CORRIGÉ et DÉPLOYÉ** — sonde ×5 : `[200, 409, 409, 409, 409]` et **exactement 1 `consultation_session`** pour le RDV. |
+| **#8743 (P1)** | #8744 (`FOR UPDATE` sur `no_show_appointment`) | ✅ **CORRIGÉ et DÉPLOYÉ** — sonde ×5 : `[200, 409, 409, 409, 409]`. |
+| **#8746 (P1)** | #8753 (garde d'envoi en vol sur « Créer ») | ✅ **CORRIGÉ et DÉPLOYÉ** — double-clic → **un seul `POST` → 201** puis rechargement normal de la liste ; **plus d'écran blanc**, plus de `Bad state`. |
+| **#8749 (P2)** | #8750 (vocabulaire fermé de `?filter=`) | ✅ **CORRIGÉ et DÉPLOYÉ** — `in_treatment` → 200 (n=2) ; `banane`, `IN_TREATMENT` et valeur vide → **`400 invalid_filter`** avec le vocabulaire, **exactement la même convention** que `?status=`, `?type=` et `?category=` (les quatre rendent 400 sur une valeur vide — vérifié côte à côte, pas de sur-correction). |
+| **#8751 (P2)** | #8752 (`maxLength` + message qui nomme la règle) | ✅ **CORRIGÉ et DÉPLOYÉ** — un titre de 244 caractères est **borné à 200 à la saisie** et la création passe en **201** (`GET /v1/cabinet/tasks` confirme `len(title) == 200`), au lieu du 422 opaque. |
+| **#8747 (P2)** | #8748 (poll 30 s de `RailBadgesCubit`) | ⚠️ **correctif déployé, re-vérification PARTIELLE** — après rechargement le badge vaut bien 0 quand la file est vide (plus de valeur figée à vie). Je n'ai PAS pu réobserver la transition 1 → 0 **sans rechargement** : ma sonde relit le badge ~3 s après « Appeler », or le correctif est un **poll de 30 s** (`rail_badges_cubit.dart:60`), donc avant le premier tick. À re-jouer à la ronde suivante avec une attente ≥ 35 s après l'action. |
+
 ### Scénarios cross-rôle (API live) — R190
 | scénario | last_check ISO | last_status | brief |
 |---|---|---|---|
