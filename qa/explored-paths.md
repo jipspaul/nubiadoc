@@ -13263,3 +13263,55 @@ puis une preuve live par **contraste A/B** (requête identique au seul octet pr�
   `60000000-0000-0000-0000-000000000001`.Problème d'environnement, pas de produit — **non déposé**.
 
 _(relevé 2026-11-30T13:45:00Z — R192)_
+
+### R192 — addendum de clôture (après la première écriture du registre)
+
+**Un 9ᵉ finding : #8774** — agenda secrétariat à 390 px. La barre de recherche est figée à
+`width: 240` (`agenda_page.dart:432`) ; la bande de filtres praticien ne reçoit donc que
+`390 − 32 − 240 − 12 = 106 px`. Chevauchement **mesuré à 151 × 19 px** entre la puce
+« Dr Hugo Marin 30 » (w=159) et le champ de recherche — la puce **n'apparaît pas à l'écran**.
+Après un vrai balayage tactile, elle ne se révèle qu'en **éclat de 9 px**.
+**Déposé comme P2, pas comme contrôle mort** : j'ai vérifié qu'en la tapant (CDP) **le filtre
+s'applique réellement** (effectifs par jour `23 / 10` → `21 / 6`, grille re-rendue). C'est un défaut
+de lisibilité, pas de câblage — et la discipline de la rétractation de #8738 impose cette
+distinction.
+
+**Trois de mes findings ont été corrigés PENDANT la ronde — re-vérifiés en live :**
+
+| # | correctif mergé | re-vérification live |
+|---|---|---|
+| #8762 | `38514b738` | `POST compliance-items {due_date:2126-11-30, recurrence_months:1200}` → 201, puis `complete` → **`next_item_id: null`** : plus aucune occurrence hors fenêtre n'est recréée, **et la clôture réussit quand même** (pas de 422 qui figerait le bouton). Exactement le correctif suggéré. |
+| #8766 | `c598d8d59` | `PATCH dependents` : 100 car. → **200**, 101 car. → **422**, 200 000 car. → **422**. La borne du PATCH rejoint celle du POST. |
+| #8770 | `85833cb60` | L'écran rend désormais « Suivi de commande pharmacie — **Toujours activé** » et « Nouveau devis à signer — **Toujours activé** », **et une rangée « Suivi de visite à domicile — Toujours activé » a été ajoutée** (le manque que je signalais). « Rappel 48 h / 2 h avant » gardent « Bientôt disponible » — **correct**, ces notifications-là ne sont effectivement pas émises. |
+
+**Couverture complétée après la première écriture :**
+
+| bloc | last_check | statut | brief |
+|---|---|---|---|
+| B9 avis | 2026-11-30T13:58Z | OK | `Idempotency-Key` **exigé** et **honoré** (même clé → même `review_id`) ; clé différente sur le même RDV → `409 review_already_exists` ; note hors [1,5] → 422 ; statut `pending` (modération). |
+| B2 paiements | 2026-11-30T14:00Z | OK | `Idempotency-Key` exigé et honoré (même `payment_id`) ; `amount_cents <= 0` → 422 ; vocabulaires `kind`/`method` fermés → 422. |
+| B10 rate-limit | 2026-11-30T14:01Z | OK | 5 échecs puis **429 `too_many_requests`** — conforme au commentaire `auth/login.rs`. Le quota est **par IP** : il bloque aussi un login valide depuis la même IP (comportement attendu d'un quota IP, à connaître pour l'outillage). |
+| B10 anti-énumération | 2026-11-30T12:06Z | OK | Compte inconnu et mauvais mot de passe rendent **le même** `401 unauthenticated` ; `password/forgot` rend `204` + 0 octet dans les deux cas. |
+| cloisonnement clinique (B4) | 2026-11-30T13:55Z | OK | `medical-record`, `dental-chart`, `periodontal-chart`, `consultations`, `prescriptions/:id` : **praticien 200, secrétariat / patient / pharmacie / infirmière 403** sur les cinq. |
+| isolation par tenant (assertion de masse) | 2026-11-30T13:52Z | OK | **1 087 lignes pharmacie** (orders 454, quotes 266, stock-requests 367) → toutes `pharmacy_id = 60000000-…-0001`, aucune autre valeur ; **500 créneaux cabinet** → tous `cabinet_id = 11111111-…`. |
+| interop FHIR / OAuth | 2026-11-30T13:56Z | OK | `/interop/fhir/*` rend `401 invalid_token` **même avec un JWT patient valide** (jeton dédié requis) ; `/interop/oauth/token` rend un `400 invalid_request` de forme OAuth sur corps vide ou bidon. Aucun 500. |
+| annuaire public | 2026-11-30T13:55Z | OK | `specialties`, `pharmacies`, `search/providers` accessibles **sans jeton** (c'est l'annuaire public) et ne portent aucune donnée privée. `search/suggest` rend bien `{specialties, acts, professions}` (« dent » → acte + profession ; « ortho » → spécialité + acte) ; 1 caractère → 422. |
+
+**Deux familles de faux verdicts de plus (4 et 5 sur la ronde), à connaître :**
+
+4. **Sélecteur de fichier natif.** Patient `/profile` → « Modifier la photo de profil » sortait MORT.
+   En réalité il **ouvre un `filechooser` natif** (confirmé par l'événement Playwright
+   `page.on('filechooser')`, `isMultiple=false`). Un sélecteur natif ne touche ni le DOM, ni les
+   Semantics, ni le réseau : **toutes les sondes d'effet sont aveugles**. Armer
+   `page.on('filechooser')` avant de juger un contrôle de type upload/photo.
+5. **Contrôle dans une bande à défilement horizontal.** Même leçon que le piège n°11 (#8738), mais
+   élargie : quand la *fenêtre* de défilement est plus étroite que le contrôle, celui-ci ne peut
+   **jamais** être entièrement révélé. Ce n'est pas un contrôle mort — c'est un défaut de mise en
+   page, à déposer comme tel (cf. #8774).
+
+**Non atteignable avec les comptes de démo, donc non déposé :** `create_secretariat`
+(`cabinet_secretariats.rs`) ne filtre pas l'octet NUL, mais la route est **admin-only** — praticien
+et secrétaire reçoivent `403` **avant** toute validation. À reprendre si un compte admin de cabinet
+devient disponible.
+
+_(relevé 2026-11-30T14:05:00Z — R192, addendum)_

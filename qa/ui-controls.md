@@ -14660,3 +14660,50 @@ un shadow root) — seul le `__deepAll` de `inventory()` les atteint. Un dump «
 | secretariat | `/team-messages` | 1280×800 | 22 | 12 | 8 | 1 | 0 | 0 | 2026-11-30T13:45:00Z |
 
 _(relevé 2026-11-30T13:45:00Z — R192)_
+
+### R192 — addendum : deux familles de faux verdicts de plus (n°16 et n°17)
+
+**n°16 — Sélecteur de fichier natif.** Patient `/profile` @1280, « Modifier la photo de profil » →
+MORT. Faux : le contrôle **ouvre un `filechooser` natif**, confirmé en armant
+`page.on('filechooser')` avant le clic (`isMultiple=false`). Un sélecteur natif ne modifie ni le
+DOM, ni l'arbre Semantics, ni le réseau — **les trois sondes d'effet sont aveugles par
+construction**. Règle : avant de juger un contrôle d'upload / de photo, armer
+`page.on('filechooser')` et le compter comme effet observable.
+
+**n°17 — Fenêtre de défilement plus étroite que le contrôle.** Extension du piège n°11 (#8738).
+Sur secrétariat `/agenda` @390, la puce « Dr Hugo Marin » sortait MORT. Le balayage tactile réel
+(CDP) montre qu'elle **répond** (le filtre s'applique : effectifs `23 / 10` → `21 / 6`), mais que la
+bande qui la contient ne fait que **106 px** alors que la puce en fait **159** : elle ne se révèle
+jamais au-delà d'un **éclat de 9 px**. Distinction à tenir :
+- contrôle hors viewport mais **révélable** par défilement → **non révélé**, pas MORT (n°11) ;
+- contrôle **non révélable** parce que sa fenêtre est trop étroite → **défaut de mise en page**,
+  à déposer comme tel (→ #8774), toujours pas MORT.
+
+### Ledger — complément du 2ᵉ lot (viewport complémentaire)
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | last_check |
+|---|---|---|---|---|---|---|---|---|---|
+| secretariat | `/agenda` | 390×844 | 44 | 12 | 11 | 1 (→ #8774) | 0 | 0 | 2026-11-30T14:05:00Z |
+| secretariat | `/salle-attente` | 390×844 | 7 | 7 | 3 | 1 (clipping) | 0 | 1 | 2026-11-30T14:05:00Z |
+| secretariat | `/liste-attente` | 390×844 | 3 | 3 | 3 | 0 | 0 | 0 | 2026-11-30T14:05:00Z |
+| secretariat | `/bookable-slots` | 390×844 | 7 | 7 | 4 | 0 | 0 | 0 | 2026-11-30T14:05:00Z |
+| patient | `/notifications` | 1280×800 | 102 | 12 | 6 | 0 | 0 | 0 | 2026-11-30T14:05:00Z |
+| patient | `/profile` | 1280×800 | 14 | 12 | 10 | 1 (→ piège n°16) | 0 | 1 | 2026-11-30T14:05:00Z |
+| patient | `/profile/consents` | 1280×800 | 11 | 11 | 8 | 0 | 0 | 2 | 2026-11-30T14:05:00Z |
+| patient | `/messaging` | 1280×800 | — | — | — | 0 | 0 | 0 | 2026-11-30T14:05:00Z |
+| praticien | `/waiting-room` | 390×844 | 6 | 6 | 4 | 0 | 0 | 2 | 2026-11-30T14:05:00Z |
+| praticien | `/tasks` | 390×844 | 5 | 5 | 5 | 0 | 0 | 0 | 2026-11-30T14:05:00Z |
+| praticien | `/patients` | 390×844 | 167 | 12 | 1 | 0 | 0 | 0 | 2026-11-30T14:05:00Z |
+| praticien | `/consultation` | 390×844 | 53 | 12 | 1 | 0 | 0 | 0 | 2026-11-30T14:05:00Z |
+
+### Recoupement code ↔ écran (exigé par la consigne) — app infirmière, exhaustif
+
+Comparaison des `onPressed`/`onTap`/`onChanged` de `infirmiere_home_page.dart` avec l'inventaire
+Semantics live. **Aucun contrôle visible absent des Semantics, aucun contrôle attendu absent de
+l'écran.** Les deux seuls non observés sont **correctement conditionnels** :
+- `:194` `NubiaButton('Réessayer')` — rendu seulement `if (state.online == null && !state.profileLoading)`,
+  c'est-à-dire sur échec de chargement du profil (#8145). Le profil s'est chargé → absence correcte.
+- `:466` `NubiaButton(label, transition)` — rendu seulement `if (label != null && action != null)`,
+  c'est-à-dire avec une visite active. Aucune visite en cours → absence correcte.
+
+_(relevé 2026-11-30T14:05:00Z — R192, addendum)_
