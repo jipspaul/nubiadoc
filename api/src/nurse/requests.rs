@@ -176,6 +176,10 @@ pub async fn create_visit_request(
     if !body.address.is_object() {
         return Err(AppError::ValidationError);
     }
+    // #8768 : `address` est un `Value` libre persisté en JSONB — `is_object`
+    // ne couvre pas le contenu imbriqué (#4809), un octet NUL dans n'importe
+    // quelle clé ne faisait échouer que le `bind()` Postgres plus bas → 500.
+    crate::text_validation::reject_nul_byte_in_json(&body.address)?;
     // #6839 : un objet vide (ou aux champs vides) passait le simple
     // `is_object` ci-dessus et partait tel quel en fan-out — l'infirmière
     // acceptait une visite sans destination exploitable. `line1` identifie
