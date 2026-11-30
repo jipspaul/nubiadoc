@@ -184,6 +184,11 @@ class _CreateTaskDialog extends StatefulWidget {
   State<_CreateTaskDialog> createState() => _CreateTaskDialogState();
 }
 
+/// Borne haute du titre, alignée sur `MAX_TASK_TITLE_LEN` côté API
+/// (`cabinet_tasks.rs:37`) — sans elle le champ avalait une saisie
+/// arbitrairement longue que le serveur rejetait ensuite sans le dire (#8751).
+const _maxTaskTitleLength = 200;
+
 class _CreateTaskDialogState extends State<_CreateTaskDialog> {
   final _titleCtrl = TextEditingController();
   DateTime? _dueDate;
@@ -229,6 +234,7 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
               key: const Key('task_title_field'),
               controller: _titleCtrl,
               decoration: const InputDecoration(labelText: 'Titre *'),
+              maxLength: _maxTaskTitleLength,
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
