@@ -1694,6 +1694,10 @@ pub async fn reject_pharmacy_order(
     if reason.is_empty() {
         return Err(AppError::ValidationError);
     }
+    // #8773 : octet NUL non filtré → échoue au bind() Postgres, masqué en 500
+    // (même défaut que #4600/#4727/#8155), et pré-empte même le 404 puisque
+    // le bind a lieu avant la distinction 404/409 dans pharmacy_transition.
+    crate::text_validation::reject_nul_byte(reason)?;
     let order = pharmacy_transition(
         &state,
         &hub,

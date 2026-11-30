@@ -596,6 +596,40 @@ async fn reject_requires_reason_and_decision_role() {
     assert_eq!(order["rejection_reason"], "Produit indisponible");
 }
 
+// ── #8773 : octet NUL dans reason → 422, pas 500 (même sur commande absente) ──
+
+#[tokio::test]
+async fn reject_nul_byte_in_reason_returns_422() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let fx = seed(&db).await;
+    let pharmacist = pharma_jwt(fx.pharmacy_id, "pharmacist");
+
+    let (status, _) = call(
+        "POST",
+        &format!("/v1/pharmacy/orders/{}/reject", fx.order_id),
+        &pharmacist,
+        Some(json!({"reason": "QA\u{0}R192"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Même avec une commande inexistante, le NUL ne doit jamais pré-empter
+    // le 404 en 500 (c'était tout le propos du bug : le bind() du motif a
+    // lieu avant la branche not-found de pharmacy_transition).
+    let missing_order_id = Uuid::new_v4();
+    let (status, _) = call(
+        "POST",
+        &format!("/v1/pharmacy/orders/{}/reject", missing_order_id),
+        &pharmacist,
+        Some(json!({"reason": "QA\u{0}R192"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 // ── Annulation patient ────────────────────────────────────────────────────────
 
 #[tokio::test]
