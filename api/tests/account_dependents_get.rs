@@ -210,6 +210,105 @@ async fn dependents_get_no_dependents_returns_empty_array() {
     assert!(json.as_array().expect("tableau").is_empty());
 }
 
+// ── Test 2b : ?limit= est honoré (#8756 — jusqu'ici silencieusement jeté) ────
+
+#[tokio::test]
+async fn dependents_get_limit_param_is_honored() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+
+    let guardian_user_id = Uuid::new_v4();
+    let guardian_account_id = Uuid::new_v4();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'patient')",
+    )
+    .bind(guardian_user_id)
+    .bind(format!("guardian-limit+{}@nubia.test", guardian_user_id))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO patient_account (id, app_user_id, first_name, last_name) \
+         VALUES ($1, $2, 'Alice', 'Gardien')",
+    )
+    .bind(guardian_account_id)
+    .bind(guardian_user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    for (first_name, last_name) in [("Bob", "Proche"), ("Carla", "Procheb")] {
+        let dependent_user_id = Uuid::new_v4();
+        let dependent_account_id = Uuid::new_v4();
+
+        sqlx::query(
+            "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'patient')",
+        )
+        .bind(dependent_user_id)
+        .bind(format!("dependent-limit+{}@nubia.test", dependent_user_id))
+        .execute(&db)
+        .await
+        .unwrap();
+
+        sqlx::query(
+            "INSERT INTO patient_account (id, app_user_id, first_name, last_name) \
+             VALUES ($1, $2, $3, $4)",
+        )
+        .bind(dependent_account_id)
+        .bind(dependent_user_id)
+        .bind(first_name)
+        .bind(last_name)
+        .execute(&db)
+        .await
+        .unwrap();
+
+        let rls_db = app_pool().await;
+        sqlx::query(
+            "INSERT INTO account_guardianship \
+             (guardian_account_id, dependent_account_id, relationship, active) \
+             VALUES ($1, $2, 'enfant', true)",
+        )
+        .bind(guardian_account_id)
+        .bind(dependent_account_id)
+        .execute(&rls_db)
+        .await
+        .unwrap();
+    }
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+    let router = app(state);
+
+    let token = make_patient_jwt(guardian_user_id, guardian_account_id);
+    let response = router
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/v1/account/dependents?limit=1")
+                .header("Authorization", format!("Bearer {}", token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let arr = json.as_array().expect("réponse doit être un tableau");
+    assert_eq!(arr.len(), 1, "?limit=1 doit être honoré, pas jeté");
+}
+
 // ── Test 3 : pas de JWT → 401 ─────────────────────────────────────────────────
 
 #[tokio::test]
