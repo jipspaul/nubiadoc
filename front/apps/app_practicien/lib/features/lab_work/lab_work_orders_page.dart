@@ -36,6 +36,13 @@ const _kExpeditionStatuses = ['sent', 'in_progress', 'shipped', 'received'];
 
 const _kStatusLabels = kLabWorkOrderStatusLabels;
 
+/// Seuil sous lequel les 4 colonnes du tableau d'avancement tombent à une
+/// largeur illisible (#8784 : 78 px à 390 px de viewport, boutons d'action
+/// réduits à des pastilles sans libellé) — même famille de seuil que
+/// `patient_fiche.dart` (900 px, colonne droite empilée sous le journal) :
+/// sous ce seuil, les colonnes s'empilent plutôt que de se comprimer.
+const _kColumnsBreakpoint = 900.0;
+
 /// Colonne d'affichage d'un statut : les statuts d'expédition rejoignent
 /// tous la colonne "sent" (RDV pas encore essayé), les autres sont leur
 /// propre colonne.
@@ -316,15 +323,21 @@ class _LabWorkOrdersPageState extends State<LabWorkOrdersPage> {
                     _LabWorkOrdersMetricsBand(orders: orders),
                     const SizedBox(height: 16),
                     Expanded(
-                      child: Row(
-                        key: const Key('lab_work_orders_list'),
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final status in _kStatusOrder) ...[
-                            if (status != _kStatusOrder.first)
-                              const SizedBox(width: 16),
-                            Expanded(
-                              child: _LabWorkStatusColumn(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          // #8784 : sous le seuil, les colonnes s'empilent
+                          // plutôt que de se comprimer à une largeur
+                          // illisible — chaque [_LabWorkStatusColumn] rend
+                          // alors sa liste en `Column` (plutôt qu'en
+                          // `ListView`, qui a besoin d'une hauteur bornée
+                          // que ce `SingleChildScrollView` ne fournit pas).
+                          final stacked =
+                              constraints.maxWidth < _kColumnsBreakpoint;
+                          final columns = [
+                            for (final status in _kStatusOrder)
+                              _LabWorkStatusColumn(
+                                key: ValueKey(
+                                    'lab_work_status_column_$status'),
                                 status: status,
                                 orders: orders
                                     .where((o) => _columnOf(o.status) == status)
@@ -342,10 +355,35 @@ class _LabWorkOrdersPageState extends State<LabWorkOrdersPage> {
                                 onSelectStatus: _selectStatus,
                                 onRelaunchLab: _relaunchLab,
                                 marginByOrderId: marginByOrderId,
+                                scrollable: !stacked,
                               ),
-                            ),
-                          ],
-                        ],
+                          ];
+                          if (stacked) {
+                            return SingleChildScrollView(
+                              key: const Key('lab_work_orders_list'),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (var i = 0; i < columns.length; i++) ...[
+                                    columns[i],
+                                    if (i < columns.length - 1)
+                                      const SizedBox(height: 24),
+                                  ],
+                                ],
+                              ),
+                            );
+                          }
+                          return Row(
+                            key: const Key('lab_work_orders_list'),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var i = 0; i < columns.length; i++) ...[
+                                if (i > 0) const SizedBox(width: 16),
+                                Expanded(child: columns[i]),
+                              ],
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -519,46 +557,38 @@ class _LabWorkOrdersMetricsBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = computeLabWorkOrderMetrics(orders, now: DateTime.now());
 
-    return Row(
+    // #8784 : à largeur étroite, un `Row` de 4 `Expanded` comprime chaque
+    // tuile jusqu'à couper les libellés au milieu d'un mot — `ResponsiveTileWrap`
+    // (déjà utilisé par `kpi_tiles_row.dart`/`lab_stats_page.dart`) passe en
+    // rangées d'une tuile pleine largeur sous ce même risque.
+    return ResponsiveTileWrap(
       key: const Key('lab_work_metrics_band'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: MetricTile(
-            key: const Key('lab_work_metric_in_progress'),
-            icon: Icons.hourglass_top_outlined,
-            value: '${metrics.inProgressCount}',
-            label: 'bons en cours',
-          ),
+      tiles: [
+        MetricTile(
+          key: const Key('lab_work_metric_in_progress'),
+          icon: Icons.hourglass_top_outlined,
+          value: '${metrics.inProgressCount}',
+          label: 'bons en cours',
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: MetricTile(
-            key: const Key('lab_work_metric_overdue'),
-            icon: Icons.error_outline,
-            value: '${metrics.overdueCount}',
-            label: 'en retard',
-            variant: MetricTileVariant.danger,
-          ),
+        MetricTile(
+          key: const Key('lab_work_metric_overdue'),
+          icon: Icons.error_outline,
+          value: '${metrics.overdueCount}',
+          label: 'en retard',
+          variant: MetricTileVariant.danger,
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: MetricTile(
-            key: const Key('lab_work_metric_due_this_week'),
-            icon: Icons.event_outlined,
-            value: '${metrics.dueThisWeekCount}',
-            label: 'attendus cette semaine',
-            variant: MetricTileVariant.warning,
-          ),
+        MetricTile(
+          key: const Key('lab_work_metric_due_this_week'),
+          icon: Icons.event_outlined,
+          value: '${metrics.dueThisWeekCount}',
+          label: 'attendus cette semaine',
+          variant: MetricTileVariant.warning,
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: MetricTile(
-            key: const Key('lab_work_metric_committed'),
-            icon: Icons.payments_outlined,
-            value: NubiaMoney.formatCents(metrics.committedCents),
-            label: 'engagé chez les labos',
-          ),
+        MetricTile(
+          key: const Key('lab_work_metric_committed'),
+          icon: Icons.payments_outlined,
+          value: NubiaMoney.formatCents(metrics.committedCents),
+          label: 'engagé chez les labos',
         ),
       ],
     );
@@ -566,11 +596,15 @@ class _LabWorkOrdersMetricsBand extends StatelessWidget {
 }
 
 /// Colonne d'une des 4 étapes du pipeline (maquette design-v2, point 3) :
-/// en-tête (pastille + libellé + compteur) puis les bons de ce statut,
-/// scrollables indépendamment des 3 autres colonnes. Reste visible même sans
-/// bon — seule la liste de cartes est vide, pas la colonne.
+/// en-tête (pastille + libellé + compteur) puis les bons de ce statut. En
+/// largeur large ([scrollable]), défile indépendamment des 3 autres
+/// colonnes ; en-dessous du seuil (#8784), les colonnes sont empilées par
+/// l'appelant et celle-ci rend sa liste sans défilement propre. Reste
+/// visible même sans bon — seule la liste de cartes est vide, pas la
+/// colonne.
 class _LabWorkStatusColumn extends StatelessWidget {
   const _LabWorkStatusColumn({
+    super.key,
     required this.status,
     required this.orders,
     required this.updatingId,
@@ -580,6 +614,7 @@ class _LabWorkStatusColumn extends StatelessWidget {
     required this.onSelectStatus,
     required this.onRelaunchLab,
     required this.marginByOrderId,
+    required this.scrollable,
   });
 
   final String status;
@@ -595,6 +630,14 @@ class _LabWorkStatusColumn extends StatelessWidget {
   /// bon absent de la période affichée par `GET /v1/cabinet/lab-stats`.
   final Map<String, LabStatActItem> marginByOrderId;
 
+  /// `true` quand les 4 colonnes sont côte à côte (#8784) : la liste défile
+  /// alors indépendamment des 3 autres colonnes, dans la hauteur bornée que
+  /// l'`Expanded` parent impose. Sous le seuil de largeur, les colonnes sont
+  /// empilées dans un unique `SingleChildScrollView` (pas de hauteur bornée
+  /// à donner à un `ListView`) — la liste rend alors ses cartes dans un
+  /// simple `Column`.
+  final bool scrollable;
+
   @override
   Widget build(BuildContext context) {
     // Maquette (point 3) : le compteur "Posé" est borné aux bons posés
@@ -605,6 +648,96 @@ class _LabWorkStatusColumn extends StatelessWidget {
     final counterLabel = status == _kStatusOrder.last
         ? '${orders.length} ce mois'
         : '${orders.length}';
+
+    final listChildren = [
+      for (final order in orders)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: NubiaCard(
+            key: Key('lab_work_order_${order.id}'),
+            backgroundColor: isOverdue(order, now)
+                ? Theme.of(context).extension<NubiaTokens>()!.dangerBg
+                : null,
+            borderColor:
+                isOverdue(order, now) ? NubiaColors.dangerBorder : null,
+            child: isOverdue(order, now)
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _LabWorkOrderInfo(
+                        order: order,
+                        now: now,
+                        margin: marginByOrderId[order.id],
+                      ),
+                      if (order.relaunchedAt != null) ...[
+                        const SizedBox(height: 8),
+                        _RelaunchedAtNote(
+                          orderId: order.id,
+                          relaunchedAt: order.relaunchedAt!,
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      NubiaButton(
+                        key: Key('lab_work_order_relaunch_${order.id}'),
+                        label: 'Relancer le labo',
+                        icon: Icons.call,
+                        isLoading: updatingId == order.id,
+                        onPressed: updatingId == order.id
+                            ? null
+                            : () => onRelaunchLab(order),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _LabWorkOrderInfo(
+                        order: order,
+                        now: now,
+                        margin: marginByOrderId[order.id],
+                      ),
+                      if (_remainingExpeditionStatuses(order.status)
+                          .isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _ExpeditionStatusChips(
+                          order: order,
+                          updatingId: updatingId,
+                          onSelect: onSelectStatus,
+                        ),
+                      ],
+                      if (_columnOf(order.status) != _kStatusOrder.last) ...[
+                        const SizedBox(height: 12),
+                        FilledButton.tonal(
+                          key: Key('lab_work_order_advance_${order.id}'),
+                          onPressed: updatingId == order.id
+                              ? null
+                              : () => onAdvance(order),
+                          child: updatingId == order.id
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2),
+                                )
+                              : Text(
+                                  _kStatusTransitionLabels[
+                                          _columnOf(order.status)] ??
+                                      'Avancer',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        ),
+      if (status == _kStatusOrder.last)
+        const Padding(
+          key: Key('lab_work_column_fitted_archive_note'),
+          padding: EdgeInsets.only(top: 4, bottom: 12),
+          child: _LabWorkArchiveNote(),
+        ),
+    ];
 
     return Column(
       key: Key('lab_work_column_$status'),
@@ -641,103 +774,13 @@ class _LabWorkStatusColumn extends StatelessWidget {
             ],
           ),
         ),
-        Expanded(
-          child: ListView(
-            children: [
-              for (final order in orders)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: NubiaCard(
-                    key: Key('lab_work_order_${order.id}'),
-                    backgroundColor: isOverdue(order, now)
-                        ? Theme.of(context).extension<NubiaTokens>()!.dangerBg
-                        : null,
-                    borderColor: isOverdue(order, now)
-                        ? NubiaColors.dangerBorder
-                        : null,
-                    child: isOverdue(order, now)
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _LabWorkOrderInfo(
-                                order: order,
-                                now: now,
-                                margin: marginByOrderId[order.id],
-                              ),
-                              if (order.relaunchedAt != null) ...[
-                                const SizedBox(height: 8),
-                                _RelaunchedAtNote(
-                                  orderId: order.id,
-                                  relaunchedAt: order.relaunchedAt!,
-                                ),
-                              ],
-                              const SizedBox(height: 12),
-                              NubiaButton(
-                                key: Key(
-                                    'lab_work_order_relaunch_${order.id}'),
-                                label: 'Relancer le labo',
-                                icon: Icons.call,
-                                isLoading: updatingId == order.id,
-                                onPressed: updatingId == order.id
-                                    ? null
-                                    : () => onRelaunchLab(order),
-                              ),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _LabWorkOrderInfo(
-                                order: order,
-                                now: now,
-                                margin: marginByOrderId[order.id],
-                              ),
-                              if (_remainingExpeditionStatuses(order.status)
-                                  .isNotEmpty) ...[
-                                const SizedBox(height: 12),
-                                _ExpeditionStatusChips(
-                                  order: order,
-                                  updatingId: updatingId,
-                                  onSelect: onSelectStatus,
-                                ),
-                              ],
-                              if (_columnOf(order.status) !=
-                                  _kStatusOrder.last) ...[
-                                const SizedBox(height: 12),
-                                FilledButton.tonal(
-                                  key: Key(
-                                      'lab_work_order_advance_${order.id}'),
-                                  onPressed: updatingId == order.id
-                                      ? null
-                                      : () => onAdvance(order),
-                                  child: updatingId == order.id
-                                      ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                              strokeWidth: 2),
-                                        )
-                                      : Text(
-                                          _kStatusTransitionLabels[
-                                                  _columnOf(order.status)] ??
-                                              'Avancer',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                ),
-                              ],
-                            ],
-                          ),
-                  ),
-                ),
-              if (status == _kStatusOrder.last)
-                const Padding(
-                  key: Key('lab_work_column_fitted_archive_note'),
-                  padding: EdgeInsets.only(top: 4, bottom: 12),
-                  child: _LabWorkArchiveNote(),
-                ),
-            ],
+        if (scrollable)
+          Expanded(child: ListView(children: listChildren))
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: listChildren,
           ),
-        ),
       ],
     );
   }
