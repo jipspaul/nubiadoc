@@ -13315,3 +13315,42 @@ et secrétaire reçoivent `403` **avant** toute validation. À reprendre si un c
 devient disponible.
 
 _(relevé 2026-11-30T14:05:00Z — R192, addendum)_
+
+### R192 — bilan de clôture (totaux finaux après la dernière vague)
+
+**Couverture finale** : **95 écrans-viewports distincts**, 5/5 apps + tunnel SSR, aux deux viewports
+(390×844 et 1280×800) · **2 579 contrôles inventoriés / 941 activés et jugés** ·
+**701 OK · 0 CASSÉ · 0 MORT confirmé** (23 verdicts bruts, tous réfutés par contre-épreuve
+documentée) · **15 DÉSACTIVÉ tous prouvés légitimes** · 202 non reconstruits après défilement
+(`AUTRE`, majoritairement les bandes à défilement horizontal des vues 390 px) ·
+**9 écrans design-v2** · **12/12 lignes cross-app** · **376/376 routes déclarées citées** ·
+**176 captures**.
+
+**5 des 10 findings ont été corrigés et mergés pendant la ronde. Distinction importante — mergé ≠ déployé :**
+
+| # | mergé | vérifié EN LIVE à la clôture |
+|---|---|---|
+| #8762 | `38514b738` | ✅ **déployé** — `complete` rend `next_item_id: null`, la clôture réussit quand même |
+| #8766 | `c598d8d59` | ✅ **déployé** — 100 car. → 200, 101 → 422, 200 000 → 422 |
+| #8769 | `9172a7c29` | ✅ **déployé** (au 2ᵉ passage) — NUL dans `product_reference` → **422**, après avoir encore rendu 500 ~30 min plus tôt |
+| #8770 | `85833cb60` | ✅ **déployé** — « Toujours activé » sur les 2 rangées + rangée « Suivi de visite à domicile » ajoutée |
+| #8774 | `74ca53f59` | ⏳ **mergé mais PAS ENCORE DÉPLOYÉ** — le live rend toujours le **même chevauchement de 151 × 19 px** |
+
+**Les 4 findings restants (tous P1) sont encore reproductibles en live à la clôture** :
+`#8765` (PATCH dependents NUL → 500), `#8768` (visit-requests `address` NUL → 500),
+`#8773` (pharmacy reject `reason` NUL → 500), plus `#8776` (P2, `lab_name` sans borne → 201 à
+200 000 car.) et `#8764` (P2, puces Spotlight en `role=switch`, re-confirmé sur praticien).
+
+**Nettoyage de l'environnement effectué** (pour ne pas léguer de pollution aux rondes suivantes) :
+demande de visite à 100 000 caractères d'adresse **annulée** (elle était `offered` et aurait enseveli
+l'écran « Offres » de l'infirmière) ; les 2 entrées de salle d'attente bloquées `in_consultation`
+depuis 6 h (R191 et la mienne) **clôturées** via leur consultation — la salle d'attente repasse de
+3 à 1 entrée, et « Appeler suivant » redevient activable. La dernière entrée appartient à
+Dr Claire Lefèvre : `403` pour Hugo Marin — **cloisonnement correct**, hors de ma portée.
+
+**PRIORITÉ 2 — les deux branches du flux ordonnance sont couvertes** : patient-initiée
+(`/account/prescriptions/:id/order`, déjà au registre) **et** praticien-initiée
+(`POST /cabinet/prescriptions/:id/send {pharmacy_id}` → 201, reçue côté officine en `received`
+avec PII minimisée « Marc D. », double envoi → `409 already_ordered`).
+
+_(relevé 2026-11-30T14:30:00Z — R192, bilan de clôture)_

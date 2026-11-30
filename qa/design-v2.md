@@ -4167,3 +4167,32 @@ d'intervention` et `Référencement dans l'annuaire`, chacun avec son libellé e
 de token relevé.
 
 _(relevé 2026-11-30T13:45:00Z — R192)_
+
+### R192 — 9ᵉ écran comparé (fin de ronde) : `Pharmacie Delivrance v2.html`
+
+| app | écran/route | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|
+| pharmacie | `/orders/:id` (volet de délivrance) | `Pharmacie Delivrance v2.html` | **conforme — mécanique prouvée** | — | 2026-11-30T14:15:00Z |
+
+Correspondance élément par élément entre la maquette et le relevé live
+(`qa/screenshots/pharmacie/R192-j2-1-detail.png`) :
+
+| maquette | live |
+|---|---|
+| Nom patient + `CMD-xxxx` + pastille de statut | « Marc D. » + pastille « En préparation » |
+| Stepper `Reçue ✓ · Préparation · Prête · Retirée` | identique, étape 2 active, 3 et 4 grisées |
+| `Ordonnance — 3 lignes` + `Voir l'original` | « Ordonnance — 1 ligne » + « Voir l'original » |
+| `PRESCRIPTEUR / RPPS / PRESCRITE LE / VALABLE JUSQU'AU` | `Dr Hugo Marin / 10100000001 / 31 oct. 2026 / 31 janv. 2027` |
+| lignes de l'ordonnance détaillées | `QA R165 course ordo · 1, 1j · Substituable`, avec sa case « préparée » |
+
+**Mécanique prescrite, vérifiée en l'exécutant** : les lignes de l'ordonnance sont bien visibles et
+la délivrance est **gardée par la préparation** — « Marquer prête » reste grisé tant que
+« 0 sur 1 préparées », et le même geste depuis la file rend `409 items_not_prepared` que l'app
+traduit en « 0 sur 1 lignes préparées — ouvrez le détail pour les cocher. »
+Le volet de scan compare bien la commande d'origine au token
+(`409 pickup_order_mismatch` sur `expected_order_id` erroné, sans effet de bord).
+
+**Total design-v2 de la ronde : 9 écrans comparés à LEUR maquette — 8 conformes, 1 divergent**
+(`Mesure de protection`, manque connu #8034, non redéposé).
+
+_(relevé 2026-11-30T14:15:00Z — R192)_
