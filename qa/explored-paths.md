@@ -76,11 +76,14 @@ front pour le détail.
 | **#8754** (P1) | #8755 (`f385a5aa1`) | **CORRIGÉ et DÉPLOYÉ.** Parcours UI rejoué : le corps émis est désormais `{"practitioner_id":"…","starts_at":"2026-11-30T08:00:00.000Z","ends_at":"…Z","status":"open"}` — `status` au lieu de `is_available`, **et les deux bornes en UTC**. La réponse n'est plus `422 validation_error` mais `409 slot_taken`, c'est-à-dire un refus **métier** légitime (la plage par défaut du dialogue est déjà occupée). Contre-épreuve : le **même corps** sur une plage libre rend `201`, et le `PATCH` corrigé rend `200`. Le correctif a aussi retiré `practitioner_id` du `PATCH`, que `PatchSlotBody` n'accepte pas — bonne prise du fixer. |
 | **#8756** (P2) | #8757 (`f8350c58e`) | **CORRIGÉ et DÉPLOYÉ.** `limit=3` → **3**, `limit=7` → **7**. Bornes saines : `limit=0` et `limit=-1` → **1** (clamp bas), `limit=99999` → les 67 (clamp haut), `limit=` vide et `limit=abc` → **400 bad_request**. |
 | **#8758** (P2) | #8759 (`49063a836`) | **CORRIGÉ et DÉPLOYÉ** (déploiement observé en direct à 07:59:55Z, entre deux sondes espacées de 55 s). Vérification complète : `languages=ZZZ`, `FR`, `zz` → **`400 invalid_languages_filter`** avec le vocabulaire nommé (« `languages` doit être l'une des valeurs : fr, en, es, de, it… ») ; **`fr,ZZZ` → 400 aussi**, donc la validation est bien faite **par élément** après le `split(',')` comme recommandé dans l'issue ; la chaîne vide reste un non-filtre (`200`, 17 résultats) ; les valeurs valides sont intactes (`fr` → 16, `en` → 13, `fr,en` → 16). Le **jumeau `/search/slots`** est corrigé lui aussi. Non-régression vérifiée sur `sector`, `available`, `sort`, `teleconsult`. |
-| **#8760** (P2) | — | déposé en fin de ronde, pas encore de correctif (ouvert à la clôture). |
+| **#8760** (P2) | #8761 (`472753ca0`) | **CORRIGÉ** — le mapping `409 slot_taken` → « Ce praticien a déjà un créneau sur cette plage horaire. » est en place sur **`create` ET `update`** (le correctif lit le `code` du corps, plus seulement le `statusCode`). **Confirmation UI impossible à la clôture** : le dialogue s'ouvre par défaut sur « aujourd'hui 09:00 », heure désormais **passée**, si bien que le serveur rend `422 start_at_not_future` et non plus `409`. Limite de vérification assumée, versée en commentaire sur l'issue — avec la remarque que `start_at_not_future` reste, lui, aplati en « Impossible de créer le créneau. » (suggestion d'étendre le même `switch` plutôt que d'ouvrir une 5ᵉ issue). |
 
-> **Bilan des correctifs : 3 des 4 findings de la ronde ont été corrigés ET déployés avant la
-> clôture** (#8754, #8756, #8758), chacun re-vérifié en live ici — dont #8754 par un **rejeu complet
-> du parcours UI**, pas seulement en curl. Seul #8760, déposé en dernier, reste ouvert.
+> **Bilan des correctifs : les 4 findings de la ronde ont reçu un correctif mergé avant la clôture**,
+> et **3 sont vérifiés déployés en live** (#8754 par un **rejeu complet du parcours UI**, #8756 et
+> #8758 en curl — #8758 avec son déploiement observé *en direct* à 07:59:55Z). Le 4ᵉ (#8760) a un
+> correctif **juste à la lecture du diff** mais que je n'ai **pas pu confirmer par l'UI** : la dérive
+> de l'heure a fait basculer le cas de test de `409 slot_taken` vers `422 start_at_not_future`.
+> Cette limite est écrite telle quelle dans l'issue plutôt que maquillée en succès.
 
 ### Observation versée à une issue existante plutôt que déposée en double
 `praticien /register-pro` (écran public, jamais audité jusqu'ici) propose **9 spécialités codées en
