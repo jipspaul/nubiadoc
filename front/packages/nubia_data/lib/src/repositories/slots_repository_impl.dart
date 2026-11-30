@@ -63,12 +63,21 @@ class SlotsRepositoryImpl implements SlotsRepository {
       final dto = await _api.create(slot);
       return Right(dto.toDomain());
     } on DioException catch (e) {
-      if (e.response?.statusCode == 401) {
+      final statusCode = e.response?.statusCode;
+      final apiCode = e.response?.data is Map
+          ? (e.response!.data as Map)['code'] as String?
+          : null;
+      if (statusCode == 409 && apiCode == 'slot_taken') {
+        return const Left(ValidationFailure(
+          message: 'Ce praticien a déjà un créneau sur cette plage horaire.',
+        ));
+      }
+      if (statusCode == 401) {
         return const Left(UnauthorizedFailure());
       }
       return Left(ServerFailure(
         message: 'Impossible de créer le créneau.',
-        statusCode: e.response?.statusCode,
+        statusCode: statusCode,
       ));
     } catch (e) {
       return const Left(ParseFailure());
@@ -81,15 +90,24 @@ class SlotsRepositoryImpl implements SlotsRepository {
       final dto = await _api.update(slot);
       return Right(dto.toDomain());
     } on DioException catch (e) {
-      if (e.response?.statusCode == 404) {
+      final statusCode = e.response?.statusCode;
+      final apiCode = e.response?.data is Map
+          ? (e.response!.data as Map)['code'] as String?
+          : null;
+      if (statusCode == 404) {
         return const Left(NotFoundFailure('Créneau introuvable.'));
       }
-      if (e.response?.statusCode == 401) {
+      if (statusCode == 409 && apiCode == 'slot_taken') {
+        return const Left(ValidationFailure(
+          message: 'Ce praticien a déjà un créneau sur cette plage horaire.',
+        ));
+      }
+      if (statusCode == 401) {
         return const Left(UnauthorizedFailure());
       }
       return Left(ServerFailure(
         message: 'Impossible de mettre à jour le créneau.',
-        statusCode: e.response?.statusCode,
+        statusCode: statusCode,
       ));
     } catch (e) {
       return const Left(ParseFailure());
