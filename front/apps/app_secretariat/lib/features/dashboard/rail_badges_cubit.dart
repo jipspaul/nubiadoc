@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:nubia_core/nubia_core.dart';
@@ -50,12 +52,27 @@ class RailBadgesCubit extends Cubit<RailBadgesState>
         _listWaitingList = listWaitingList,
         _listQuotes = listQuotes,
         _listConversations = listConversations,
-        super(const RailBadgesState());
+        super(const RailBadgesState()) {
+    // #8747 : ce cubit vit pour toute la session (il enveloppe le
+    // `StatefulShellRoute`, cf. `SecretariatShell`) — son seul `load()`
+    // appelé à la création (`dashboard_page.dart`) le figeait dès qu'une
+    // action changeait l'état serveur (ex. `call-next` en salle d'attente) :
+    // rien ne redéclenchait le rechargement, même en changeant de route.
+    // Même filet que `ProNotificationsCubit` (polling best-effort).
+    _pollTimer = Timer.periodic(_pollInterval, (_) => load());
+  }
+
+  /// Best-effort, pas temps réel — même ordre de grandeur que les autres
+  /// compteurs du rail secrétariat, en plus court que le poll des
+  /// notifications (60 s) car ces compteurs pilotent une action immédiate
+  /// (« Appeler », « Prévenir ») plutôt qu'une simple cloche.
+  static const _pollInterval = Duration(seconds: 30);
 
   final ListWaitingRoomUseCase _listWaitingRoom;
   final ListWaitingListUseCase _listWaitingList;
   final ListCabinetQuotesUseCase _listQuotes;
   final ListCabinetConversationsUseCase _listConversations;
+  Timer? _pollTimer;
 
   Future<void> load() async {
     final now = DateTime.now();
@@ -117,5 +134,11 @@ class RailBadgesCubit extends Cubit<RailBadgesState>
       // Best-effort : les badges sont secondaires, une erreur inattendue les
       // laisse à 0 (état initial) plutôt que de casser le tableau de bord.
     }
+  }
+
+  @override
+  Future<void> close() {
+    _pollTimer?.cancel();
+    return super.close();
   }
 }
