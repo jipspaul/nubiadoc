@@ -75,8 +75,23 @@ front pour le détail.
 |---|---|---|
 | **#8754** (P1) | #8755 (`f385a5aa1`) | **CORRIGÉ et DÉPLOYÉ.** Parcours UI rejoué : le corps émis est désormais `{"practitioner_id":"…","starts_at":"2026-11-30T08:00:00.000Z","ends_at":"…Z","status":"open"}` — `status` au lieu de `is_available`, **et les deux bornes en UTC**. La réponse n'est plus `422 validation_error` mais `409 slot_taken`, c'est-à-dire un refus **métier** légitime (la plage par défaut du dialogue est déjà occupée). Contre-épreuve : le **même corps** sur une plage libre rend `201`, et le `PATCH` corrigé rend `200`. Le correctif a aussi retiré `practitioner_id` du `PATCH`, que `PatchSlotBody` n'accepte pas — bonne prise du fixer. |
 | **#8756** (P2) | #8757 (`f8350c58e`) | **CORRIGÉ et DÉPLOYÉ.** `limit=3` → **3**, `limit=7` → **7**. Bornes saines : `limit=0` et `limit=-1` → **1** (clamp bas), `limit=99999` → les 67 (clamp haut), `limit=` vide et `limit=abc` → **400 bad_request**. |
-| **#8758** (P2) | `32c8c0e47` (branche, **non mergée**) | **NON déployé** à l'heure de la clôture — `languages=ZZZ` rend toujours `200` avec `data:[]`. À re-vérifier à la ronde suivante. |
-| **#8760** (P2) | — | déposé en fin de ronde, pas encore de correctif. |
+| **#8758** (P2) | #8759 (`49063a836`) | **CORRIGÉ et DÉPLOYÉ** (déploiement observé en direct à 07:59:55Z, entre deux sondes espacées de 55 s). Vérification complète : `languages=ZZZ`, `FR`, `zz` → **`400 invalid_languages_filter`** avec le vocabulaire nommé (« `languages` doit être l'une des valeurs : fr, en, es, de, it… ») ; **`fr,ZZZ` → 400 aussi**, donc la validation est bien faite **par élément** après le `split(',')` comme recommandé dans l'issue ; la chaîne vide reste un non-filtre (`200`, 17 résultats) ; les valeurs valides sont intactes (`fr` → 16, `en` → 13, `fr,en` → 16). Le **jumeau `/search/slots`** est corrigé lui aussi. Non-régression vérifiée sur `sector`, `available`, `sort`, `teleconsult`. |
+| **#8760** (P2) | — | déposé en fin de ronde, pas encore de correctif (ouvert à la clôture). |
+
+> **Bilan des correctifs : 3 des 4 findings de la ronde ont été corrigés ET déployés avant la
+> clôture** (#8754, #8756, #8758), chacun re-vérifié en live ici — dont #8754 par un **rejeu complet
+> du parcours UI**, pas seulement en curl. Seul #8760, déposé en dernier, reste ouvert.
+
+### Observation versée à une issue existante plutôt que déposée en double
+`praticien /register-pro` (écran public, jamais audité jusqu'ici) propose **9 spécialités codées en
+dur** (`pro_register_page.dart:12-21`, **0 appel** à `/v1/specialties`) alors que le catalogue
+serveur n'en compte que **3** : 7 des 9 choix n'existent pas côté catalogue, et **`Omnipratique` —
+la plus courante — est absente du formulaire**. `pro_register` n'exige que « non vide »
+(`auth/mod.rs:1432`) puis écrit en **texte libre** dans `cabinet.specialite` / `practitioner.specialite`
+(`:1550-1590`), tandis que l'annuaire lit une **autre** colonne (`specialty_id`, `:4153-4157`).
+C'est **l'amont** de l'issue ouverte **#7888** (« le même praticien a deux spécialités ») : versé en
+**commentaire** sur #7888 plutôt qu'en issue séparée, pour ne pas dupliquer une cause racine déjà
+suivie.
 
 ### Ce qui reste à couvrir en priorité à la ronde suivante
 - Rejouer la sonde de concurrence `checkin` sur un RDV **`confirmed`** (cette ronde l'a mesurée sur un RDV `requested` : les 5 `409` sont la garde de statut, pas une preuve de sérialisation).
