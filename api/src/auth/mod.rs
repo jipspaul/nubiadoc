@@ -5393,14 +5393,13 @@ pub async fn patch_account_dependent(
         }
     }
 
-    if body
-        .first_name
-        .as_deref()
-        .is_some_and(|s| s.trim().is_empty())
-        || body
-            .last_name
-            .as_deref()
-            .is_some_and(|s| s.trim().is_empty())
+    // #8766 : même borne que POST (:5129-5130) — un prénom/nom vide OU au-delà
+    // de 100 caractères (unités `chars()`, pas octets) est rejeté, pas
+    // seulement le vide : une borne posée à la création n'a aucun effet si
+    // la mise à jour la contourne.
+    let too_long = |s: &str| s.trim().is_empty() || s.chars().count() > 100;
+    if body.first_name.as_deref().is_some_and(too_long)
+        || body.last_name.as_deref().is_some_and(too_long)
     {
         return Err(AppError::ValidationError);
     }
