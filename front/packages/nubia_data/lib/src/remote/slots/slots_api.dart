@@ -36,9 +36,9 @@ class SlotsApi {
       '/cabinet/slots',
       data: {
         'practitioner_id': slot.practitionerId,
-        'starts_at': slot.startsAt.toIso8601String(),
-        'ends_at': slot.endsAt.toIso8601String(),
-        'is_available': slot.isAvailable,
+        'starts_at': slot.startsAt.toUtc().toIso8601String(),
+        'ends_at': slot.endsAt.toUtc().toIso8601String(),
+        'status': slot.isAvailable ? 'open' : 'blocked',
       },
     );
     return SlotDto.fromJson(response.data!);
@@ -48,10 +48,9 @@ class SlotsApi {
     final response = await _dio.patch<Map<String, dynamic>>(
       '/cabinet/slots/${slot.id}',
       data: {
-        'practitioner_id': slot.practitionerId,
-        'starts_at': slot.startsAt.toIso8601String(),
-        'ends_at': slot.endsAt.toIso8601String(),
-        'is_available': slot.isAvailable,
+        'starts_at': slot.startsAt.toUtc().toIso8601String(),
+        'ends_at': slot.endsAt.toUtc().toIso8601String(),
+        'status': slot.isAvailable ? 'open' : 'blocked',
       },
     );
     return SlotDto.fromJson(response.data!);
