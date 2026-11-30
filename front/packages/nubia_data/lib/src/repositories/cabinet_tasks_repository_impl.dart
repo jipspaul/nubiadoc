@@ -58,7 +58,10 @@ class CabinetTasksRepositoryImpl implements CabinetTasksRepository {
         return const Left(NotFoundFailure());
       }
       if (e.response?.statusCode == 422) {
-        return const Left(ValidationFailure(message: 'Tâche invalide.'));
+        return const Left(ValidationFailure(
+          message:
+              'Titre invalide : il est obligatoire et limité à 200 caractères.',
+        ));
       }
       return Left(ServerFailure(
         message: 'Impossible de créer la tâche.',
@@ -94,7 +97,10 @@ class CabinetTasksRepositoryImpl implements CabinetTasksRepository {
         return const Left(NotFoundFailure());
       }
       if (e.response?.statusCode == 422) {
-        return const Left(ValidationFailure(message: 'Tâche invalide.'));
+        return const Left(ValidationFailure(
+          message:
+              'Titre invalide : il est obligatoire et limité à 200 caractères.',
+        ));
       }
       return Left(ServerFailure(
         message: 'Impossible de créer la tâche.',
