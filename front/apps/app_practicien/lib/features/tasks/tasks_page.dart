@@ -195,6 +195,11 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
   Member? _assignee;
   List<Member> _members = const [];
   bool _loadingMembers = true;
+  // Un double-clic sur « Créer » déclenchait deux TasksCreateRequested avant
+  // que le pop() du premier clic ne démonte le dialogue (#8746) : ce flag
+  // local, posé de façon synchrone au premier clic, coupe le second avant
+  // même que l'état `actionInProgress` du bloc n'ait pu se propager.
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -222,7 +227,7 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final canCreate = _titleCtrl.text.trim().isNotEmpty;
+    final canCreate = !_submitting && _titleCtrl.text.trim().isNotEmpty;
     return AlertDialog(
       title: const Text('Nouvelle tâche'),
       content: SingleChildScrollView(
@@ -296,6 +301,13 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
           key: const Key('task_create_confirm'),
           onPressed: canCreate
               ? () {
+                  // Deux clics peuvent arriver avant le moindre repaint (cas
+                  // adversarial #8746) : `canCreate` seul ne suffit pas à
+                  // désactiver le bouton pour le second, car c'est la même
+                  // closure déjà construite qui serait rappelée. Le check
+                  // *dans* la closure, synchrone, est la seule garde fiable.
+                  if (_submitting) return;
+                  setState(() => _submitting = true);
                   final due = _dueDate;
                   context.read<TasksBloc>().add(TasksCreateRequested(
                         title: _titleCtrl.text.trim(),
