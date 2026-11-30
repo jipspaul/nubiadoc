@@ -205,6 +205,13 @@ pub(crate) enum AppError {
     /// comme une valeur d'appel invalide, et rendait silencieusement
     /// `data: []` + `page.total: 0` au lieu d'un 400 (#8724).
     InvalidTypeFilter,
+    /// `?filter=` hors de `clinical::VALID_PATIENT_FILTERS` sur
+    /// `GET /v1/cabinet/patients` — même lacune que `InvalidTypeFilter`
+    /// (#8724) : le bras `_` attrape-tout de `filter_clause` retombait sur
+    /// `""` (aucune clause SQL), indiscernable de `None`, et rendait
+    /// silencieusement la liste COMPLÈTE non filtrée au lieu d'un 400
+    /// (#8749).
+    InvalidPatientFilter,
     /// `PATCH /v1/cabinet/quotes/:id` sur un devis déjà signé — remonte le
     /// trigger `enforce_quote_immutable` (migration 0051, SQLSTATE `P0001`)
     /// en `409 quote_locked` (contrat documenté doc12 §16, #4065).
@@ -711,6 +718,14 @@ impl IntoResponse for AppError {
                 Json(json!({
                     "code": "invalid_type_filter",
                     "message": "`type` doit être l'une des valeurs : appointment, document, payment.",
+                })),
+            )
+                .into_response(),
+            AppError::InvalidPatientFilter => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "code": "invalid_filter",
+                    "message": "`filter` doit être l'une des valeurs : in_treatment, to_review.",
                 })),
             )
                 .into_response(),

@@ -97,6 +97,11 @@ pub struct ListPatientsResponse {
     pub page: PageInfo,
 }
 
+/// Vocabulaire fermé de `?filter=` (#8749) — mêmes 2 valeurs documentées par
+/// `ListPatientsQuery::filter`. Validée en amont de la requête, même
+/// convention que `notifications::VALID_NOTIFICATION_TYPES` (#8724).
+const VALID_PATIENT_FILTERS: [&str; 2] = ["in_treatment", "to_review"];
+
 fn encode_cursor(created_at: chrono::DateTime<chrono::Utc>, id: Uuid) -> String {
     format!("{}|{}", created_at.timestamp_micros(), id)
 }
@@ -140,6 +145,17 @@ pub async fn list_cabinet_patients(
 
     // %q% search — ILIKE wildcards on user input are acceptable (parameterised query).
     let search_pattern = params.q.as_deref().map(|q| format!("%{}%", q));
+
+    // `?filter=` (#8749) : valeur hors des 2 valeurs connues → `400
+    // invalid_filter`, même convention que `?type=` (notifications.rs,
+    // #8724) — avant ce fix, le bras `_` attrape-tout ci-dessous retombait
+    // sur `""` (aucune clause SQL), indiscernable de `None`, et une faute de
+    // frappe rendait silencieusement la liste COMPLÈTE non filtrée.
+    if let Some(ref f) = params.filter {
+        if !VALID_PATIENT_FILTERS.contains(&f.as_str()) {
+            return Err(AppError::InvalidPatientFilter);
+        }
+    }
 
     // Filtre statut : in_treatment = plan de traitement en cours ;
     // to_review = note clinique non validée (R.4127-72, praticien uniquement en pratique).
