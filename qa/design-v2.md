@@ -4196,3 +4196,78 @@ Le volet de scan compare bien la commande d'origine au token
 (`Mesure de protection`, manque connu #8034, non redéposé).
 
 _(relevé 2026-11-30T14:15:00Z — R192)_
+
+---
+
+## R193 — 2026-11-30 — 6 écrans comparés à LEUR maquette (quota 5 : atteint)
+
+Méthode : maquette ouverte dans le MÊME navigateur (`file:///workspace/nubiadoc-qa/design/mockups/v2/<f>`),
+MÊME viewport, capture des deux, comparaison côte à côte — **rendu ET mécanique**, la mécanique
+étant *exécutée*, pas supposée. Rotation : écrans dont la maquette n'avait jamais été ouverte en
+comparaison directe (`Praticien Ordonnance v2`, `Pharmacie Devis et Stock v2`,
+`Pharmacie Messagerie v2`, `Praticien Tableau de bord v2`) + les 2 désignés par l'Étape 1bis.
+
+| app | écran/route | viewport | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|---|
+| praticien | `/ordonnances/new?patientId=…` (composition) | 1280×800 | `Praticien Ordonnance v2.html` | **conforme — mécanique exécutée** | aucune | 2026-11-30T19:30:00Z |
+| praticien | `/` (Tableau de bord) | 1280×800 | `Praticien Tableau de bord v2.html` | **conforme — mécanique exécutée** | réserve non déposée : la maquette place le hero en TÊTE, le live l'affiche sous « Tâches » + la bande de 4 KPI. Tous les composants prescrits sont présents. | 2026-11-30T19:30:00Z |
+| praticien | `/waiting-room` | 1280×800 | `Praticien Salle d'attente v2.html` | **DIVERGENT → #8782** | le hero « Prochain patient à appeler » ne porte **aucune alerte clinique** (la maquette montre `Allergie pénicilline`) — jumeau non corrigé de #7962 | 2026-11-30T19:30:00Z |
+| pharmacie | `/devis` | 1280×800 | `Pharmacie Devis et Stock v2.html` | **conforme — mécanique exécutée** | aucune | 2026-11-30T19:30:00Z |
+| pharmacie | `/messages` | 1280×800 | `Pharmacie Messagerie v2.html` | **conforme — mécanique exécutée** | aucune | 2026-11-30T19:30:00Z |
+| patient | `/appointments` (réservation) | 390×844 | `Patient Réservation v2.html` | **conforme — mécanique exécutée** | aucune | 2026-11-30T19:30:00Z |
+
+### Mécaniques réellement exécutées (le point qu'on ratait)
+
+**`Praticien Ordonnance v2` — composition.** La maquette décrit « Partir d'un modèle » → lignes de
+médicament → « Aperçu de l'ordonnance » à droite → « Signer l'ordonnance ». Exécuté : à l'ouverture
+l'aperçu dit « Ajoutez un médicament pour voir l'ordonnance. » et **« Créer l'ordonnance » est
+`aria-disabled=true`** ; après clic sur le modèle « Antibioprophylaxie amoxicilline (avulsion à
+risque) », l'aperçu se remplit — « Amoxicilline 2 g / Prise unique 1h avant le geste » — et le
+bouton **passe à actif**. La désactivation initiale est donc **prouvée légitime**, pas un bug.
+Colonnes présentes : encart allergies à gauche, composition au centre, aperçu à droite.
+
+**`Praticien Tableau de bord v2` — hero « Patient suivant ».** Absent au premier passage : la file
+du praticien était vide. **Différence d'ÉTAT, pas de structure** — prouvé en amenant un patient en
+salle d'attente (slot → RDV → confirm → check-in), après quoi le hero apparaît avec **exactement**
+les composants de la maquette : « Patient suivant · en salle d'attente depuis 0 min », « MD Marc
+Dubois », « 20:20 / 30 min prévues » (= 19:20 UTC +1h, fuseau correct), les **3 pastilles**
+`Allergie pénicilline` (rouge) · `Plan en cours · 450,00 €` · `Dernière visite 30/11`, et les 2 CTA
+« Démarrer la consultation » / « Ouvrir le dossier ».
+
+**`Pharmacie Devis et Stock v2`.** (1) Clic sur une ligne de devis → le **volet de détail droit**
+s'ouvre (73 → 97 nœuds) et porte `Articles`, `Total`, `Suivi`, « Devis créé », « Envoyé au
+patient », « Réponse du patient » — la timeline SUIVI de la maquette. (2) Les **actions dépendent
+de l'état**, comme prescrit : filtre « Brouillons 15 » → l'action devient **« Envoyer »** ; filtre
+« Envoyés 14 » → **« Relancer »** ; sur un accepté → « Préparer ». KPI et puces conformes
+(`266 devis actifs / 14 en attente / 15 brouillons / 1 007 401,50 € accepté`).
+
+**`Pharmacie Messagerie v2`.** Clic sur la conversation → fil ouvert (`GET
+/v1/pharmacy/conversations/:id/messages` 200) et **tous** les éléments prescrits présents :
+« Ouvrir la commande », colonne contexte `Nom` / `Téléphone` / `Pharmacie` / `Commandes` /
+`Horaires` (`Ouverture`, `Actuellement`), bandeau de cloisonnement, et les **3 réponses rapides**
+« Nous fermons à 19h30 » / « Votre commande est prête » / « Joindre la commande » + « Envoyer ».
+⚠️ piège : le `group` conteneur de la liste (344×588) a le même libellé que le `button` de la
+ligne (344×90) ; cliquer le centre du groupe tombe dans le vide sous l'unique conversation.
+
+**`Patient Réservation v2`.** Les créneaux sont bien **cliquables directement depuis la carte
+praticien** (`09:00`, `09:30`, `10:00`, plusieurs jours) ; le clic mène à
+`/appointments/slots?providerId=…&slotId=…` et émet **`POST /v1/slots/:id/hold`** (réservation
+temporaire, anti double-booking). L'écran suivant rend le sélecteur de jours
+(`MAR 1 · 14 dispo` / `MER 2 · 15 dispo` / `JEU 3 · 15 dispo` / `VEN 4 · 6 dispo`) et la grille
+horaire complète. Parcours mené jusqu'au bout : motif → **`POST /v1/bookings` 201**.
+
+**Palette.** Couleurs partagées live/maquette : 4–5/10 sur tous les écrans, l'écart venant des
+données de démonstration (noms, montants) et des ligatures d'icônes Material rendues en TEXTE dans
+les maquettes HTML (`space_dashboard`, `chat_bubble`…) — **ce ne sont pas des divergences**. Les
+tokens relevés sur le live sont bien ceux de `01-tokens.md` : `#fafaf9` (n-50), `#ffffff`,
+`#1c1917` (text/primary), `#047857` (brand/700), `#ecfdf5` (brand/50), `#e7e5e4` (border).
+
+### Note de méthode — le diff de texte maquette↔live est trop bruyant
+
+Comparer les chaînes visibles de la maquette à l'arbre Semantics du live produit ~40 « absents »
+par écran dont **aucun** n'est une divergence : données de démo (`Julie Martin`, `CMD-4821`),
+ligatures d'icônes, et la légende de cadre (`App Pharmacie · PC 1440 × 860 — …`). Ce qui discrimine
+vraiment : (1) la **structure** lue sur les captures côte à côte, (2) la **mécanique exécutée**,
+(3) la palette de tokens. Le diff textuel n'est utile que pour repérer un composant *nommé* absent.
+
+_(relevé 2026-11-30T19:30:00Z — R193)_

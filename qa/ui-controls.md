@@ -14707,3 +14707,133 @@ l'écran.** Les deux seuls non observés sont **correctement conditionnels** :
   c'est-à-dire avec une visite active. Aucune visite en cours → absence correcte.
 
 _(relevé 2026-11-30T14:05:00Z — R192, addendum)_
+
+---
+## R193 — 2026-11-30 (ronde cross-rôle, 5/5 apps + tunnel SSR, 2 viewports)
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | non activés | last_check |
+|---|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 1280 | 10 | 9 | 9 | **0** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| infirmiere | `/` | 390 | 10 | 9 | 8 | **1** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| infirmiere | `/notification-preferences` | 390 | 3 | 3 | 3 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| patient | `/` | 1280 | 15 | 15 | 15 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| patient | `/documents` | 390 | 26 | 26 | 25 | **1** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| patient | `/financial` | 390 | 7 | 7 | 7 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| patient | `/home-care` | 390 | 14 | 14 | 14 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| patient | `/messaging` | 390 | 15 | 15 | 15 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| patient | `/notifications` | 390 | 16 | 16 | 16 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| patient | `/profile` | 390 | 15 | 15 | 14 | **0** (tous réfutés) | 0 | 1 | 0 | 2026-11-30T19:30:00Z |
+| patient | `/profile/dependents` | 390 | 15 | 15 | 15 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| patient | `/treatment-plans` | 390 | 7 | 7 | 7 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| pharmacie | `/` | 1280 | 23 | 22 | 22 | **0** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| pharmacie | `/` | 390 | 10 | 10 | 10 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| pharmacie | `/devis` | 1280 | 22 | 21 | 18 | **3** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| pharmacie | `/devis` | 390 | 6 | 6 | 6 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| pharmacie | `/stock` | 390 | 7 | 7 | 7 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| praticien | `/` | 1280 | 25 | 24 | 23 | **1** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| praticien | `/` | 390 | 5 | 5 | 5 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| praticien | `/devis` | 390 | 8 | 8 | 8 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| praticien | `/lab-work-orders` | 1280 | 29 | 28 | 23 | **5** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| praticien | `/lab-work-orders` | 390 | 8 | 8 | 3 | **5** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| praticien | `/ordonnances` | 1280 | 20 | 19 | 18 | **1** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| praticien | `/waiting-room` | 1280 | 22 | 21 | 19 | **0** (tous réfutés) | 0 | 2 | 1 | 2026-11-30T19:30:00Z |
+| praticien | `/waiting-room` | 390 | 9 | 9 | 7 | **0** (tous réfutés) | 0 | 2 | 0 | 2026-11-30T19:30:00Z |
+| secretariat | `/` | 1280 | 28 | 27 | 27 | **0** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| secretariat | `/` | 390 | 3 | 3 | 3 | **0** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| secretariat | `/devis` | 1280 | 36 | 35 | 30 | **5** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| secretariat | `/devis` | 390 | 10 | 10 | 9 | **1** (tous réfutés) | 0 | 0 | 0 | 2026-11-30T19:30:00Z |
+| secretariat | `/liste-attente` | 1280 | 22 | 21 | 20 | **1** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| secretariat | `/patients` | 1280 | 35 | 34 | 25 | **9** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| secretariat | `/salle-attente` | 1280 | 27 | 26 | 25 | **0** (tous réfutés) | 0 | 1 | 1 | 2026-11-30T19:30:00Z |
+| secretariat | `/salle-attente` | 390 | 5 | 5 | 4 | **0** (tous réfutés) | 0 | 1 | 0 | 2026-11-30T19:30:00Z |
+| secretariat | `/stock` | 1280 | 37 | 36 | 25 | **11** (tous réfutés) | 0 | 0 | 1 | 2026-11-30T19:30:00Z |
+| **TOTAL** | **34 écrans-viewports** | 390+1280 | **550** | **536** | **485** | **44 → 0 confirmé** | **0** | 7 | 14 | 2026-11-30T19:30:00Z |
+
+### Verdicts bruts « MORT » : 44 levés, **0 confirmé** — et pourquoi
+
+Comme en R192, **aucun** contrôle mort n'a survécu à la contre-épreuve. 42 des 44 ont été rejoués
+**individuellement** (isolément, attente 4,5 s, toutes les sondes d'effet armées) ; les 2 restants
+(`QD QAR173DBL01`, `QT QAR173 TestNom`, lignes patient du secrétariat) n'étaient plus localisables
+au rejeu — l'ordre de la liste change — mais **4 lignes patient strictement identiques** du même
+widget ont été prouvées OK, ce qui réfute la famille.
+
+Trois causes de faux « MORT », toutes corrigées dans le harnais cette ronde :
+
+1. **Attente trop courte.** 1 400 ms ne suffisent pas : `go_router` + repeinture CanvasKit
+   demandent ~2,5 s, et davantage sous charge. « Confirmations en attente » et « Messages non lus »
+   (tableau de bord praticien) sortaient MORTS alors qu'ils naviguent bien vers `/agenda` et
+   `/messages` (`pending_actions_card.dart:47,63`). Harnais porté à 2 800 ms, et **4 500 ms** en
+   contre-épreuve. **Corollaire opérationnel : ne jamais faire tourner plusieurs audits Chromium en
+   parallèle** — la contention a produit à elle seule ~30 des 44 faux verdicts.
+
+2. **Sonde de téléchargement absente.** `Exporter (CSV)` (secrétariat `/devis`, 1280 **et** 390)
+   sortait MORT : un export génère un **Blob côté client** — ni navigation, ni requête `/v1/`, ni
+   repeinture. En armant `page.on('download')` : `suivi_devis.csv` est bien téléchargé, contenu
+   vérifié (`N° de devis,Patient,Statut,Montant total (EUR),…` + `DEV-4000,Marc Dubois,À signer,40.00`).
+   *(6ᵉ famille de faux verdicts du registre, après les 5 de R192.)*
+
+3. **Contrôle déjà dans son état cible.** Un onglet actif, une puce de filtre cochée ou l'item de
+   nav de la route courante **ne doivent rien faire** au clic. Prouvé des deux côtés : depuis `/`,
+   « Tableau de bord » est inerte ; depuis `/agenda`, le même bouton ramène bien à `/`. Idem
+   « À venir (64) » / « Historique » (patient `/mes-rdv`), « Tous 266 » vs « Brouillons 15 »
+   (pharmacie `/devis`), et les 3 onglets infirmière. Le moteur lit désormais
+   `aria-selected`/`aria-checked` et classe ces cas en `OK — no-op légitime`.
+
+### Pièges de sondage rencontrés (à connaître pour les rondes suivantes)
+
+4. **Le `<canvas>` CanvasKit vit dans le SHADOW DOM de `<flt-glass-pane>`.**
+   `document.querySelectorAll('canvas').length` rend **0** sur une app parfaitement peinte : il faut
+   `document.querySelector('flt-glass-pane').shadowRoot.querySelectorAll('canvas')`. Au premier
+   passage, les 5 apps ont été déclarées « canvas vide » à tort.
+
+5. **Le ratio near-white ne vaut rien tel quel sur design-v2.** Le fond `n-50` est `#fafaf9`
+   (crème) : un écran de login **sain** affiche déjà `nearWhite = 0.978`, au-dessus du seuil 0,92
+   du brief. On compte désormais les **couleurs distinctes** (un écran peint en a 140–510 ; vide,
+   < 12) et les nœuds de `flt-scene`.
+
+6. **Les Semantics ne s'arment que par un vrai `.click()`** sur `<flt-semantics-placeholder>`
+   (rect 1×1 px en `-1,-1`) — poser `window.flutter.semanticsEnabled = true` ne suffit pas.
+
+7. **Flutter ignore `input.fill()`.** Le login n'aboutit qu'avec un clic souris aux coordonnées du
+   champ **puis** `keyboard.type()`.
+
+8. **Un `group` et un `button` partagent le même libellé.** Sur la messagerie pharmacie, le `group`
+   conteneur de la liste fait 344×588 px et son centre tombe dans le **vide** sous l'unique
+   conversation : le clic ne fait rien. Le vrai contrôle est le `button` 344×**90** px. Toujours
+   préférer le rect le plus PETIT à libellé égal — sans quoi on dépose un faux P1
+   « la conversation ne s'ouvre pas » (évité de justesse cette ronde).
+
+9. **`page.screenshot()` sans `timeout` peut bloquer 30 s** sur « waiting for fonts to load » et
+   faire échouer tout l'audit d'une route (patient `/mes-rdv`, `/financial`, `/documents` perdus au
+   premier passage). Borné à 12 s + `animations:'disabled'`.
+
+### Cas adversariaux (secrétariat `/stock`, 1280×800) — tous propres
+
+| cas | attendu | observé |
+|---|---|---|
+| double-clic rapide « Nouvelle demande » | 1 seule feuille, pas de doublon | **1** feuille (16 nœuds), **0** requête dupliquée, 0 exception |
+| 250 caractères dans « Article » | pas de débordement | 250 car. acceptés, **texte clippé dans le champ**, aucun chevauchement |
+| « Envoyer » pharmacie non choisie + article vide | refus propre, pas de 500 | **0 requête émise**, message portant « requis » / « Choisir », feuille maintenue, **aucun 5xx** |
+| stepper « − » à la quantité minimale | désactivé légitimement | `Diminuer` rendu **`aria-disabled=true`** à qty = 1 — désactivation **prouvée** |
+| BACK navigateur au milieu de la feuille | état cohérent | retour à `/`, **240 nœuds**, `sceneNodes` OK, **pas d'écran blanc** |
+| coupure réseau (`route.abort` sur `**/v1/**`) pendant « Actualiser » | erreur digne | **pas d'écran blanc** (325 couleurs distinctes), **« Réessayer »** affiché, pas de spinner infini |
+
+### Parcours métier complets en UI — 1 par app (exigence de clôture)
+
+| app | parcours | preuve |
+|---|---|---|
+| **infirmiere** | Offres → Accepter → Je pars → Je suis arrivé·e → Visite terminée | 4 POST `/v1/nurse/visits/877b831a…/{accept,en-route,arrived,done}` **200**, 0 erreur ; côté patient les 4 horodatages sont posés (`accepted_at 19:18:00`, `en_route_at 19:18:11`, `arrived_at 19:18:16`, `done_at 19:18:22`) et `nurse_display_name = Camille Infirmière` |
+| **patient** | annuaire → créneau depuis la carte → motif → confirmation | `POST /v1/slots/:id/hold` 200 puis **`POST /v1/bookings` 201**, écran final « Voir mes RDV / Continuer ma recherche » |
+| **praticien** | composition d'ordonnance (`/ordonnances/new?patientId=…`) | modèle « Antibioprophylaxie amoxicilline » → l'aperçu passe de « Ajoutez un médicament » à « Amoxicilline 2 g · Prise unique 1h avant le geste » et **« Créer l'ordonnance » passe de désactivé à actif** |
+| **secretariat** | nouvelle demande de stock (feuille complète + validation) | cf. tableau adversarial ci-dessus |
+| **pharmacie** | file → volet de délivrance ; devis → volet détail ; messagerie → fil + contexte | `GET /v1/pharmacy/conversations/:id/messages` 200, volet « Patient/Téléphone/Commandes/Horaires » + 3 réponses rapides |
+
+### Contrôles désactivés — légitimité prouvée (7)
+
+- praticien `/waiting-room` (×2 à 1280, ×2 à 390) : « Appeler suivant » grisé quand **tous** les
+  présents sont `in_consultation` (« 0 patient en attente »). Prouvé par l'inverse : après check-in
+  d'un patient, le hero affiche « Appeler Marc Dubois » **actif**.
+- secrétariat `/salle-attente` (×2) : même garde.
+- patient `/profile` (×1) : champ e-mail non modifiable (cf. #8731, tranché).
+- secrétariat `/stock`, feuille « Nouvelle demande » : `Diminuer` à qty = 1.
+
+_(relevé 2026-11-30T19:30:00Z — R193)_
