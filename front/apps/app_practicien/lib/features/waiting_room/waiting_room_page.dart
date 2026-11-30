@@ -435,9 +435,9 @@ class _LoadedViewState extends State<_LoadedView> {
 
 /// Carte hero « Prochain patient à appeler » (maquette design-v2, #5037) —
 /// premier de [WaitingRoomLoaded.entries], seul endroit où figure une alerte
-/// clinique (ex. allergie) : n'affiche que ce que fournit [WaitingRoomEntry]
-/// aujourd'hui (pas d'alerte tant qu'aucun champ domaine dédié n'existe, cf.
-/// [WaitingRoomEntry.reason]), plutôt que d'inventer une donnée hors maquette.
+/// clinique (ex. allergie) : [WaitingRoomEntry.allergyLabel] et
+/// [WaitingRoomEntry.lastVisitAt] ne sont joints par [WaitingRoomBloc] que
+/// sur cette entrée (#8782, jumeau de #7962 côté tableau de bord).
 class _NextPatientHeroCard extends StatelessWidget {
   const _NextPatientHeroCard({
     required this.entry,
@@ -540,11 +540,23 @@ class _NextPatientHeroCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (entry.allergyLabel case final allergy?)
+                StatusPill(
+                  key: const Key('next_patient_hero_allergy_tag'),
+                  label: allergy,
+                  variant: StatusPillVariant.error,
+                ),
               StatusPill(
                 key: const Key('next_patient_hero_arrival_tag'),
                 label: 'Arrivée à ${_formatTime(entry.arrivedAt)}',
                 variant: StatusPillVariant.neutral,
               ),
+              if (entry.lastVisitAt case final lastVisit?)
+                StatusPill(
+                  key: const Key('next_patient_hero_last_visit_tag'),
+                  label: 'Dernière visite ${_formatShortDate(lastVisit)}',
+                  variant: StatusPillVariant.neutral,
+                ),
             ],
           ),
           const SizedBox(height: 20),
@@ -658,6 +670,10 @@ String _formatTime(DateTime time) {
   return '${local.hour.toString().padLeft(2, '0')}:'
       '${local.minute.toString().padLeft(2, '0')}';
 }
+
+String _formatShortDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/'
+    '${date.month.toString().padLeft(2, '0')}';
 
 // ---------------------------------------------------------------------------
 

@@ -132,6 +132,8 @@ void registerPro(GetIt gi) {
     () => WaitingRoomBloc(
       listWaitingRoom: gi<ListWaitingRoomUseCase>(),
       callNext: gi<CallNextUseCase>(),
+      getMedicalRecord: gi<GetMedicalRecordUseCase>(),
+      getCabinetPatient: gi<GetCabinetPatientUseCase>(),
     ),
   );
 

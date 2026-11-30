@@ -26,6 +26,12 @@ class MockListWaitingRoomUseCase extends Mock
 
 class MockCallNextUseCase extends Mock implements CallNextUseCase {}
 
+class MockGetMedicalRecordUseCase extends Mock
+    implements GetMedicalRecordUseCase {}
+
+class MockGetCabinetPatientUseCase extends Mock
+    implements GetCabinetPatientUseCase {}
+
 class MockWaitingRoomBloc extends MockBloc<WaitingRoomEvent, WaitingRoomState>
     implements WaitingRoomBloc {}
 
@@ -60,11 +66,36 @@ final _inConsultationEntry = WaitingRoomEntry(
   status: 'in_consultation',
 );
 
+/// [getMedicalRecord]/[getCabinetPatient] alimentent les pastilles « Allergie »
+/// / « Dernière visite » du hero (#8782) — non stubbés explicitement, ils
+/// répondent `Left` par défaut pour que les appelants existants (qui ne
+/// testent pas cette enrichissement) continuent de voir une file sans
+/// pastille clinique, comme avant ce fix.
 WaitingRoomBloc _makeBloc({
   required MockListWaitingRoomUseCase list,
   required MockCallNextUseCase callNext,
-}) =>
-    WaitingRoomBloc(listWaitingRoom: list, callNext: callNext);
+  MockGetMedicalRecordUseCase? getMedicalRecord,
+  MockGetCabinetPatientUseCase? getCabinetPatient,
+}) {
+  final medicalRecord = getMedicalRecord ?? MockGetMedicalRecordUseCase();
+  final cabinetPatient = getCabinetPatient ?? MockGetCabinetPatientUseCase();
+  if (getMedicalRecord == null) {
+    when(() => medicalRecord(any())).thenAnswer(
+      (_) async => const Left(NotFoundFailure('n/a')),
+    );
+  }
+  if (getCabinetPatient == null) {
+    when(() => cabinetPatient(any())).thenAnswer(
+      (_) async => const Left(NotFoundFailure('n/a')),
+    );
+  }
+  return WaitingRoomBloc(
+    listWaitingRoom: list,
+    callNext: callNext,
+    getMedicalRecord: medicalRecord,
+    getCabinetPatient: cabinetPatient,
+  );
+}
 
 Widget _wrap(WaitingRoomBloc bloc, {ProAuthCubit? authCubit}) => MaterialApp(
       home: MultiBlocProvider(
@@ -815,6 +846,81 @@ void main() {
           find.byKey(const Key('next_patient_hero_open_file')), findsOneWidget);
       expect(find.text('Ouvrir le dossier'), findsOneWidget);
       expect(find.byIcon(Icons.folder_open), findsOneWidget);
+    });
+
+    // #8782 : la carte hero n'affichait aucune alerte clinique, alors même
+    // que le même patient, sur le hero « Patient suivant » du tableau de
+    // bord (#7962), affiche bien son allergie — jumeau non corrigé.
+    testWidgets(
+        'affiche la pastille allergie et la pastille dernière visite du '
+        'dossier médical de la tête de file', (tester) async {
+      when(() => mockList())
+          .thenAnswer((_) async => Right([heroEntry, otherEntry]));
+      final getMedicalRecord = MockGetMedicalRecordUseCase();
+      when(() => getMedicalRecord('pat-1')).thenAnswer(
+        (_) async => const Right(
+          MedicalRecordSummary(
+            allergies: ['pénicilline'],
+            treatments: [],
+            medicalAlerts: [
+              MedicalAlert(kind: 'allergie', label: 'pénicilline'),
+            ],
+          ),
+        ),
+      );
+      final getCabinetPatient = MockGetCabinetPatientUseCase();
+      when(() => getCabinetPatient('pat-1')).thenAnswer(
+        (_) async => Right(
+          CabinetPatient(
+            id: 'pat-1',
+            cabinetId: 'cab-1',
+            firstName: 'Camille',
+            lastName: 'Moreau',
+            createdAt: DateTime(2025, 1, 1),
+            lastVisitAt: DateTime(2026, 7, 22),
+          ),
+        ),
+      );
+      final bloc = _makeBloc(
+        list: mockList,
+        callNext: mockCallNext,
+        getMedicalRecord: getMedicalRecord,
+        getCabinetPatient: getCabinetPatient,
+      )..add(const WaitingRoomLoadRequested());
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NubiaTheme.light,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<WaitingRoomBloc>.value(value: bloc),
+              BlocProvider<ProAuthCubit>.value(
+                value: _makeAuthCubit(userId: 'me'),
+              ),
+            ],
+            child: const Scaffold(body: WaitingRoomBody()),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('next_patient_hero_allergy_tag')),
+          matching: find.text('Allergie pénicilline'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('next_patient_hero_last_visit_tag')),
+          matching: find.text('Dernière visite 22/07'),
+        ),
+        findsOneWidget,
+      );
+      // La jointure ne doit porter que sur la tête de file.
+      verifyNever(() => getMedicalRecord('pat-2'));
+      verifyNever(() => getCabinetPatient('pat-2'));
     });
 
     testWidgets('le bouton « Appeler » déclenche WaitingRoomCallNextRequested',

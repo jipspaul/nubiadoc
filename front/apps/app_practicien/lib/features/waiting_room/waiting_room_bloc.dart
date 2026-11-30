@@ -9,12 +9,18 @@ class WaitingRoomBloc extends Bloc<WaitingRoomEvent, WaitingRoomState>
     with SafeEmitMixin<WaitingRoomState> {
   final ListWaitingRoomUseCase _listWaitingRoom;
   final CallNextUseCase _callNext;
+  final GetMedicalRecordUseCase _getMedicalRecord;
+  final GetCabinetPatientUseCase _getCabinetPatient;
 
   WaitingRoomBloc({
     required ListWaitingRoomUseCase listWaitingRoom,
     required CallNextUseCase callNext,
+    required GetMedicalRecordUseCase getMedicalRecord,
+    required GetCabinetPatientUseCase getCabinetPatient,
   })  : _listWaitingRoom = listWaitingRoom,
         _callNext = callNext,
+        _getMedicalRecord = getMedicalRecord,
+        _getCabinetPatient = getCabinetPatient,
         super(const WaitingRoomInitial()) {
     on<WaitingRoomLoadRequested>(_onLoad);
     on<WaitingRoomCallNextRequested>(_onCallNext);
@@ -34,13 +40,61 @@ class WaitingRoomBloc extends Bloc<WaitingRoomEvent, WaitingRoomState>
     }
     try {
       final result = await _listWaitingRoom();
-      result.fold(
-        (failure) => safeEmit(_onLoadFailure(previous, failure.message)),
-        (entries) => safeEmit(WaitingRoomLoaded(entries: entries)),
+      await result.fold(
+        (failure) async =>
+            safeEmit(_onLoadFailure(previous, failure.message)),
+        (entries) async => safeEmit(
+          WaitingRoomLoaded(entries: await _withHeroAlerts(entries)),
+        ),
       );
     } catch (_) {
       safeEmit(_onLoadFailure(previous, 'Erreur de chargement.'));
     }
+  }
+
+  /// Pastilles « Allergie » / « Dernière visite » de la carte hero (#8782,
+  /// jumeau de #7962 côté tableau de bord) : jointure sur le dossier médical
+  /// et la fiche du patient en tête de file — jamais sur les autres entrées,
+  /// pour ne pas multiplier les appels sur une file de plusieurs patients.
+  /// Un échec (403/404/réseau) dégrade silencieusement vers des pastilles
+  /// absentes plutôt que de bloquer l'affichage de la salle d'attente.
+  Future<List<WaitingRoomEntry>> _withHeroAlerts(
+    List<WaitingRoomEntry> entries,
+  ) async {
+    WaitingRoomEntry? head;
+    for (final entry in entries) {
+      if (entry.status != 'in_consultation') {
+        head = entry;
+        break;
+      }
+    }
+    if (head == null) return entries;
+
+    String? allergyLabel;
+    DateTime? lastVisitAt;
+    try {
+      final medicalRecord = await _getMedicalRecord(head.patientId);
+      medicalRecord.fold((_) {}, (record) {
+        for (final alert in record.medicalAlerts) {
+          if (alert.kind == 'allergie') {
+            allergyLabel = 'Allergie ${alert.label}';
+            break;
+          }
+        }
+      });
+      final patient = await _getCabinetPatient(head.patientId);
+      patient.fold((_) {}, (p) => lastVisitAt = p.lastVisitAt);
+    } catch (_) {
+      // Dégradation silencieuse : la file reste affichée sans pastille.
+    }
+
+    if (allergyLabel == null && lastVisitAt == null) return entries;
+
+    final enrichedHead =
+        head.copyWith(allergyLabel: allergyLabel, lastVisitAt: lastVisitAt);
+    return [
+      for (final entry in entries) entry.id == head.id ? enrichedHead : entry,
+    ];
   }
 
   /// Un échec de CHARGEMENT INITIAL (aucune liste encore affichée) est
