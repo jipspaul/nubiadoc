@@ -90,6 +90,7 @@ class _PrefsBody extends StatelessWidget {
                 rows: [
                   _LockedPrefRow(
                     rowKey: const Key('notif_appointments'),
+                    badgeKey: const Key('notif_appointments_locked_badge'),
                     title: 'Confirmation et modification',
                     subtitle: "Quand un RDV est créé, déplacé ou annulé",
                   ),
@@ -125,10 +126,26 @@ class _PrefsBody extends StatelessWidget {
                     locked: locked,
                     onChanged: (v) => cubit.save(p.copyWith(documents: v)),
                   ),
-                  _PendingApiPrefRow(
+                  _LockedPrefRow(
                     rowKey: const Key('notif_pharmacy_order'),
+                    badgeKey: const Key('notif_pharmacy_order_locked_badge'),
                     title: 'Suivi de commande pharmacie',
                     subtitle: 'Préparation, commande prête à retirer',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _NotifBlock(
+                blockKey: const Key('notif_block_home_care'),
+                icon: Icons.home_filled,
+                title: 'Soins à domicile',
+                rows: [
+                  _LockedPrefRow(
+                    rowKey: const Key('notif_home_care'),
+                    badgeKey: const Key('notif_home_care_locked_badge'),
+                    title: 'Suivi de visite à domicile',
+                    subtitle:
+                        "Mise à jour d'une visite, disponibilité infirmière",
                   ),
                 ],
               ),
@@ -138,9 +155,11 @@ class _PrefsBody extends StatelessWidget {
                 icon: Icons.payments,
                 title: 'Devis et paiements',
                 rows: [
-                  _PendingApiPrefRow(
+                  _LockedPrefRow(
                     rowKey: const Key('notif_quote'),
+                    badgeKey: const Key('notif_quote_locked_badge'),
                     title: 'Nouveau devis à signer',
+                    subtitle: 'Un devis vous a été envoyé ou vous attend',
                   ),
                   _PrefRow(
                     rowKey: const Key('notif_payments'),
@@ -444,16 +463,20 @@ class _PrefRow extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 
-/// Bascule verrouillée activée : les notifications de RDV ne peuvent pas
-/// être désactivées (seul le canal de réception reste choisissable).
+/// Bascule verrouillée activée : la notification part déjà en production et
+/// ne peut pas être désactivée (seul le canal de réception reste choisissable
+/// pour les RDV ; pour les autres familles, aucun champ API dédié n'existe
+/// encore pour couper l'envoi — cf. #8770).
 class _LockedPrefRow extends StatelessWidget {
   const _LockedPrefRow({
     required this.rowKey,
     required this.title,
     required this.subtitle,
+    this.badgeKey,
   });
 
   final Key rowKey;
+  final Key? badgeKey;
   final String title;
   final String subtitle;
 
@@ -472,8 +495,8 @@ class _LockedPrefRow extends StatelessWidget {
                   children: [
                     Flexible(child: Text(title, style: textTheme.bodyLarge)),
                     const SizedBox(width: 8),
-                    const _PrefBadge(
-                      badgeKey: Key('notif_appointments_locked_badge'),
+                    _PrefBadge(
+                      badgeKey: badgeKey,
                       icon: Icons.lock,
                       label: 'Toujours activé',
                     ),
@@ -499,20 +522,21 @@ class _LockedPrefRow extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 
-/// Sous-bascule sans champ `NotificationPreferences` dédié : le mockup
-/// introduit une granularité que l'API n'expose pas encore (cf. #5314).
-/// Désactivée plutôt que mappée à un champ parent, pour ne jamais persister
-/// un état que l'utilisateur n'a pas explicitement choisi.
+/// Sous-bascule sans champ `NotificationPreferences` dédié, pour une
+/// notification qui n'est **pas encore émise** en production (cf. #5314).
+/// Réservée à ce cas : si la notification part déjà, le badge
+/// « Bientôt disponible » mentirait à l'utilisateur — utiliser
+/// [_LockedPrefRow] à la place (cf. #8770). Désactivée plutôt que mappée à
+/// un champ parent, pour ne jamais persister un état que l'utilisateur n'a
+/// pas explicitement choisi.
 class _PendingApiPrefRow extends StatelessWidget {
   const _PendingApiPrefRow({
     required this.rowKey,
     required this.title,
-    this.subtitle,
   });
 
   final Key rowKey;
   final String title;
-  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -542,14 +566,6 @@ class _PendingApiPrefRow extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: tokens.textTertiary),
-                  ),
-                ],
               ],
             ),
           ),
