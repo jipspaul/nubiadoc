@@ -431,6 +431,19 @@ pub const VALID_SECTORS: &[&str] = &["1", "2"];
 /// pertinence distinct implémenté) : elles ne doivent donc pas être rejetées.
 pub const VALID_SORT_VALUES: &[&str] = &["relevance", "distance", "next_slot", "rating"];
 
+/// Vocabulaire fermé de `?languages=` (liste ISO 639-1 séparée par virgules),
+/// partagé par `search_providers` et `search_slots` (même `SearchProvidersQuery`).
+/// `provider.languages` est un `text[]` libre (migration 0009, pas de `CHECK`) ;
+/// cette liste reprend les codes effectivement peuplés (`db/seed/seed_paris_providers.sql`,
+/// `db/seed/seed.sql`) plutôt que d'inventer une norme non appliquée ailleurs.
+/// Même doctrine que `VALID_SECTORS`/`VALID_SORT_VALUES` (#8675/#8698) : toute
+/// valeur hors de cette liste doit être refusée en `400 invalid_languages_filter`
+/// (#8758) — avant, seule `reject_nul_byte` (#5694) gardait `languages`, et
+/// toute autre valeur passait telle quelle dans le chevauchement de tableaux
+/// `p.languages && $n`, ne matchait jamais rien, et rendait silencieusement
+/// une liste vide indiscernable d'un annuaire légitimement vide.
+pub const VALID_LANGUAGES: &[&str] = &["fr", "en", "es", "de", "it", "pt", "ar", "vi"];
+
 /// Fragment SQL du filtre `available` sur `sl.starts_at` (constantes hardcodées,
 /// jamais de données utilisateur interpolées). Vocabulaire aligné sur celui émis
 /// par `detect_available` (`/search/parse`) : `today`, `tomorrow`, `week`/`this_week`,
@@ -869,6 +882,14 @@ pub async fn search_slots(
     }
     if let Some(languages) = params.languages.as_deref() {
         crate::text_validation::reject_nul_byte(languages)?;
+        // #8758 : symétrique à InvalidSectorFilter/InvalidSortFilter — une
+        // valeur hors de VALID_LANGUAGES ne matchait jamais `p.languages` et
+        // rendait silencieusement une liste vide.
+        for lang in languages.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            if !VALID_LANGUAGES.contains(&lang) {
+                return Err(AppError::InvalidLanguagesFilter);
+            }
+        }
     }
     // #8655 : symétrique à InvalidQuoteStatusFilter/InvalidCategoryFilter —
     // une valeur hors de VALID_AVAILABLE_VALUES tombait dans le bras `_ => ""`
@@ -1241,6 +1262,14 @@ pub async fn search_providers(
     }
     if let Some(languages) = params.languages.as_deref() {
         crate::text_validation::reject_nul_byte(languages)?;
+        // #8758 : symétrique à InvalidSectorFilter/InvalidSortFilter — une
+        // valeur hors de VALID_LANGUAGES ne matchait jamais `p.languages` et
+        // rendait silencieusement une liste vide.
+        for lang in languages.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            if !VALID_LANGUAGES.contains(&lang) {
+                return Err(AppError::InvalidLanguagesFilter);
+            }
+        }
     }
     // #8655 : symétrique à InvalidQuoteStatusFilter/InvalidCategoryFilter —
     // une valeur hors de VALID_AVAILABLE_VALUES tombait dans le bras `_ => ""`
