@@ -4,6 +4,88 @@
 > (shadow-DOM percé), activés un par un, et jugés OK / MORT / CASSÉ / DÉSACTIVÉ.
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
+## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **5/5 apps · 95 écrans-viewports audités (73 routes distinctes) · 2 228 contrôles inventoriés · 1 437 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé**
+
+> **Priorité au NEUF (Étape 1bis).** Un seul domaine front a bougé depuis le registre R190 :
+> praticien `/tasks` (#8746 `tasks_bloc.dart` + `tasks_page.dart`, #8751 bornage du titre) et
+> secrétariat `rail_badges_cubit.dart` (#8747). `praticien /tasks` a donc été audité **en premier**,
+> contrôle par contrôle, **et le cas adversarial de #8746 rejoué** : le double-clic sur « Créer »
+> n'émet plus qu'**un seul** `POST /v1/cabinet/tasks` (contre deux avant le correctif), aucun écran
+> blanc, aucune exception console. **#8746 est corrigé et déployé.**
+
+### Couverture par app et viewport
+| app | viewport | écrans-viewports | inventoriés | activés | OK | MORT conf. | CASSÉ conf. |
+|---|---|---|---|---|---|---|---|
+| patient | 390×844 | 21 | 353 | 272 | 256 | 0 | 0 |
+| patient | 1280×800 | 7 | 139 | 114 | 111 | 0 | 0 |
+| praticien | 1280×800 | 20 | 432 | 322 | 319 | 0 | 0 |
+| praticien | 390×844 | 6 | 66 | 44 | 44 | 0 | 0 |
+| secretariat | 1280×800 | 24 | 767 | 474 | 445 | 0 | 0 |
+| secretariat | 390×844 | 6 | 190 | 53 | 53 | 0 | 0 |
+| pharmacie | 1280×800 | 4 | 134 | 82 | 77 | 0 | 0 |
+| pharmacie | 390×844 | 4 | 110 | 49 | 48 | 0 | 0 |
+| infirmiere | 390×844 (3 onglets) | 3 | 37 | 27 | 26 | 0 | 0 |
+| **TOTAL** | | **95** | **2 228** | **1 437** | **1 379** | **0** | **0** |
+
+### Ce que l'audit de contrôles a trouvé cette ronde
+**Un finding P1 de plein droit, issu d'un parcours UI complet** : **#8754** — secrétariat
+`/bookable-slots` → « Créer un créneau ». Le dialogue se remplit normalement (praticien, date,
+heure début, heure fin), le bouton « Créer » est actif, mais le `POST /v1/cabinet/slots` part avec
+**deux violations de contrat** et rend **422 à tous les coups** : l'écran affiche « Impossible de
+créer le créneau. ». Ce n'est donc **pas** un contrôle mort — c'est un contrôle qui fait
+correctement son travail côté UI et dont la requête est invalide par construction. Détail et
+root-cause dans l'issue ; les deux écarts (`is_available` au lieu de `status`, date sans fuseau)
+ont été **isolés séparément en curl**, chacun suffisant à lui seul à produire le 422.
+
+### 9 verdicts bruts « MORT » et 49 « CASSÉ », **0 confirmé après contre-épreuve** — contre-épreuve de chacun
+Le moteur d'audit lève un drapeau sur un signal faible (pas d'effet observable, ou HTTP ≥ 400) ;
+**chaque** drapeau a été rejoué à la main avant d'être retenu ou écarté. Aucun n'a survécu.
+
+| verdict brut | écran | ce qu'il était réellement |
+|---|---|---|
+| `button` « Télécharger » ×2 | patient `/documents` | **OK** — le clic émet bien `GET /v1/documents/:id/download` et **un fichier est réellement téléchargé** (`53730c2f….pdf`, `03039843….pdf`). Le téléchargement ouvre un *popup* et ne modifie pas l'arbre Semantics : c'est la sonde qui était aveugle, pas le bouton. |
+| `button` carte praticien « AM · Dr Antoine Mercier… » ×2 | patient `/appointments`, `/book` (même écran) | **OK** — le clic navigue vers `/appointments/slots?providerId=…&slotId=…` et émet `GET /v1/providers/:id/availability` **+ `POST /v1/slots/:id/hold`**. La carte était simplement hors viewport au moment du clic de la sonde. |
+| `button` « Voir sa fiche et ses coordonnées » ×2 | patient `/appointments`, `/book` | **OK** — replie/déplie la fiche : repeinture confirmée et arbre Semantics modifié (33 → 30 nœuds). |
+| `button` « Refuser » ×2 | pharmacie `/stock` | **OK** — ouvre la **feuille de confirmation** « Refuser la demande / Annuler / Refuser » (repaint + Semantics 81 → 11). Le drapeau venait d'un clic tombé pendant qu'une feuille précédente était encore ouverte. |
+| `tablist` (conteneur) | infirmiere `/` | **Pas un contrôle** — c'est le conteneur d'onglets ; son centre géométrique tombe entre deux onglets. Les 3 onglets eux-mêmes répondent. |
+| `button` « Marquer prête » ×3 | pharmacie `/` | **Garde métier légitime, message digne** — `409 items_not_prepared` et l'écran affiche « **0 sur 1 lignes préparées — ouvrez le détail pour les cocher.** ». Le serveur refuse à raison (`ready` exige toutes les lignes cochées, #8586) et l'UI dit quoi faire. |
+| 29 verdicts « CASSÉ » | secretariat (tous écrans) | **Sonde de rôle délibérée** — `403 GET /v1/cabinet/audit-log` émis **une fois au démarrage** par `AuditLogAccessCubit.probe()` (`audit_log_access_cubit.dart:22-33`). Le 403 est le **signal** qui masque l'entrée « Journal d'accès » pour un secrétaire non-admin (#4155/#3468) ; il est documenté en code. Rien n'est cassé — la sonde l'imputait au contrôle actif au moment du chargement. |
+| 11 verdicts « CASSÉ » | patient `/financial` + divers | **État vide par conception** — `404 GET /v1/quotes/:id/attestation` sur **chaque** devis ouvert. `quote_attestation.rs:218-227` documente « aucune attestation déposée → 404 » ; l'écran rend la ventilation complète sans jamais montrer d'erreur à l'utilisateur. |
+| 3 verdicts « CASSÉ » | praticien `/devis`, `/stock-inventory`, `/cabinet-brief` | Mêmes 4xx de garde/état vide, écran intact après coup. |
+
+**Conséquence méthodologique (piège n°13, appliqué dès cette ronde).** Un `4xx` déclenché par un
+clic **n'est pas** un verdict CASSÉ : c'est très souvent une garde métier correcte assortie d'un
+message digne. Le moteur d'audit a été corrigé en cours de ronde pour ne verdicter CASSÉ que sur
+**5xx**, **écran blanc réel** ou **exception JS**, et pour router les 4xx vers un verdict
+`SUSPECT-4xx` à relire à la main.
+
+### Deux pièges d'outillage corrigés en cours de ronde (à retenir pour les rondes suivantes)
+1. **`flt-glass-pane` porte un SHADOW ROOT.** `document.querySelectorAll('canvas')` rend **0** :
+   le canvas Flutter vit dans `flt-glass-pane ▸ #shadow-root ▸ flt-scene-host ▸ flt-scene ▸
+   flt-canvas-container ▸ canvas`. Toute mesure de rendu (ratio near-white, empreinte de
+   repeinture) **doit percer le shadow DOM**, sinon elle conclut « pas de canvas » partout.
+2. **Le libellé d'un nœud Semantics est dans `aria-label` OU dans `textContent`, selon le type.**
+   Boutons et textes portent leur libellé en `textContent` ; **cases, bascules, curseurs et
+   conteneurs de groupe le portent en `aria-label`**. Ne lire que `textContent` rend un inventaire
+   d'« contrôles sans nom » purement fictif (observé sur `/tasks` : 3 facettes et 3 lignes de tâche
+   apparaissaient `∅` alors qu'elles portent `Actives`, `Historique`, `Assignées à moi`,
+   `Clôturer la tâche …`). **Même piège sur les messages d'erreur** : le bandeau de coupure réseau
+   expose « Erreur réseau. Vérifiez votre connexion. » en `aria-label` sur son nœud `role=group`,
+   et pas en texte — une lecture naïve conclurait à tort à un défaut d'accessibilité.
+3. **Seuil de blank-canvas.** `> 0.92` de pixels near-white est **trop bas** : un écran de liste sur
+   fond blanc légitime (`praticien /tasks`) mesure **0.959** avec 17 nœuds Semantics et du contenu
+   lisible. Le blank réel se qualifie en **croisant** le ratio ET l'absence d'arbre Semantics
+   (retenu : `> 0.985`, ou `> 0.95` avec ≤ 4 nœuds).
+
+### Cas adversariaux joués (Étape 2f)
+| cas | écran | résultat |
+|---|---|---|
+| **double-clic** sur « Créer » (Nouvelle tâche) | praticien `/tasks` | **1 seul** `POST /v1/cabinet/tasks` — #8746 corrigé et déployé |
+| **BACK navigateur au milieu** du tunnel de réservation | patient `/appointments` → `/appointments/slots?…` | **état cohérent** : retour sur `/appointments` avec 30 nœuds Semantics et 20 contrôles, puis **re-avance possible** (92 nœuds) — aucun écran figé |
+| **coupure réseau** (`route.abort` sur `*/v1/*`) pendant un chargement | patient `/mes-rdv` | **erreur digne** : icône d'alerte + « **Erreur réseau. Vérifiez votre connexion.** » + « Réessayer ». Pas de spinner infini. **Récupération complète** au rétablissement (3 → 30 nœuds). |
+| **saisie invalide** (requis vide) | secretariat « Créer un créneau » | refus propre — `create_slot_dialog.dart:144-147` rend une `SnackBar` « Sélectionnez un praticien. » et **aucune requête ne part** |
+| **texte long** (250 caractères) dans la recherche annuaire | patient `/appointments` | écran vivant, aucun 4xx/5xx, aucune exception, pas de débordement |
+
 ## Ronde R190 — 2026-11-30 (00:00–03:xx UTC) — **5/5 apps · 47 écrans-viewports audités · 930 contrôles inventoriés · 354 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé**
 
 > **Priorité au NEUF (Étape 1bis).** Un seul fichier `front/` a bougé depuis le registre R189 :

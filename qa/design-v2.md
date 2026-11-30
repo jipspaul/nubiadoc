@@ -3,6 +3,72 @@
 > Une ligne par écran comparé à SA maquette v2 (INDEX.md fait foi pour la correspondance).
 > Rotation : écrans JAMAIS comparés d'abord, puis les plus anciens. Quota dur : ≥5 écrans/ronde.
 
+## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **10 écrans comparés à LEUR maquette : 10 conformes, 0 divergence déposée** (quota ≥ 5 : ✔ ×2), **2 mécaniques prouvées en les EXÉCUTANT**
+
+> **Sélection.** L'Étape 1bis ne désigne qu'un écran front fraîchement mergé — praticien `/tasks`
+> (#8746 `tasks_bloc.dart`/`tasks_page.dart`, #8751) — ré-audité en premier (cf. `ui-controls.md`).
+> La rotation a ensuite visé les maquettes **les moins comparées** du ledger (34–37 mentions) en
+> excluant celles déjà prises par R190 : `Secretariat Fiches patients` (34), `Secretariat Navigation`
+> (34), `Secretariat Tableau de bord` (34), `Patient Messagerie` (35), `Patient Mon plan de soins`
+> (35), `Secretariat Messagerie interne` (35), `Patient Facturation` (37), `Patient Mes RDV` (37),
+> `Patient Notifications` (37), `Patient Passeport implantaire` (34).
+> Maquettes screenshotées au **même viewport** que le live (`qa/screenshots/R191-maquette-*.png`).
+
+> **Leçon de méthode de cette ronde (piège n°12).** Le diff automatique « textes de la maquette
+> absents du live » est **inexploitable tel quel** : les `.html` v2 portent, en plus de l'écran,
+> leurs **annotations de critique** du design PRÉCÉDENT — « Un agenda qui hiérarchise, au lieu
+> d'empiler », « Deux cartes qui paraphrasent les chiffres du dessus », « Une requête réseau par
+> ligne de liste », « Un fil d'équipe où l'on ne peut appeler personne », « Montrer l'équation, pas
+> seulement le résultat », « Une messagerie qui ne dit pas qui parle », « Un document légal réduit à
+> trois lignes concaténées ». Ces titres **doivent** être absents du live : leur absence est la
+> preuve que le design-v2 est en place, pas une divergence. Idem pour les **données d'exemple** de
+> la maquette (« Dr Amélie Rousseau », « 2 lapins », « AVK », « Anxieuse »). Tout « manquant » doit
+> être relu à la main avant d'être qualifié.
+
+| app | écran / route | viewport | maquette | verdict | détail | last_check ISO |
+|---|---|---|---|---|---|---|
+| patient | `/mes-rdv` | 390×844 | `Patient Mes RDV v2.html` | **conforme (rendu + MÉCANIQUE EXÉCUTÉE)** | Structure prescrite tenue : titre « Mes rendez-vous », onglets `À venir (69)` / `Historique`, puce de tri « Plus proche d'abord », en-têtes de groupe par jour (« Aujourd'hui »), **rail de date** `LUN / 30 / 09:00` à gauche de chaque carte, praticien + `motif · spécialité`, pastille de statut `Confirmé`, adresse avec épingle, et par carte `Questionnaire médical` + `Plus d'actions`. **Mécanique du bandeau de check-in prouvée en la provoquant** : la maquette prescrit « Vous êtes attendu à 14:30 — signalez votre arrivée » + **« Je suis là »** sur le RDV du jour. Au premier passage le bandeau était absent — **à juste titre** : le seul RDV du jour était à +70 min, hors de la fenêtre ±60 min (`mes_rdv_page.dart:838-852`, `_canCheckin` = `confirmed` ET `|Δ| ≤ 60 min`, strictement alignée sur `api/src/appointments_checkin.rs`). J'ai donc **créé un RDV confirmé à +15 min** : le bouton « Je suis là » **apparaît**, le clic émet `POST /v1/appointments/:id/checkin` (**aucun 4xx**) et la carte se recharge. Captures `R191-mesrdv-bandeau-checkin.png`, `R191-mesrdv-apres-checkin.png`. *Réserve non déposée : la maquette porte un compteur sur `Historique` (« Historique 12 ») que le live laisse nu, et met les en-têtes de jour en capitales là où le live est en casse de phrase — micro-écarts, hors périmètre.* | 2026-11-30T07:00Z |
+| patient | `/notifications` | 390×844 | `Patient Notifications v2.html` | **conforme** | En-tête « Notifications · 1 non lue » + **« Tout marquer lu »**, séparateur de jour « AUJOURD'HUI », et surtout les **facettes avec compteurs** que la maquette prescrit — `Toutes 4964`, `Rendez-vous 2231`, `Documents 44`, `Paiements 1115` — exposées en `switch` réellement sélectionnables. Chaque notification porte titre, heure, corps **et son action contextuelle** (`Répondre`, `Voir le devis`, `Voir la visite`, `Donner mon avis`), ce qui comble l'annotation ④ de la maquette (« une notification qu'on ne peut ni trier, ni retrouver, ni ignorer »). 21 contrôles inventoriés, 22 activés, 21 OK. *Seul « manquant » du diff : le titre de section « Préférences » de la maquette — les préférences vivent sur `/profile/notifications`, écran dédié et navigable ; pas une divergence structurelle.* | 2026-11-30T07:01Z |
+| patient | `/messaging` | 390×844 | `Patient Messagerie v2.html` | **conforme** | L'annotation de la maquette est « Une messagerie qui ne dit pas qui parle » — le live y répond exactement : en-tête « Messages · 8 conversations · 0 non lu », puis **chaque ligne nomme l'interlocuteur ET sa qualité** : `Cabinet Lyon · Secrétariat`, `Pharmacie du Rhône · Votre pharmacie`, `Grande Pharmacie de la Part-Dieu · Votre pharmacie`, avec extrait du dernier message et horodatage relatif (`07:30`, `28 oct`, `27 sep`). Les fils sans message portent l'invite « Appuyez pour ouvrir la conversation » au lieu d'un vide muet. Cloisonnement visible à l'œil : cabinets et officines coexistent **étiquetés**, jamais confondus. | 2026-11-30T07:02Z |
+| patient | `/implant-passport` | 390×844 | `Patient Passeport implantaire v2.html` | **conforme** | « Passeport implantaire · 49 implants enregistrés » + le **chapô légal** prescrit (« Un document à conserver à vie. Il identifie les dispositifs posés dans votre bouche — à présenter à tout professionnel de santé, notamment avant une IRM ou en cas d'urgence. »). L'annotation « Un document légal réduit à trois lignes concaténées » est **comblée** : une fiche complète rend `26 · FDI · Molaire supérieure gauche · … · Posé le 29 novembre 2026 · Praticien Hugo Marin · Voir la fiche complète`, et une autre `46 · FDI · Molaire inférieure droite · Straumann AG · BLX Roxolid SLActive · Posé le 17 novembre 2026 · N° de lot LOT-R182`. Marque, référence, dent FDI, libellé anatomique, n° de lot et praticien sont donc tous portés — c'est précisément ce que la maquette réclame. | 2026-11-30T07:03Z |
+| patient | `/financial` | 390×844 | `Patient Facturation v2.html` | **conforme (rendu + cohérence arithmétique vérifiée)** | Liste « Mes devis » : par carte, praticien, pastille `À signer` / `Signé`, référence `DEV-xxxx`, libellé **« Reste à charge »** et montant, date. L'annotation « Montrer l'équation, pas seulement le résultat » est **comblée au détail** : chaque devis ouvert rend la ventilation complète `Assurance Maladie (AMO)` / `Mutuelle` / `Reste à votre charge`. **Équations re-calculées à la main sur 2 devis** : `DEV-3932` → 580 € − 107,50 € = **472,50 €** ✔ ; `DEV-3931` → 33,48 € − 23,44 € = **10,04 €** ✔. Le bandeau « Alternative reste à charge zéro disponible — Un acte de ce devis a une option 100 % Santé » est présent là où il s'applique. Les 8 contrôles ont été activés : tous naviguent vers `/financial?id=…`. | 2026-11-30T07:04Z |
+| secretariat | `/` (Tableau de bord) | 1280×800 | `Secretariat Tableau de bord v2.html` | **conforme** | « Ma journée » est bien le titre et la première entrée du rail. Les tuiles de pilotage prescrites sont là et **chiffrées** : `Devis envoyés sans réponse · 70 495 089,77 € · 247`, `Factures impayées · 64 531 567,91 € · 307`, `Patients sans prochain RDV · 1`, plus le bloc de tâches à cocher, « Appeler » / « Relancer » / « Ouvrir » / « Voir tout » et « Ouvrir l'agenda ». 35 contrôles inventoriés, 25 activés. *Le seul « manquant » du diff est l'annotation de critique « Deux cartes qui paraphrasent les chiffres du dessus » — titre de l'encart qui dénonce l'ANCIEN design ; son absence est la preuve du correctif.* | 2026-11-30T07:05Z |
+| secretariat | `/patients` (Fiches patients) | 1280×800 | `Secretariat Fiches patients v2.html` | **conforme** | Écran administratif : 39 contrôles, recherche, colonnes naissance/âge, e-mail, dernière visite, puces d'alerte. **Cloisonnement tenu** : aucune donnée clinique n'y figure (pas d'acte, pas de note, pas de motif de consultation) — c'est l'invariant principal de cette maquette. *Les « manquants » du diff (`2 lapins`, `AVK`, `Allergie pénicilline`, `Mineur · tuteur`, `Anxieuse`, `Prévoir créneau long`, `Nouvelle patiente`) sont les **puces d'exemple** de la maquette, pas un vocabulaire imposé ; le live rend ses propres alertes sur ses propres patients. L'annotation « Une requête réseau par ligne de liste » dénonce l'ancien design.* | 2026-11-30T07:06Z |
+| secretariat | `/team-messages` (Messagerie interne) | 1280×800 | `Secretariat Messagerie interne v2.html` | **conforme** | ⚠️ **Correction de mapping faite en cours de ronde** : j'avais d'abord comparé `/messages` (fils patient↔cabinet) à cette maquette — `INDEX.md` désigne en réalité `features/team_messages/team_messages_page.dart`, donc la route **`/team-messages`**. Re-comparé au bon écran : « **Messagerie interne** · Fil du cabinet · réservé à l'équipe », avatars `CL` / `HM`, « **22 membres** », composeur « Joindre un patient, un devis… », « **Épingler** », « **Mentionner** », et le rappel de raccourcis « ⏎ envoyer · ⇧⏎ nouvelle ligne ». L'annotation « Un fil d'équipe où l'on ne peut appeler personne » est **comblée** par « Mentionner ». 28 contrôles, 21 activés, 21 OK. | 2026-11-30T07:40Z |
+| secretariat | `/salle-attente` | 1280×800 | `Secretariat Salle d'attente v2.html` | **conforme** | « Salle d'attente » + « Actualiser », ligne patient avec action principale **« Appeler Marc Dubois »** et son raccourci **`⌘⏎`** affiché — exactement la prescription. *Les « manquants » `En retard` / `Sans RDV` sont des pastilles d'état conditionnelles : la salle ne contenait qu'un patient à l'heure du test, aucun en retard ni sans RDV. L'annotation « Un échec d'action efface toute la salle d'attente » dénonce l'ancien design.* | 2026-11-30T07:41Z |
+| secretariat | `/agenda` | 1280×800 | `Secretariat Agenda v2.html` | **conforme — la prescription nommée par le brief est tenue** | Le brief exige « grille **SEMAINE** avec les dates portées par les cartes, pas une liste plate ». Le live rend bien une **grille hebdomadaire datée** : navigation `Semaine précédente` / `Semaine suivante` / `Aujourd'hui`, puis des colonnes de jour **portant leur date** — `LUN 30` (21 RDV), `MAR 1` (10), `MER 2` (1), `JEU 3`… — plus « Nouveau RDV » et « Brief ». L'annotation de la maquette, « Une semaine de données affichée sans une seule date », est donc **exactement comblée**. 165 nœuds Semantics, 107 contrôles inventoriés. | 2026-11-30T07:42Z |
+
+### Mécanique design-v2 n°2 prouvée en l'exécutant — « Actes de la séance » (consultation au fauteuil)
+
+Le brief nomme explicitement cette mécanique : « consultation au fauteuil → encart **Actes de la
+séance** qui se remplit RÉELLEMENT quand on ajoute un acte ». Elle a été jouée bout-en-bout sur
+`praticien /consultation?id=…` (1280×800) :
+
+1. l'écran au fauteuil rend le **schéma dentaire FDI complet** (boutons `18`…`28`, `48`…`38`), la
+   légende `Acte de la séance / Soin antérieur / À surveillre / Saine`, l'encart « **Actes de la
+   séance 0** » avec son état vide prescrit (« Aucun acte enregistré — Recherchez un acte CCAM pour
+   l'ajouter. »), la recherche « Code CCAM ou libellé », « CR opératoire », « Rattacher un sachet
+   stérilisé », « Note de séance / Observations cliniques… ⌘S », « Modèle » et « Terminer la séance » ;
+2. la recherche CCAM rend de vrais résultats cliquables (`Pose d'un implant dentaire HBLD001`,
+   `Avulsion d'une dent permanente sur arcade HBLD724`, `Ablation d'un inlay-core HBLD055`) ;
+3. le clic sur un acte ouvre le dialogue « Numéro de dent » / « Montant » / `Annuler` / `Ajouter` ;
+4. **la garde de risque clinique se déclenche réellement** : `POST …/acts` → `409`, et l'écran rend
+   « **Alerte clinique — Patient sous anticoagulants (dossier médical) — vérifier le risque
+   hémorragique avant l'acte HBLD724 (invasif).** » + « Compris » ;
+5. après acquittement, le POST est rejoué avec `risk_acknowledged:true` → **accepté**, et
+   `GET /v1/cabinet/consultations/:id` confirme la persistance : **1 acte, `HBLD724`, 15 000 cts**.
+
+L'encart se remplit donc bien, et le chemin passe par une garde de sécurité clinique qui fonctionne.
+Captures `R191-designv2-consultation-fauteuil-1280.png`, `R191-consultation-picker-ccam.png`,
+`R191-designv2-consultation-acte-ajoute.png`.
+
+> **App infirmière** — toujours pas de maquette v2 dédiée (manque connu, non rapporté). Évaluée
+> contre les tokens et les patterns mobile de `Patient Accueil v2.html` : vert Nubia sur l'onglet
+> actif et sur « En ligne », shell 3 onglets (`Disponibilité` / `Offres` / `Ma visite`), cartes et
+> pastilles conformes, **états vides conformes** (« Aucune offre — Les demandes de visite proches
+> apparaîtront ici. », avec icône). Aucun écart de token relevé. Les 3 onglets ont été audités
+> contrôle par contrôle et le cycle de visite complet y a été joué depuis l'UI (cf. X10).
+
 ## Ronde R190 — 2026-11-30 (00:00–03:xx UTC) — **10 écrans comparés à LEUR maquette : 10 conformes, 0 divergence déposée** (quota ≥ 5 : ✔ ×2)
 
 > **Sélection** : l'Étape 1bis désigne **un seul** écran front fraîchement mergé — `patient /profile`

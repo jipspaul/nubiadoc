@@ -8,6 +8,84 @@ root-cause dans le code avant tout finding). Voir issues `qa:auto` non liées à
 front pour le détail.
 
 
+## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **3 findings (1 × P1, 2 × P2)**, 5/5 apps parcourues, **10 écrans design-v2 comparés à LEUR maquette (10 conformes, 0 divergence)**, **95 écrans-viewports audités (73 routes distinctes) / 2 228 contrôles inventoriés / 1 437 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**, **6 merges de la nuit re-vérifiés, tous CORRIGÉS**
+
+### Findings de la ronde
+| # | gravité | sujet | état au dépôt |
+|---|---|---|---|
+| #8754 | **P1** | Secrétariat « **Créer un créneau** » (`/bookable-slots`) est **mort-né** : le `POST /v1/cabinet/slots` part avec `is_available` (champ inconnu d'un `CreateSlotBody` en `deny_unknown_fields`, qui attend `status`) **et** une date **sans fuseau** (`toIso8601String()` sur un `DateTime` local) → **422 systématique**, « Impossible de créer le créneau. ». Les deux écarts isolés séparément en curl, **chacun suffisant**. Root cause `front/packages/nubia_data/lib/src/remote/slots/slots_api.dart:34-45` vs `api/src/scheduling.rs:3297-3305`. `SlotsApi.update` (`:47-58`) porte les deux mêmes défauts. | ouvert |
+| #8756 | P2 | `GET /v1/account/dependents` : `?limit=` **silencieusement jeté** et `SELECT` **sans `LIMIT`** — 66 proches rendus quel que soit `limit`, réponse en tableau plat **sans curseur ni total** donc impossible à paginer, alors que les 6 endpoints de liste frères honorent tous `limit`. Root cause `api/src/auth/mod.rs:4838-4858` (aucun extracteur `Query`, aucune clause `LIMIT`). | ouvert |
+| #8758 | P2 | `?languages=` est le **dernier filtre** de `/v1/search/providers` (et `/v1/search/slots`) à avaler n'importe quelle valeur : `languages=ZZZ` → **200 avec `data:[]`** là où `sector`/`available`/`sort` rendent tous un `400` nommé. Root cause `api/src/marketplace.rs:861-872` — dans le **même bloc de validation**, `languages` n'a reçu que la garde NUL (#5694), jamais la garde de vocabulaire de #8655/#8675. 2e site : `:1242`. | ouvert |
+
+### Re-vérification des merges de la nuit (Étape 1bis) — **6/6 CORRIGÉS et DÉPLOYÉS**
+| merge | sujet | verdict live |
+|---|---|---|
+| #8745 | `FOR UPDATE OF a` sur `start_consultation` (#8742, **P0** de R190) | **CORRIGÉ** — 5 `POST /start` simultanés sur un RDV `checked_in` **dans la fenêtre** : `[409 409 409 200 409]` et **exactement 1 `consultation_session`** (`33e5af52…`). Le P0 est clos. |
+| #8744 | `FOR UPDATE OF a` sur `no_show_appointment` (#8743) | **CORRIGÉ** — 5 appels simultanés : `[200 409 409 409 409]`. |
+| #8740 | `FOR UPDATE OF a` sur `cancel_cabinet_appointment_tx` (#8735, partie **rouverte** en R189) | **CORRIGÉ** — mesures de cette ronde : `cancel` 5 appels simultanés → `[409 409 409 200 409]` (**1 seul succès**) ; `confirm` → `[409 409 409 409 200]` (**1 seul succès**), **0 notification en double**. Les deux transitions de #8735 sont désormais sérialisées. |
+| #8750 | vocabulaire fermé de `?filter=` sur `/cabinet/patients` (#8749) | **CORRIGÉ** — `upcoming`, `bogus_value`, `UPCOMING`, `'`, `%` et la chaîne vide rendent tous **`400 invalid_filter`** avec le message « `filter` doit être l'une des valeurs : in_treatment, to_review. ». |
+| #8753 | anti-double-submit de « Nouvelle tâche » (#8746) | **CORRIGÉ** — double-clic immédiat sur « Créer » → **1 seul** `POST /v1/cabinet/tasks`, pas d'écran blanc, pas d'exception console. |
+| #8752 | bornage du titre de tâche à 200 caractères (#8751) | **déployé** — `maxLength: 200` présent sur le champ ; le message 422 nomme désormais la règle. |
+
+> **Famille #8735 au complet** : `confirm`, `cancel`, `start`, `no-show` rendent tous exactement
+> **un** `200` et quatre `409` sur 5 appels simultanés. `checkin` a rendu `[409 ×5]` sur un RDV au
+> mauvais statut — garde de statut, pas une mesure de sérialisation : à rejouer sur un RDV
+> `confirmed` à la ronde suivante pour fermer la famille.
+
+### Matrice cross-app — **12/12 lignes couvertes** (toutes prouvées, aucune cassée)
+| ligne | chaîne | verdict |
+|---|---|---|
+| X1 | praticien crée+signe une ordonnance → patient la voit | **OK** — création `201` + **re-GET confirmant la persistance** ; en `draft` elle est **absente** de `/account/prescriptions` ; après `sign` (statut `signed`, `signed_at`, `document_id`) elle **apparaît** avec le bon prescripteur et le bon nombre de lignes. Les deux sens du filtre `status <> 'draft'` sont donc vérifiés. |
+| X2 | patient commande chez une pharmacie → l'officine la reçoit | **OK** — `POST /account/prescriptions/:id/order` → la commande arrive en `received` dans `GET /pharmacy/orders` (`CMD-0768`), patient **minimisé** en « Marc D. », aucun champ clinique hors ordonnance. Gardes : non signée → `409 invalid_status` ; double commande → `409 already_ordered` ; ordonnance d'autrui → `404`. |
+| X3 | pharmacie `accept→ready→picked_up` → le patient suit | **OK** — `accept` ; `ready` refusé tant que les lignes ne sont pas cochées (`409 items_not_prepared`) ; ligne cochée puis `ready` → le patient voit `ready` + **jeton de retrait** (`short_code 4WDB-KD0F`) ; `pickup-scan` → `picked_up` des deux côtés. **Garde #6349 vérifiée** : le même jeton scanné avec une **autre** commande à l'écran → `409 pickup_order_mismatch` ; re-scan après retrait → `409 invalid_status`. |
+| X4 | patient prend un RDV → secrétariat le voit, confirme → patient voit « confirmé » | **OK** — `confirm` par le secrétariat → le patient lit `confirmed` dans `/appointments?filter=upcoming`. |
+| X5 | check-in → salle d'attente → call-next/start → sortie de file dans les 3 vues | **OK** — check-in patient → `position 3` dans `/appointments/:id/queue` **et** présence dans `GET /cabinet/waiting-room` ; après `start` + `complete` : patient `/queue` → `{"position":null,"status":"done"}`, salle d'attente **vidée**, RDV en `filter=past` avec `done`. **Joué aussi depuis l'UI** (bouton « Je suis là », cf. design-v2). |
+| X6 | plan/devis praticien → secrétariat → signature patient → les deux le voient signé | **OK** — création `201` (`DEV-3974`, 45 000 cts) → `send` → **le secrétariat le voit** (`sent`, `patient_share_cents` 45 000) → le patient signe → **les deux lisent `signed` avec le même `signed_at`**. Immutabilité tenue : `PATCH` après signature → **`409 quote_locked`**. Devis d'autrui → `404`. |
+| X7 | secrétariat crée une demande de stock → pharmacie accepte/honore → le cabinet voit l'état final | **OK** — `sent` reçue par l'officine avec le cabinet nommé ; `fulfill` **avant** `accept` → `409 invalid_status` ; `accept` puis `fulfill` → le **cabinet** lit `fulfilled`. Une autre identité sur la ressource → `404`. |
+| X8 | patient écrit au cabinet → secrétariat lit et répond → patient voit ; la pharmacie ne voit RIEN | **OK** — message patient `201` → visible côté secrétariat avec `unread_count: 1` → réponse du secrétariat → aperçu et `unread` corrects côté patient, puis `/read` → `unread 0`. **Étanchéité** : le fil cabinet est **absent** de `GET /pharmacy/conversations` et son accès direct en jeton pharma rend **`404`**. |
+| X9 | pharmacie envoie un devis → patient accepte/refuse → la pharmacie voit la décision | **OK** — `DEV-P-0297` créé puis `send` → visible côté patient (`sent`, 4 500 cts) → `accept` patient → **la pharmacie lit `accepted`**. Gardes : re-décider après décision → `409 invalid_status` ; décision par un rôle tiers → `403` ; devis inconnu → `404`. |
+| X10 | patient demande une visite → infirmière la voit, accept→en_route→arrived→done → le patient suit | **OK** — et **joué depuis l'UI infirmière** : l'offre apparaît dans l'onglet « Offres », « **Accepter** » émet `POST /v1/nurse/visits/:id/accept`, l'écran passe à « Marc D. · Perfusion · 7 rue Garibaldi, Lyon · **Statut : Acceptée** · Je pars » (patient **minimisé**). Chaque transition est reflétée côté patient (`en_route_at`, `arrived_at`, `done_at`). Gardes : `arrived` avant `accept` → `409` ; rejouer `done` → `409` ; annuler une visite terminée → `409` ; visite/demande d'autrui → `404`. |
+| X11 | l'infirmière se met hors ligne → elle disparaît de l'annuaire patient | **OK dans les DEUX sens** — `is_online:false, is_listed:false` → `GET /v1/search/nurses` rend **0** ; `PATCH /v1/nurse/availability {is_online:true,is_listed:true}` → l'annuaire rend **1** (« Camille Infirmière »). |
+| X12 | cabinet modifie/annule un RDV → le patient est notifié, sa vue reflète l'état | **OK** — `cancel` par le secrétariat → **`unread` passe de 4 à 5**, notification `kind: appointment_cancelled`, titre « Rendez-vous annulé », `data.appointment_id` **exact**, `deep_link: /mes-rdv?id=…`. Le RDV est `cancelled` au GET direct et rangé en `filter=past` (**conforme à #6875** : un statut terminal prime sur la date, même pour un RDV futur) ; il est bien présent en `filter=cancelled` (page 5 du curseur — vérifié par **balayage complet de la pagination**, 463 éléments). |
+
+### Scénarios API couverts cette ronde
+| scénario | last_check | statut | brief |
+|---|---|---|---|
+| ordonnance : création → persistance → signature → visibilité patient → commande patient → officine → retrait | 2026-11-30T06:14Z | **OK** | PRIORITÉ 2 bouclée, draft/signé testés dans les **deux** sens, 3 gardes + 2 cloisonnements |
+| file d'attente RDV (3 vues) | 2026-11-30T06:16Z | **OK** | PRIORITÉ 1, sortie de file propre, aucun cul-de-sac |
+| **cul-de-sac `in_consultation`** | 2026-11-30T06:18Z | **OK** | 2 RDV laissés `in_consultation` par R190 : **tous deux clôturables** (`complete` → 200), salle d'attente revenue à 0. L'un n'avait **aucune** `consultation_session` (séquelle du défaut #8742 pré-correctif) : `/start` l'a **recréée** et débloqué — le chemin de récupération existe. |
+| cloisonnement par **kind** de jeton (matrice 15 appels) | 2026-11-30T06:02Z | **OK** | `pro` non scopé sur `/nurse/*` → **403** ; `nurse` sur `/pharmacy/*` et `/cabinet/*` → **403** ; `pharma` sur `/cabinet/*` et `/nurse/*` → **403** ; `patient` sur les 3 familles pro → **403** ; `pro practitioner` sur `/pharmacy/*` et `/nurse/*` → **403**. Aucune fuite. |
+| B13 soins à domicile (tarif + machine à états) | 2026-11-30T06:24Z | **OK** | **estimation == tarif appliqué** (5 800 cts des deux côtés) ; dédoublonnage #6671 vérifié (`injection`×3 → 4 300) ; acte inconnu et liste vide → `422` |
+| B12 RDV cas limites | 2026-11-30T07:10Z | **OK** | double-booking **séquentiel** → `409 slot_taken` ; **concurrent** (5 simultanés) → `[201 409 409 409 409]` ; reprogrammation : date naïve → `422`, date passée → `409 slot_unavailable`, champ inconnu → `422` |
+| B10 sécurité / auth | 2026-11-30T07:02Z | **OK** | **anti-énumération parfaite** (compte inexistant et mauvais mot de passe rendent des corps **identiques** au bit près) ; `forgot` → `204` neutre dans les deux cas ; **aucun 500** sur 10 corps malformés (vide, JSON cassé, `null`, tableau, objet, nombre, champ inconnu, e-mail de 10 000 caractères) ; **rate-limit actif** (`[401 401 429 429 …]`, fenêtre 300 s/compte, `login.rs:25`) |
+| B3 documents / coffre-fort | 2026-11-30T07:05Z | **OK** | seul le propriétaire lit (200) ; praticien, secrétariat, pharmacie → **403** ; infirmière → **401** ; inexistant → **404**. **URL signée inviolable** : signature altérée → 403, `sig` vide → 403, `expires` prolongé **ou** passé avec la signature d'origine → 403, **chemin altéré vers un autre fichier avec la même signature → 403**, traversée `../` → 404 |
+| B1 paiements / acompte | 2026-11-30T07:20Z | **OK** | **idempotence exacte** : même clé + même corps → **même `payment_id`** ; même clé + montant différent → **`409 idempotency_key_conflict`** ; `Idempotency-Key` absent → 422 ; montants ≤ 0 **et** 2 147 483 647 → 422 ; `kind`/`method` hors vocabulaire → 422 ; devis inconnu → 404 |
+| B6 proches / dépendants | 2026-11-30T07:12Z | **OK** (hors #8756) | `relationship` requis **et** fermé au vocabulaire français (`enfant`) ; adulte déclaré en `enfant` → **`422 adult_requires_consent`** ; doublon exact → **`409 duplicate_dependent`** ; prénom vide, date de naissance absente ou **future** → 422 |
+| B9 messagerie + étanchéité | 2026-11-30T07:06Z | **OK** | discriminant présent dans le DTO (`type: "cabinet"\|"pharmacy"` + `pharmacy_id`) ; cloisonnement vérifié dans les deux sens |
+| B11 onboarding pro / membres | 2026-11-30T07:13Z | **OK** | patient → **403** sur `/cabinet/members` et `/cabinet/secretariats` ; secrétaire simple **lit** mais ne **crée pas** (`POST /cabinet/secretariats` → **403**) |
+| B8 rappels / appareils | 2026-11-30T07:20Z | **OK** | `POST /devices` valide → 201 ; `platform` hors vocabulaire → 422 ; `fcm_token` vide → 422 ; `read-all` → `unread_count` retombe à **0** |
+| **tunnel SSR de réservation** | 2026-11-30T07:16Z | **OK** | accueil, `/dentiste/{lyon,paris}`, `/orthodontiste/{lyon,paris}`, `/urgence-dentiste/paris`, fiche praticien, `robots.txt`, `sitemap.xml` → 200 ; ville inconnue → **404 « Ville introuvable »**. **#8705 re-vérifié et CORRIGÉ** : `?sort=bogus`, `?sort=`, `?sector=ZZZ`, `?available=bogus` rendent tous « **2 praticiens trouvé** » avec `robots=index, follow` — la page ne ment plus (`web_tunnel/search_page.rs:567-573` filtre les valeurs hors vocabulaire au lieu d'avaler l'`Err` en « 0 résultat »). |
+| B7 annuaire : **chaque filtre réellement appliqué** | 2026-11-30T07:15Z | **1 bug (#8758)** | `sector`, `teleconsult`, `pmr`, `tiers_payant`, `available`, `radius_km`, `per_page` **tous appliqués** (jeux de résultats distincts, empreintes md5 différentes) ; hors vocabulaire → `400` **nommé** pour `sector`/`available`/`sort`, `422` pour `radius_km` négatif, `422` pour `sort=distance` sans point de référence. **Seul `languages` fait exception → #8758.** `?limit=` ignoré au profit de `per_page` = **#8471, déjà ouvert, non redéposé**. |
+| famille « filtre hors vocabulaire » — balayage de 13 endpoints | 2026-11-30T06:55Z | **OK** | `cabinet/quotes`, `cabinet/tasks`, `cabinet/conversations` (`status` **et** `scope`), `cabinet/consultations`, `pharmacy/orders`, `pharmacy/stock-requests`, `cabinet/stock-requests`, `appointments`, `cabinet/appointments` rendent tous **400 ou 422** sur une valeur bogus. Famille saine hors `languages`. |
+| famille « `?limit=` honoré » — balayage de 17 endpoints | 2026-11-30T07:10Z | **1 bug (#8756)** | 16/17 honorent `limit=3` et `limit=7`. Seul `/account/dependents` rend ses 66 éléments quoi qu'il arrive. |
+
+### Ce qui reste à couvrir en priorité à la ronde suivante
+- Rejouer la sonde de concurrence `checkin` sur un RDV **`confirmed`** (cette ronde l'a mesurée sur un RDV `requested` : les 5 `409` sont la garde de statut, pas une preuve de sérialisation).
+- Maquettes v2 les moins comparées après cette rotation : `Patient Mon plan de soins v2`, `Secretariat Navigation v2`, `Secretariat Devis v2`, `Praticien Ordonnance v2`, `Praticien Travaux labo v2`.
+- `/account/dependents` : vérifier le correctif de #8756 (pagination + `limit`).
+- Jumeau de #8754 : `SlotsApi.update` (PATCH) porte les deux mêmes défauts de contrat — vérifié `422` en live mais **non couvert par un parcours UI** (aucun écran n'expose encore l'édition de créneau).
+
+### État des données de test laissé en base (voulu — suivi long terme)
+| objet | état |
+|---|---|
+| RDV / ordonnances / commandes / devis `QA R191` | **laissés en base** (suivi long terme, cf. brief) |
+| visites infirmières `QA R191` | 2 créées, **toutes deux menées à `done`** |
+| infirmière de démo | **laissée EN LIGNE** (`is_online:true`, `is_listed:true`) — elle était hors ligne en début de ronde |
+| salle d'attente | **vidée** : les 2 RDV `in_consultation` hérités de R190 ont été clôturés |
+| consultations `in_progress` | 1 subsiste (`1bb01c93…`), volontairement laissée ouverte avec **1 acte HBLD724** pour la preuve design-v2 |
+| créneaux `QA R191` | 6 créés (dont 1 `blocked` pour éprouver `is_available`) |
+| proche de test | 1 créé (`QA<stamp> R191`, enfant mineur) |
+
 ## Ronde R190 — 2026-11-30 (00:00–03:xx UTC) — **6 findings (1 × P0, 1 × P1 API, 1 × P1 UI, 3 × P2)**, 5/5 apps parcourues, **10 écrans design-v2 comparés à LEUR maquette (10 conformes, 0 divergence)**, **47 écrans-viewports audités / 930 contrôles inventoriés / 354 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**, 3 merges de la nuit re-vérifiés
 
 ### Findings de la ronde
