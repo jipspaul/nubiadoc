@@ -21,7 +21,7 @@ use argon2::{
 use async_trait::async_trait;
 use axum::{
     body::Bytes,
-    extract::{Extension, FromRequestParts, Multipart, Path, State},
+    extract::{Extension, FromRequestParts, Multipart, Path, Query, State},
     http::{header::RETRY_AFTER, request::Parts, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -4831,14 +4831,27 @@ pub struct DependentItem {
     relationship: String,
 }
 
+#[derive(Deserialize)]
+pub struct DependentsQuery {
+    pub limit: Option<i64>,
+}
+
 /// `GET /v1/account/dependents` — liste les proches/ayants droit actifs du patient.
 ///
 /// Retourne les lignes `account_guardianship` actives où `guardian_account_id = moi`.
 /// RLS scoped par `app.current_account_id` (migration 0025).
+/// `?limit=` (max 500) — #8756 : jusqu'ici désérialisé nulle part, la requête
+/// n'avait aucun `LIMIT` et la réponse (tableau plat, pas de curseur) grandissait
+/// sans borne avec le nombre de liens de tutelle. Le front (`AccountApi.getDependents`)
+/// n'envoie pas `?limit=` et affiche la liste complète : pas de défaut bas type
+/// `/appointments`/`/notifications` (20) ici, seulement un plafond serveur.
 pub async fn get_account_dependents(
     State(state): State<AppState>,
     claims: PatientAccountClaims,
+    Query(params): Query<DependentsQuery>,
 ) -> Result<Json<Vec<DependentItem>>, AppError> {
+    let limit: i64 = params.limit.unwrap_or(500).clamp(1, 500);
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_account_id', $1, true)")
@@ -4853,9 +4866,11 @@ pub async fn get_account_dependents(
          FROM account_guardianship ag \
          JOIN patient_account pa ON pa.id = ag.dependent_account_id \
          WHERE ag.guardian_account_id = $1 AND ag.active = true \
-         ORDER BY pa.last_name ASC, pa.first_name ASC",
+         ORDER BY pa.last_name ASC, pa.first_name ASC, ag.dependent_account_id ASC \
+         LIMIT $2",
     )
     .bind(claims.account_id)
+    .bind(limit)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
