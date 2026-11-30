@@ -885,7 +885,11 @@ pub async fn search_slots(
         // #8758 : symétrique à InvalidSectorFilter/InvalidSortFilter — une
         // valeur hors de VALID_LANGUAGES ne matchait jamais `p.languages` et
         // rendait silencieusement une liste vide.
-        for lang in languages.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        for lang in languages
+            .split(',')
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+        {
             if !VALID_LANGUAGES.contains(&lang) {
                 return Err(AppError::InvalidLanguagesFilter);
             }
@@ -1265,7 +1269,11 @@ pub async fn search_providers(
         // #8758 : symétrique à InvalidSectorFilter/InvalidSortFilter — une
         // valeur hors de VALID_LANGUAGES ne matchait jamais `p.languages` et
         // rendait silencieusement une liste vide.
-        for lang in languages.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        for lang in languages
+            .split(',')
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+        {
             if !VALID_LANGUAGES.contains(&lang) {
                 return Err(AppError::InvalidLanguagesFilter);
             }
