@@ -5403,6 +5403,14 @@ pub async fn patch_account_dependent(
     {
         return Err(AppError::ValidationError);
     }
+    // #8765 : même défaut que #8155 (POST voisin, :5136-5137) — octet NUL non
+    // filtré → échoue au bind() Postgres, masqué en 500.
+    if let Some(v) = body.first_name.as_deref() {
+        crate::text_validation::reject_nul_byte(v)?;
+    }
+    if let Some(v) = body.last_name.as_deref() {
+        crate::text_validation::reject_nul_byte(v)?;
+    }
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
