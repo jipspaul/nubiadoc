@@ -749,6 +749,8 @@ class _SearchViewState extends State<_SearchView> {
             parsed.query.near != null ||
             parsed.query.available != null ||
             parsed.query.teleconsult != null ||
+            parsed.query.pmr != null ||
+            parsed.query.acceptsNewPatients != null ||
             parsed.interpretation.trim().isNotEmpty;
         final effective = parsed.query.q.trim().isNotEmpty
             ? parsed.query.q.trim()
@@ -772,6 +774,8 @@ class _SearchViewState extends State<_SearchView> {
           available: _activeAvailable ?? parsed.query.available,
           place: parsed.query.place,
           near: parsed.query.near,
+          pmr: parsed.query.pmr,
+          acceptsNewPatients: parsed.query.acceptsNewPatients,
         ));
       },
     );

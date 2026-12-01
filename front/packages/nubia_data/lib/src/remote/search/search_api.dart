@@ -20,6 +20,8 @@ class SearchApi {
     String? available,
     String? place,
     String? near,
+    bool? pmr,
+    bool? acceptsNewPatients,
   }) async {
     final trimmed = query.trim();
     final response = await _dio.get<Map<String, dynamic>>(
@@ -32,6 +34,9 @@ class SearchApi {
         if (available != null) 'available': available,
         if (place != null) 'place': place,
         if (near != null) 'near': near,
+        if (pmr != null) 'pmr': pmr,
+        if (acceptsNewPatients != null)
+          'accepts_new_patients': acceptsNewPatients,
       },
     );
     final data = (response.data?['data'] as List<dynamic>? ?? []);

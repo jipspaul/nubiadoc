@@ -16,6 +16,8 @@ class SearchProvidersUseCase {
     String? available,
     String? place,
     String? near,
+    bool? pmr,
+    bool? acceptsNewPatients,
   }) =>
       _repository.searchProviders(
         query: query,
@@ -25,5 +27,7 @@ class SearchProvidersUseCase {
         available: available,
         place: place,
         near: near,
+        pmr: pmr,
+        acceptsNewPatients: acceptsNewPatients,
       );
 }
