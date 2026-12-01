@@ -43,6 +43,14 @@ const _kStatusLabels = kLabWorkOrderStatusLabels;
 /// sous ce seuil, les colonnes s'empilent plutôt que de se comprimer.
 const _kColumnsBreakpoint = 900.0;
 
+/// Largeur sous laquelle la barre de l'écran bascule en mode compact
+/// (#8786, suite de #8784/#8785 qui ont traité le corps de l'écran mais pas
+/// la barre) : le bouton « Nouveau bon » se réduit à son icône, pour laisser
+/// de la place au titre « Travaux de laboratoire ». Même seuil et même
+/// patron que `stock_page.dart:26` (`_compactAppBarBreakpoint`, #8692/#8693),
+/// seul autre écran ayant eu ce symptôme à date.
+const _compactAppBarBreakpoint = 600.0;
+
 /// Colonne d'affichage d'un statut : les statuts d'expédition rejoignent
 /// tous la colonne "sent" (RDV pas encore essayé), les autres sont leur
 /// propre colonne.
@@ -219,6 +227,11 @@ class _LabWorkOrdersPageState extends State<LabWorkOrdersPage> {
 
   @override
   Widget build(BuildContext context) {
+    // #8786 : sous le seuil, le bouton « Nouveau bon » se réduit à son
+    // icône pour laisser la place nécessaire au titre complet (cf.
+    // [_compactAppBarBreakpoint]).
+    final isCompact =
+        MediaQuery.of(context).size.width < _compactAppBarBreakpoint;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Travaux de laboratoire'),
@@ -241,12 +254,19 @@ class _LabWorkOrdersPageState extends State<LabWorkOrdersPage> {
             // #8031 : l'endpoint de création est servi (`POST
             // /v1/cabinet/lab-work-orders`, api/src/lab_work_orders.rs) —
             // le bouton n'est plus grisé (cf. historique #7458/#6702).
-            child: NubiaButton(
-              key: const Key('lab_work_orders_new_button'),
-              label: 'Nouveau bon',
-              icon: Icons.add,
-              onPressed: () => _showCreateFlow(context),
-            ),
+            child: isCompact
+                ? NubiaButton.icon(
+                    key: const Key('lab_work_orders_new_button'),
+                    icon: Icons.add,
+                    semanticLabel: 'Nouveau bon',
+                    onPressed: () => _showCreateFlow(context),
+                  )
+                : NubiaButton(
+                    key: const Key('lab_work_orders_new_button'),
+                    label: 'Nouveau bon',
+                    icon: Icons.add,
+                    onPressed: () => _showCreateFlow(context),
+                  ),
           ),
         ],
       ),

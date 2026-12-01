@@ -244,6 +244,25 @@ void main() {
     });
 
     testWidgets(
+        'à 390 px (mobile), le bouton "Nouveau bon" passe en icône seule '
+        'pour laisser le titre complet visible (#8786)', (tester) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final bloc = MockLabWorkOrdersBloc();
+      when(() => bloc.state)
+          .thenReturn(LabWorkOrdersLoaded([_sentOrder, _fittedOrder]));
+      await tester.pumpWidget(_wrap(bloc));
+      await tester.pump();
+
+      expect(find.text('Travaux de laboratoire'), findsOneWidget);
+      expect(find.text('Nouveau bon'), findsNothing);
+      final buttonFinder = find.byKey(const Key('lab_work_orders_new_button'));
+      expect(buttonFinder, findsOneWidget);
+      expect(tester.widget<NubiaButton>(buttonFinder).onPressed, isNotNull);
+    });
+
+    testWidgets(
         'un bon non rattaché à une ligne de devis (tooth_fdi/work_nature '
         'absents) s\'affiche sans planter (#6174)', (tester) async {
       await _setSurface(tester);
