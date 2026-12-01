@@ -19,6 +19,8 @@ abstract class SearchRepository {
     String? available,
     String? place,
     String? near,
+    bool? pmr,
+    bool? acceptsNewPatients,
   });
 
   /// Profil public d'un praticien par id (GET /v1/providers/:id, docs/12

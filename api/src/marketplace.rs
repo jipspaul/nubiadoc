@@ -1953,6 +1953,8 @@ pub struct ParsedQuery {
     pub sector: Option<String>,
     pub available: Option<String>,
     pub teleconsult: Option<bool>,
+    pub pmr: Option<bool>,
+    pub accepts_new_patients: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -2083,6 +2085,22 @@ const PARSE_STOPWORDS: &[&str] = &[
     "surlendemain",
     "après",
     "apres",
+    // #8788 : famille lexicale PMR/nouveaux patients extraite par
+    // `detect_pmr`/`detect_accepts_new_patients` ci-dessous — doivent sortir
+    // de `q` comme "teleconsultation"/les jours ci-dessus, sinon elles
+    // polluent le texte libre de `/search/providers` (#8596/#8598/#8600/
+    // #8612/#8615/#8622).
+    "pmr",
+    "accessible",
+    "fauteuil",
+    "roulant",
+    "accès",
+    "acces",
+    "handicap",
+    "handicapé",
+    "handicape",
+    "nouveaux",
+    "patients",
 ];
 
 /// Passe mots-clés : heuristiques FR + résolution de spécialité en base.
@@ -2111,6 +2129,9 @@ async fn keyword_parse(db: &sqlx::PgPool, raw: &str) -> (ParsedQuery, String) {
     } else {
         None
     };
+
+    let pmr = detect_pmr(&lower);
+    let accepts_new_patients = detect_accepts_new_patients(&lower);
 
     let place = detect_place(raw);
 
@@ -2146,10 +2167,35 @@ async fn keyword_parse(db: &sqlx::PgPool, raw: &str) -> (ParsedQuery, String) {
         sector,
         available,
         teleconsult,
+        pmr,
+        accepts_new_patients,
     };
 
     let interpretation = build_interpretation(&query, specialty_label.as_deref());
     (query, interpretation)
+}
+
+/// Détecte un besoin d'accès PMR (#8788) : « pmr », « accessible », « fauteuil
+/// roulant », « accès handicapé ».
+fn detect_pmr(lower: &str) -> Option<bool> {
+    if lower.contains("pmr")
+        || lower.contains("accessible")
+        || lower.contains("fauteuil roulant")
+        || lower.contains("handicap")
+    {
+        Some(true)
+    } else {
+        None
+    }
+}
+
+/// Détecte une demande de praticien acceptant de nouveaux patients (#8788).
+fn detect_accepts_new_patients(lower: &str) -> Option<bool> {
+    if lower.contains("nouveaux patients") || lower.contains("nouveau patient") {
+        Some(true)
+    } else {
+        None
+    }
 }
 
 /// Détecte une disponibilité (« ce soir », « demain », « cette semaine », un jour de semaine…).
@@ -2421,6 +2467,12 @@ fn build_interpretation(query: &ParsedQuery, specialty_label: Option<&str>) -> S
     if query.teleconsult == Some(true) {
         parts.push("en téléconsultation".to_string());
     }
+    if query.pmr == Some(true) {
+        parts.push("accès PMR".to_string());
+    }
+    if query.accepts_new_patients == Some(true) {
+        parts.push("nouveaux patients".to_string());
+    }
     if let Some(place) = &query.place {
         // #4484 : « près de {place} » promet un filtrage géographique que
         // search_providers/search_slots n'appliquent que pour les villes de
@@ -2489,6 +2541,8 @@ async fn llm_parse(db: &sqlx::PgPool, raw: &str, api_key: &str) -> Option<(Parse
          - sector : \"1\" si le patient veut du conventionné / pas cher / secteur 1, sinon null\n\
          - available : \"today\", \"tomorrow\", \"this_week\", ou un jour (\"monday\"..\"sunday\") ou null\n\
          - teleconsult : true si téléconsultation/visio/à distance, sinon null\n\
+         - pmr : true si accès PMR/fauteuil roulant/accessibilité handicap demandé, sinon null\n\
+         - accepts_new_patients : true si le patient veut un praticien acceptant de nouveaux patients, sinon null\n\
          - interpretation : phrase courte en français résumant la demande"
     );
 
@@ -2556,6 +2610,10 @@ async fn llm_parse(db: &sqlx::PgPool, raw: &str, api_key: &str) -> Option<(Parse
             .map(str::to_string),
         teleconsult: parsed
             .get("teleconsult")
+            .and_then(serde_json::Value::as_bool),
+        pmr: parsed.get("pmr").and_then(serde_json::Value::as_bool),
+        accepts_new_patients: parsed
+            .get("accepts_new_patients")
             .and_then(serde_json::Value::as_bool),
     };
 

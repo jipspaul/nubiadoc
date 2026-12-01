@@ -29,6 +29,12 @@ class AppointmentsSearchChanged extends AppointmentsEvent {
   // l'interprétation langage naturel, aucune puce équivalente.
   final String? place;
   final String? near;
+  // #8788 : filtres structurés extraits par `/v1/search/parse` (« pmr »,
+  // « nouveaux patients »…) — mêmes raisons que [teleconsult]/[sector] :
+  // aucun terme en langue naturelle ne peut les représenter fiablement dans
+  // [query] (aucun praticien ne s'appelle « pmr »).
+  final bool? pmr;
+  final bool? acceptsNewPatients;
   const AppointmentsSearchChanged(
     this.query, {
     this.teleconsult,
@@ -37,11 +43,22 @@ class AppointmentsSearchChanged extends AppointmentsEvent {
     this.available,
     this.place,
     this.near,
+    this.pmr,
+    this.acceptsNewPatients,
   });
 
   @override
-  List<Object?> get props =>
-      [query, teleconsult, sector, specialty, available, place, near];
+  List<Object?> get props => [
+        query,
+        teleconsult,
+        sector,
+        specialty,
+        available,
+        place,
+        near,
+        pmr,
+        acceptsNewPatients,
+      ];
 }
 
 class AppointmentsProviderSelected extends AppointmentsEvent {

@@ -134,6 +134,8 @@ class ParsedSearchDto {
   final String? sector;
   final String? available;
   final bool? teleconsult;
+  final bool? pmr;
+  final bool? acceptsNewPatients;
   final String interpretation;
   final String source;
 
@@ -145,6 +147,8 @@ class ParsedSearchDto {
     this.sector,
     this.available,
     this.teleconsult,
+    this.pmr,
+    this.acceptsNewPatients,
     required this.interpretation,
     required this.source,
   });
@@ -159,6 +163,8 @@ class ParsedSearchDto {
       sector: query['sector'] as String?,
       available: query['available'] as String?,
       teleconsult: query['teleconsult'] as bool?,
+      pmr: query['pmr'] as bool?,
+      acceptsNewPatients: query['accepts_new_patients'] as bool?,
       interpretation: (json['interpretation'] as String?) ?? '',
       source: (json['source'] as String?) ?? 'keywords',
     );
@@ -173,6 +179,8 @@ class ParsedSearchDto {
           sector: sector,
           available: available,
           teleconsult: teleconsult,
+          pmr: pmr,
+          acceptsNewPatients: acceptsNewPatients,
         ),
         interpretation: interpretation,
         source: source,

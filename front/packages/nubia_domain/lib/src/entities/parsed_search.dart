@@ -14,6 +14,8 @@ class ParsedSearchQuery extends Equatable {
   final String? sector;
   final String? available;
   final bool? teleconsult;
+  final bool? pmr;
+  final bool? acceptsNewPatients;
 
   const ParsedSearchQuery({
     this.q = '',
@@ -23,11 +25,22 @@ class ParsedSearchQuery extends Equatable {
     this.sector,
     this.available,
     this.teleconsult,
+    this.pmr,
+    this.acceptsNewPatients,
   });
 
   @override
-  List<Object?> get props =>
-      [q, specialty, place, near, sector, available, teleconsult];
+  List<Object?> get props => [
+        q,
+        specialty,
+        place,
+        near,
+        sector,
+        available,
+        teleconsult,
+        pmr,
+        acceptsNewPatients,
+      ];
 }
 
 /// Résultat de l'interprétation langage naturel d'une recherche

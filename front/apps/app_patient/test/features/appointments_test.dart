@@ -164,6 +164,8 @@ void main() {
               available: any(named: 'available'),
               place: any(named: 'place'),
               near: any(named: 'near'),
+              pmr: any(named: 'pmr'),
+              acceptsNewPatients: any(named: 'acceptsNewPatients'),
             ))
           .thenAnswer((_) async => const Right([]));
 
@@ -197,6 +199,8 @@ void main() {
               available: any(named: 'available'),
               place: any(named: 'place'),
               near: any(named: 'near'),
+              pmr: any(named: 'pmr'),
+              acceptsNewPatients: any(named: 'acceptsNewPatients'),
             ))
           .thenAnswer((_) async => const Right([provider]));
 
@@ -670,6 +674,8 @@ void main() {
               available: any(named: 'available'),
               place: any(named: 'place'),
               near: any(named: 'near'),
+              pmr: any(named: 'pmr'),
+              acceptsNewPatients: any(named: 'acceptsNewPatients'),
             ))
             .thenAnswer((_) async => const Right([]));
         return _makeBloc(
@@ -698,6 +704,8 @@ void main() {
               available: any(named: 'available'),
               place: any(named: 'place'),
               near: any(named: 'near'),
+              pmr: any(named: 'pmr'),
+              acceptsNewPatients: any(named: 'acceptsNewPatients'),
             ))
             .thenAnswer((_) async => const Right([]));
         return _makeBloc(
@@ -750,6 +758,8 @@ void main() {
               available: any(named: 'available'),
               place: any(named: 'place'),
               near: any(named: 'near'),
+              pmr: any(named: 'pmr'),
+              acceptsNewPatients: any(named: 'acceptsNewPatients'),
             ))
             .thenAnswer((_) async => const Right([provider]));
         when(() => mockSearchSlots(providerId: 'p1'))
@@ -903,6 +913,8 @@ void main() {
               available: any(named: 'available'),
               place: any(named: 'place'),
               near: any(named: 'near'),
+              pmr: any(named: 'pmr'),
+              acceptsNewPatients: any(named: 'acceptsNewPatients'),
             )).thenAnswer(
             (_) async => const Left(NetworkFailure('Erreur réseau.')));
         return _makeBloc(

@@ -533,3 +533,102 @@ async fn parse_keywords_profession_plus_name_keeps_name_in_q() {
         "« dentiste dubois » : « dubois » doit survivre dans q, obtenu : {query_q:?}"
     );
 }
+
+/// #8788 : repro exacte de l'issue — « dentiste pmr à lyon » doit résoudre
+/// `pmr=true` ET retirer « pmr » de `q` (sinon le mot reste en texte libre
+/// et vide `search_providers`, même classe que #8596/#8598/#8600/#8612/
+/// #8615/#8622). Toute la famille lexicale PMR est couverte (« accessible »,
+/// « fauteuil roulant », « accès handicapé »).
+#[tokio::test]
+async fn parse_keywords_pmr_family_sets_filter_and_clears_q() {
+    if !db_available() {
+        return;
+    }
+
+    for q in [
+        "dentiste pmr a lyon",
+        "dentiste accessible lyon",
+        "dentiste fauteuil roulant lyon",
+        "dentiste acces handicape lyon",
+    ] {
+        let response = app(state(app_pool().await))
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/search/parse")
+                    .header("content-type", "application/json")
+                    .body(Body::from(format!(r#"{{"q":"{q}"}}"#)))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(
+            v["query"]["pmr"], true,
+            "« {q} » doit résoudre pmr=true, obtenu : {}",
+            v["query"]["pmr"]
+        );
+        let query_q = v["query"]["q"].as_str().unwrap_or("");
+        for leftover in [
+            "pmr",
+            "accessible",
+            "fauteuil",
+            "roulant",
+            "handicap",
+            "handicape",
+        ] {
+            assert!(
+                !query_q.split_whitespace().any(|w| w == leftover),
+                "« {q} » : « {leftover} » ne doit pas rester dans q, obtenu : {query_q:?}"
+            );
+        }
+    }
+}
+
+/// #8788 : « dentiste nouveaux patients lyon » doit résoudre
+/// `accepts_new_patients=true` et retirer la locution de `q`.
+#[tokio::test]
+async fn parse_keywords_accepts_new_patients_sets_filter_and_clears_q() {
+    if !db_available() {
+        return;
+    }
+
+    let response = app(state(app_pool().await))
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/search/parse")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"q":"dentiste nouveaux patients lyon"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+    assert_eq!(
+        v["query"]["accepts_new_patients"], true,
+        "obtenu : {}",
+        v["query"]["accepts_new_patients"]
+    );
+    let query_q = v["query"]["q"].as_str().unwrap_or("");
+    assert!(
+        !query_q
+            .split_whitespace()
+            .any(|w| w == "nouveaux" || w == "patients"),
+        "« nouveaux »/« patients » ne doivent pas rester dans q, obtenu : {query_q:?}"
+    );
+}

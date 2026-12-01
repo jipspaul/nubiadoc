@@ -94,6 +94,8 @@ class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState>
         available: event.available,
         place: event.place,
         near: event.near,
+        pmr: event.pmr,
+        acceptsNewPatients: event.acceptsNewPatients,
       );
       await result.fold(
         (failure) async => emit(AppointmentsError(failure.message)),

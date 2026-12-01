@@ -22,6 +22,8 @@ class SearchRepositoryImpl implements SearchRepository {
     String? available,
     String? place,
     String? near,
+    bool? pmr,
+    bool? acceptsNewPatients,
   }) async {
     try {
       final dtos = await _api.searchProviders(
@@ -32,6 +34,8 @@ class SearchRepositoryImpl implements SearchRepository {
         available: available,
         place: place,
         near: near,
+        pmr: pmr,
+        acceptsNewPatients: acceptsNewPatients,
       );
       return Right(dtos.map((d) => d.toDomain()).toList());
     } on DioException catch (e) {
