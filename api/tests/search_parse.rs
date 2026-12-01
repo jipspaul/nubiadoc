@@ -576,7 +576,14 @@ async fn parse_keywords_pmr_family_sets_filter_and_clears_q() {
             v["query"]["pmr"]
         );
         let query_q = v["query"]["q"].as_str().unwrap_or("");
-        for leftover in ["pmr", "accessible", "fauteuil", "roulant", "handicap", "handicape"] {
+        for leftover in [
+            "pmr",
+            "accessible",
+            "fauteuil",
+            "roulant",
+            "handicap",
+            "handicape",
+        ] {
             assert!(
                 !query_q.split_whitespace().any(|w| w == leftover),
                 "« {q} » : « {leftover} » ne doit pas rester dans q, obtenu : {query_q:?}"
