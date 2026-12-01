@@ -13414,3 +13414,86 @@ _(relevé 2026-11-30T14:30:00Z — R192, bilan de clôture)_
   `service_radius_m:20000`.
 
 _(relevé 2026-11-30T19:30:00Z — R193)_
+
+---
+
+## R194 — 2026-12-01 (00:00Z → 03:0xZ)
+
+> **Ciblage diff-driven (1bis)** : un seul merge depuis le commit de registre `e2c53a98` —
+> `3361aee79` / PR #8785 (`front/apps/app_practicien/lib/features/lab_work/lab_work_orders_page.dart`,
+> points de rupture du tableau 4 colonnes à 390 px). Cet écran a donc été la **priorité absolue**
+> de la ronde : parcours UI aux 2 viewports, conformité design-v2 (rendu **et** mécanique),
+> et cas adversariaux. Le reste du budget est allé aux **2 seuls endpoints du routeur jamais
+> mentionnés au registre** et à des angles neufs (concurrence, MFA, cloisonnement croisé).
+
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| **#8784/#8785 — travaux labo 390 px (zone fraîchement mergée)** | 2026-12-01T00:20Z | OK | **Le correctif est EN LIGNE et tient.** À 390 px les 4 colonnes **s'empilent** (`SingleChildScrollView`+`Column`, `_kColumnsBreakpoint = 900`) au lieu de se comprimer, et les boutons d'action retrouvent libellé et largeur utilisable : `Reçu au cabinet` 122×32, `Passer à l'essayage` 326×32, `En fabrication` 109×32, `Expédié` 73×32, `Relancer le labo` 326×44 — plus aucune « pastille sans libellé » de 78 px. 25 contrôles inventoriés, **0 hors viewport, 0 requête ≥ 400, 0 erreur console**. La bande de métriques passe bien en `ResponsiveTileWrap` (4 tuiles empilées à 390, 4 en ligne à 1280). ⚠️ **1 écart résiduel non traité par le passage : le titre de l'écran est rogné en « Travaux de l… »** (les 3 actions occupent x=158..382, soit 224 des 390 px) → **#8786**. |
+| design-v2 travaux labo — **mécanique §9** (« sur un rechargement échoué, la liste disparaît ») | 2026-12-01T00:28Z | OK | **Prescription tenue.** `route.abort` sur `**/v1/**` puis clic « Actualiser » : **1 requête avortée**, la liste **reste intacte** (38 nœuds avant et après, 5 cartes, 6 boutons d'action) et une **snackbar** « Impossible de charger les bons de travaux. » s'affiche en bas. Root cause côté code conforme : `lab_work_orders_bloc.dart:43-50` rend `LabWorkOrdersLoaded(orders, errorMessage:…)` quand une liste est déjà chargée, et ne réserve `LabWorkOrdersError` qu'au premier chargement. ⚠️ **La snackbar n'apparaît dans AUCUN nœud Semantics** aux 4 instants échantillonnés (900/1800/3000/4500 ms) — visible à l'œil, invisible au lecteur d'écran. |
+| **salle d'attente secrétariat — rafraîchissement périodique en échec** | 2026-12-01T00:52Z | **bug** | **#8789 (P1).** L'écran s'auto-rafraîchit toutes les 15 s (`waiting_room_page.dart:68`). **Une seule** requête avortée, **sans aucune action utilisateur**, efface toute la file : 30 → 26 nœuds, les 2 lignes patient et « Appeler Marc Dubois » disparaissent, remplacées par « Impossible de charger la salle d'attente. » + « Réessayer », pendant que le rail affiche toujours « Salle d'attente ① ». Réseau rétabli → la file revient seule au cycle suivant. Cause : `waiting_room_bloc.dart:48` émet `WaitingRoomError` sans regarder l'état précédent, alors que **l'app praticien a déjà le bon helper** (`_onLoadFailure`, `waiting_room_bloc.dart:104-109`) — jamais porté. |
+| **annuaire : recherche en langage naturel et filtre PMR** | 2026-12-01T00:50Z | **bug** | **#8788 (P1).** `POST /v1/search/parse {"q":"dentiste pmr a lyon"}` → `q` garde « pmr », **aucun champ `pmr`** dans `ParsedQuery` (`marketplace.rs:1948-1957`) → `GET /search/providers?q=dentiste pmr` rend **0 praticien**, là où `?pmr=true` en rend 5. Idem « accessible », « fauteuil roulant », « accès handicapé », « nouveaux patients ». À comparer : `teleconsult`, `sector`, `available` sont, eux, bien extraits. Le filtre existe pourtant à 3 endroits (filtre serveur, puce « Accès PMR » `provider_filters_aside.dart:73`, **facette `?pmr=true` du tunnel SSR**). |
+| **`/cabinet/ccam-stock-mappings` (jamais couvert)** | 2026-12-01T00:19Z | OK | Un des 2 seuls endpoints du routeur absents du registre. CRUD complet prouvé : `GET` 200 ; `POST` → 201 + **doublon → 409** ; `DELETE` par le **secrétariat** → 204, absent de la liste, **re-DELETE → 404**. Validations : `quantity` 0 / -5 / 100001 → **422**, `ccam_code` hors catalogue → 422, **NUL → 422**, `stock_item` hors cabinet → 404, id non-uuid → 400. RBAC : praticien **et** secrétariat 200 (`ProSecretaryPlusClaims`), patient / pharma / infirmière → **403**. |
+| **`PATCH /cabinet/consent-templates/:id` (jamais couvert)** | 2026-12-01T00:21Z | OK | 2ᵉ endpoint jamais couvert. Versionnage par remplacement conforme au commentaire de la migration 0279 : un PATCH réel désactive la version courante et **rend un `id` NEUF** (`version+1`) ; l'ancien id sort de la liste et devient **404**. `{}` et des valeurs identiques → **no-op** (même id, même version, #7390). Validations : titre vide → 422, `act_category` hors vocabulaire → 422, titre 201 car. → 422, `body_markdown` 20 001 car. → 422, **NUL → 422**, champ inconnu → 422. RBAC : secrétariat / patient / pharma → **403**. Un modèle **global** (`is_global:true`, `cabinet_id IS NULL`) est en **lecture seule** → PATCH 404. |
+| anti-double-booking (B12, angle **concurrence**) | 2026-12-01T00:57Z | OK | 5 `POST /slots/:id/hold` simultanés → 5 × 200 (jetons distincts, c'est le contrat) ; **5 `POST /bookings` simultanés sur le MÊME créneau avec 5 jetons différents → exactement 1 × 201 et 4 × 409** (`hold_invalid` ×3, `slot_unavailable` ×1). Le créneau réservé **disparaît** de `/providers/:id/availability` (50 créneaux) **et** de `/search/slots` (196 créneaux). |
+| sérialisation des actions d'écriture (angle **concurrence**, famille #8735/#8742/#8743) | 2026-12-01T01:05Z | OK | 5 appels simultanés sur chaque transition : `/cabinet/prescriptions/:id/sign` → **1 × 200, 4 × 409** ; `/account/prescriptions/:id/order` → **1 × 201, 4 × 409 `already_ordered`** ; `/pharmacy/orders/:id/accept` → **1 × 200, 4 × 409** ; `/pharmacy/stock-requests/:id` **accept ET reject lancés en même temps** → 1 accept 200, 2 accept 409, 3 reject 422, état final `accepted` **cohérent**. `/cabinet/quotes/:id/send` ×5 → 5 × 200 **mais une seule notification patient** (idempotent, pas de spam). |
+| **MFA TOTP de bout en bout (B10, jamais couvert)** | 2026-12-01T01:18Z | OK | `POST /auth/mfa/enroll` → `totp_secret` + `otpauth_url` (pro uniquement : **patient et pharma → 403**). `POST /auth/mfa/verify {totp_secret, totp_code}` avec un code TOTP **réellement calculé** → **200 « MFA activée »** ; code faux → 422 ; secret non-Base32 → 422 ; patient → 403. **La MFA est RÉELLEMENT appliquée au login** : une fois activée, `POST /auth/login` rend **401 sans jeton**. `POST /auth/mfa/disable {email,password}` (non authentifié, mot de passe redemandé) → 200, et le login redevient 200. **État remis à zéro** : MFA désactivée sur le compte de démo praticien, login re-vérifié. |
+| `/auth/refresh` — rotation et détection de rejeu (B10) | 2026-12-01T01:00Z | OK | Le refresh rend un **nouveau** `refresh_token` (rotation) ; **rejouer l'ancien → 401** ; le nouveau **reste valide** après la tentative de rejeu (pas de révocation en cascade du jeton légitime). |
+| soins à domicile — **annulation patient APRÈS acceptation** (B13/X10, cas neuf) | 2026-12-01T00:55Z | OK | `requested` → fan-out → `offered` → infirmière `accept` (200, `nurse_display_name` visible côté patient) → **le patient annule** → `cancelled` + `cancelled_at`. Ensuite : `en-route` / `arrived` / `done` → **409 chacun**, re-annulation → 409, et la visite **sort des offres** de l'infirmière (0 offre restante). Aucun cul-de-sac. |
+| **rayon d'intervention réellement appliqué** (X11, cas neuf) | 2026-12-01T01:02Z | OK | Rayon ramené à **500 m**, puis demande de visite à **12 km** : la demande reste `requested`, **l'infirmière ne reçoit AUCUNE offre** (0), et elle **disparaît de `/search/nurses`** à cette distance (0 résultat). Rayon restauré à 20 km, demande de test annulée. |
+| cloisonnement inter-rôles (transverse, re-preuve) | 2026-12-01T01:12Z | OK | `/cabinet/patients/:id/medical-record` : praticien 200 ; **secrétariat, pharma, infirmière, patient → 403**. `/cabinet/ccam-stock-mappings` : pharma/patient/nurse → 403. `/nurse/offers` : pro non scopé, pharma, patient → 403. `/cabinet/agenda` et `/pharmacy/orders` avec jeton nurse → 403. Fil de conversation patient↔cabinet : **la pharmacie ne peut ni le lire ni y écrire (404 ×2)**, l'infirmière → 403, le cabinet → 200. `/documents/:id/download` : **patient 200, et praticien / secrétariat / pharma / infirmière tous 403**, sans jeton 401. Un RDV pris chez un praticien **hors Cabinet Lyon** n'apparaît **pas** dans `/cabinet/appointments` du secrétariat — cloisonnement de tenant correct (et non un bug de visibilité). |
+| X9 devis pharmacie → décision patient → retour officine (chaîne neuve) | 2026-12-01T01:06Z | OK | Devis créé sur une commande de ce run : **brouillon invisible du patient** → `/send` → visible `sent` → **le patient ACCEPTE** → l'officine voit `accepted` → **refus après acceptation → 409**. |
+| X1→X2→X3 ordonnance → commande → officine (chaîne neuve) | 2026-12-01T01:05Z | OK | Ordonnance créée + signée (concurrence : 1 signature gagnante) → commandée par le patient (`CMD-0781`) → reçue à l'officine avec **PII minimisée (« Marc D. »)** → `accept` → `ready` **refusé tant que la ligne n'est pas préparée** (`409 items_not_prepared {prepared:0,total:1}`) → ligne cochée → `ready` 200. |
+| B6 — RDV pris **pour un dépendant** (`on_behalf_of`, jamais détaillé) | 2026-12-01T01:14Z | OK | Réservation `on_behalf_of` d'un **vrai** dépendant → **201** ; `on_behalf_of` d'un compte qui n'est **pas** un dépendant du demandeur → **422** (pas d'usurpation). RDV de test annulés. |
+| B3 documents / B1 devis / B8 rappels / B7 annuaire — filtres fermés | 2026-12-01T01:10Z | OK | `GET /documents?category=` : `carte_vitale` et `ZZZZ` → **400**, `ordonnance` → 200 (#8635 tenu). `GET /quotes?status=ZZZ` et `/cabinet/quotes?status=ZZZ` → **400** (#4276 tenu). `GET /appointments?status=ZZZ` → **422**, `?status=upcoming` → ne rend que des RDV à venir. `/search/suggest`, `/search/parse`, `/providers/:id/availability`, `/specialties`, `/professions` → 200 cohérents. |
+| tunnel SSR de réservation | 2026-12-01T01:20Z | OK | `/dentiste/lyon` → 200 (16 727 o), `<title>` et `h1` corrects, **9 `<meta>`**, **JSON-LD `ItemList` + `Physician`**, `robots: index, follow`, 24 motifs horaires et 25 liens de réservation. Ville inconnue → **404**. `?sort=nimportequoi` → **page pleine identique** (#8705 tenu). Facettes rendues : `available=48h|week|saturday`, `sector=1|2`, `tiers_payant`, `accepts_new_patients`, **`pmr=true`** (cf. #8788). |
+
+### Pistes laissées à R195 (observées, PAS filées faute de reproduction stable)
+
+- **Pharmacie, « Marquer prête » depuis la FILE.** Pendant l'audit de boutons de `/` (app pharmacie,
+  1280×800), **10 activations** du bouton « Marquer prête » ont produit
+  `409 POST /v1/pharmacy/orders/82bc35d0-…/ready`. Or #8525 a fait en sorte que ce bouton **navigue**
+  vers le détail (`context.go('/orders/:id')`) au lieu d'appeler l'API, et l'audit du détail confirme
+  que **le bouton du détail est bien désactivé** quand les lignes ne sont pas préparées
+  (`order_detail_page.dart:463-470`, relevé live : 12 boutons « Marquer prête » sur `/orders/:id`,
+  les 11 de la file `disabled=false`, **celui du détail `disabled=true`**). La commande témoin a vu
+  sa ligne passer à « préparée » pendant la ronde, ce qui a rendu la reproduction instable : **non
+  filé**. Commande neuve laissée en place pour R195 : **`CMD-0786` / `655aab77-0821-462a-a3c2-140e860f6ab9`**,
+  `preparing`, 1 ligne **non préparée**.
+- **Curseur « Rayon d'intervention » (infirmière), reste de #8725.** `aria-valuetext` est désormais
+  correct (**« 20 kilomètres »**, la moitié du correctif tient), mais le nom accessible reste porté
+  par le **nœud PARENT** (`flt-semantics aria-label="Rayon d'intervention"`) et non par
+  l'`input[role=slider]`, qui n'a **ni `aria-label` ni `aria-labelledby`**. `MergeSemantics` ne
+  fusionne pas les deux nœuds sur le web. **Non re-filé** (#8725 est close sur ce même symptôme).
+- **Snackbar hors Semantics.** La snackbar « Impossible de charger les bons de travaux. » est rendue
+  à l'écran mais **absente de l'arbre d'accessibilité** aux 4 instants échantillonnés. Même famille
+  que #8510 / #8412. À confirmer sur d'autres écrans avant de filer une issue transverse.
+- **Facettes de la file pharmacie exposées en `role=switch`** (`En cours`, `Reçues`, `En préparation`,
+  `Prêtes`, `Retirées`, `Refusées`, `Annulées`) — ce sont des filtres mutuellement exclusifs, donc
+  `tab`/`radio` conviendrait mieux. Même famille que #8764, mais ici les puces sont **fonctionnelles**
+  (toutes OK au clic) : à arbitrer design avant de filer.
+- **1 dépendant sans nom** subsiste sur le compte de démo (`630ff293-…`, `first_name`/`last_name`
+  vides). Les trois chemins d'écriture sont désormais fermés (POST vide → 422, POST espaces → 422,
+  PATCH vers vide → 422) : c'est une **ligne héritée**, pas un défaut actif.
+
+### Environnement — à connaître pour R195
+
+1. **`$PHARMACY_ID` est toujours périmé** (`f0000000-…f1`, inexistant). La vraie pharmacie de
+   `jean.officine@pharmacie-lyon.test` reste **`60000000-0000-0000-0000-000000000001`**.
+2. **Rate-limit login : 10 / 5 min / e-mail.** Le test MFA de bout en bout consomme 4 logins
+   praticien ; l'enchaîner avec des parcours UI du même rôle déclenche des **429** et fait retomber
+   les parcours sur `/login`. À espacer.
+3. **Harnais Playwright — 3 pièges corrigés cette ronde, à ne pas réintroduire** :
+   (a) ce build **ne crée AUCUN `<canvas>`** au niveau document (CanvasKit peint dans le shadow DOM) :
+   un détecteur de prêt qui exige `canvas > 0` **expire systématiquement** (45 s perdues par écran) —
+   le signal fiable est `<flutter-view>`/`<flt-glass-pane>` + `window._flutter` ;
+   (b) les coordonnées d'un contrôle deviennent **fausses** dès qu'un clic précédent a repeint
+   l'écran : sans ré-inventaire avant chaque activation, on obtient une série de **faux « MORT »**
+   (9 sur le seul tableau de bord praticien, tous **infirmés** après correction) ;
+   (c) un contrôle **sous la ligne de flottaison** est cliqué dans le vide : il faut le faire défiler
+   dans le viewport avant de le juger, sinon tout bas de page est déclaré mort à tort.
+4. **État laissé** : ordonnances et devis de test (`QA194 …`), commande `CMD-0781` (prête),
+   `CMD-0786` (en préparation, ligne non préparée — **témoin volontaire** pour R195), devis officine
+   `DEV-P-…` accepté, demande de stock honorée, mapping CCAM créé puis supprimé, modèle de
+   consentement `QA194` (v2), 3 articles de stock `QA194-REAL` / `QA194-MAX500` / `QA194-NOSPACE`.
+   Profil infirmière **restauré** (`is_online:true`, `is_listed:true`, `service_radius_m:20000`)
+   après que l'audit de boutons l'ait basculé hors ligne et déréférencé.

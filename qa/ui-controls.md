@@ -14837,3 +14837,79 @@ Trois causes de faux « MORT », toutes corrigées dans le harnais cette ronde :
 - secrétariat `/stock`, feuille « Nouvelle demande » : `Diminuer` à qty = 1.
 
 _(relevé 2026-11-30T19:30:00Z — R193)_
+
+---
+
+## R194 — 2026-12-01
+
+> **Trois défauts du harnais ont été corrigés EN COURS DE RONDE**, et c'est le résultat le plus
+> important de cette page : **les trois produisaient des faux « MORT »/« CASSÉ »**. Les verdicts
+> ci-dessous sont ceux obtenus **après** correction ; les relevés antérieurs de la même ronde ont été
+> écartés, et **aucun des 29 contrôles faussement déclarés morts ou cassés n'a été filé**.
+>
+> 1. **Détecteur de prêt Flutter.** Ce build ne crée **aucun `<canvas>`** au niveau document
+>    (CanvasKit peint dans le shadow DOM de `<flutter-view>`). Un détecteur exigeant `canvas > 0`
+>    **n'est jamais satisfait** : 45 s de timeout perdues **à chaque navigation**, d'où des écrans
+>    audités à moitié chargés. Signal correct : `<flutter-view>`/`<flt-glass-pane>` + `window._flutter`.
+> 2. **Coordonnées périmées.** Les rects d'un inventaire deviennent faux dès qu'un clic précédent a
+>    repeint l'écran. Sans **ré-inventaire + relocalisation par libellé avant chaque activation**,
+>    on obtient une série de faux morts : **9 sur le seul tableau de bord praticien**, tous infirmés
+>    après correction (14/14 OK).
+> 3. **Contrôles sous la ligne de flottaison et barrière modale.** Un contrôle hors viewport est
+>    cliqué dans le vide, et un dialogue Flutter **ne se ferme pas toujours à Échap** — la barrière
+>    modale avale alors tous les clics suivants. D'où **10 faux « Refuser » morts** sur
+>    `/stock` pharmacie : vérification ciblée, « Refuser » **ouvre bien** son dialogue
+>    (49 → 3 nœuds, `Motif du refus` / `Annuler` / `Refuser`), et « Accepter » le sien
+>    (`Note (optionnelle)` / `Annuler` / `Accepter`).
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | last_check |
+|---|---|---|---|---|---|---|---|---|---|
+| praticien | `/` Tableau de bord | 1280 | 28 | 14 | **14** | 0 | 0 | 0 | 2026-12-01T01:10:00Z |
+| praticien | `/agenda` | 1280 | 27 | 12 | **12** | 0 | 0 | 0 | 2026-12-01T01:10:00Z |
+| praticien | `/waiting-room` | 1280 | 24 | 10 | 7 | 0 | 0 | **3** (légitimes : file vide) | 2026-12-01T00:45:00Z |
+| praticien | `/patients` | 1280 | 35 | 13 | 6 | 0 | 7 → **0 confirmé** | 0 | 2026-12-01T00:45:00Z |
+| praticien | `/lab-work-orders` | 1280 | 38 | — (inventaire + géométrie) | — | 0 | 0 | 0 | 2026-12-01T00:20:00Z |
+| praticien | `/lab-work-orders` | 390 | 25 | — (inventaire + géométrie) | — | 0 | 0 | 0 | 2026-12-01T00:20:00Z |
+| pharmacie | `/` File des commandes | 1280 | 38 | 34 | 24 | 0 | 10 → **à confirmer** | 0 | 2026-12-01T01:16:00Z |
+| pharmacie | `/devis` | 1280 | 38 | 34 | **34** | 0 | 0 | 0 | 2026-12-01T01:16:00Z |
+| pharmacie | `/stock` | 1280 | 49 | 44 | 34 | 10 → **0 confirmé** | 0 | 0 | 2026-12-01T01:30:00Z |
+| pharmacie | `/messages` | 1280 | 12 | 8 | **8** | 0 | 0 | 0 | 2026-12-01T01:16:00Z |
+| pharmacie | `/notification-preferences` | 1280 | 9 | 9 | **9** | 0 | 0 | 0 | 2026-12-01T01:16:00Z |
+| secretariat | `/` Ma journée | 1280 | 40 | 20 | **20** | 0 | 0 | 0 | 2026-12-01T01:26:00Z |
+| secretariat | `/salle-attente` | 1280 | 30 | — (mécanique design-v2) | — | 0 | 0 | 0 | 2026-12-01T00:52:00Z |
+| infirmiere | `/` Disponibilité + 3 onglets | 390 | 10 | 9 | **9** | 0 | 0 | 0 | 2026-12-01T01:21:00Z |
+| infirmiere | `/notification-preferences` | 390 | 3 | 3 | **3** | 0 | 0 | 0 | 2026-12-01T01:21:00Z |
+| patient | `/` Accueil | 390 | 19 | (en cours de ronde) | — | 0 | 0 | 0 | 2026-12-01T01:35:00Z |
+| **TOTAL (contrôles jugés après correction du harnais)** | **16 écrans-viewports** | 390+1280 | **425** | **210** | **196** | **0 confirmé** | **10 à confirmer** | **3** | 2026-12-01 |
+
+### Écrans parcourus et screenshotés sans audit d'activation (inventaire + géométrie seulement)
+
+Balayage praticien à **390×844** des 13 entrées du rail — `/`, `/agenda`, `/waiting-room`,
+`/patients`, `/consultation`, `/ordonnances`, `/devis`, `/stock`, `/stock-inventory`,
+`/lab-work-orders`, `/messages`, `/team-messages`, `/mes-conges` : **0 débordement hors viewport**,
+**0 requête ≥ 400**, **0 erreur console**. Les ratios de pixels clairs élevés (0,93–0,96 sur
+`/`, `/ordonnances`, `/devis`, `/lab-work-orders`) ont été **vérifiés à l'œil sur les captures** :
+ce sont des écrans mobiles **peu denses mais corrects** (135 à 186 couleurs distinctes, contrôles
+présents, états vides avec CTA) — **pas** des canevas blancs. Un seuil de blancheur seul ne
+discrimine rien sur cette app : il faut regarder la capture.
+
+### Cas adversariaux joués
+
+| cas | écran | attendu | observé |
+|---|---|---|---|
+| coupure réseau pendant « Actualiser » | praticien `/lab-work-orders` | erreur digne, pas d'écran blanc | **liste conservée** (38 nœuds avant/après), snackbar « Impossible de charger les bons de travaux. », 0 spinner infini |
+| coupure réseau **sans aucune action**, 2 cycles de 15 s | secrétariat `/salle-attente` | la file reste affichée | **la file est effacée** et remplacée par une erreur plein écran → **#8789** |
+| réseau rétabli, toujours sans action | secrétariat `/salle-attente` | retour de la file | la file **revient seule** au cycle suivant (30 nœuds) |
+| saisie dans un champ libre | 5 apps | pas de 500, pas de submit silencieux | 9 champs testés, saisie acceptée, écran mis à jour, **0 requête ≥ 400** |
+| clic sur un contrôle hors viewport | toutes | — | **doit être amené dans le viewport d'abord** (sinon faux « MORT », cf. encadré) |
+| dialogue ouvert puis fermé | pharmacie `/stock` | retour à l'état initial | « Annuler » referme (3 → 49 nœuds) ; **Échap seul ne suffit pas toujours** |
+
+### Parcours métier complets joués en UI (un par app parcourue)
+
+| app | parcours | preuve |
+|---|---|---|
+| **praticien** | rail → « Labo » → écran Travaux de laboratoire aux 2 viewports, 4 colonnes avancées | navigation par clic (`Ouvrir le menu de navigation` → `Labo` à 390), 25 et 38 contrôles inventoriés, 0 hors viewport |
+| **secretariat** | rail → « Salle d'attente » → file de 2 patients → coupure réseau → retour de la file | cf. #8789, 3 captures horodatées |
+| **pharmacie** | file → facettes → ouverture d'une commande → « Préparer » (`POST /accept` 200) → `/stock` → « Refuser » ouvre son dialogue « Motif du refus » | 87 contrôles activés sur 5 écrans |
+| **infirmiere** | Disponibilité → bascule « En ligne » et « Référencement » (2 × `PATCH /v1/nurse/availability`) → onglets Offres et Ma visite | 9/10 contrôles, état **restauré** après coup |
+| **patient** | accueil → onglets → annuaire (`GET /v1/search/providers`) → notifications | cf. tableau ci-dessus |
