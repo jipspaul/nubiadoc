@@ -533,6 +533,18 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                       accessDenied: _treatmentPlansAccessDenied,
                     ),
                     const SizedBox(height: 16),
+                    // #8795 — seules occurrences de navigation vers ces trois
+                    // écrans (schéma dentaire, bilan parodontal, courrier) de
+                    // toute l'app : vivaient dans `_DetailView`
+                    // (`patients_page.dart`), remplacé par cette fiche
+                    // (#8389) sans être reportées, les rendant inatteignables
+                    // autrement qu'en tapant l'URL.
+                    _ClinicalActionsCard(
+                      key: const Key('patient_clinical_actions_card'),
+                      patientId: patient.id,
+                      accessDenied: _medicalRecordAccessDenied,
+                    ),
+                    const SizedBox(height: 16),
                     PatientOrthodonticsSection(patientId: patient.id),
                     const SizedBox(height: 16),
                     PatientImplantsSection(patientId: patient.id),
@@ -674,6 +686,72 @@ class _TreatmentPlansCard extends StatelessWidget {
                   }),
               ],
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// #8795 — accès au schéma dentaire, au bilan parodontal et à la rédaction
+/// de courrier depuis la fiche patient. Même garde « relation de soin »
+/// (RLS §14) que [PatientFiche._medicalRecordAccessDenied] pour le schéma
+/// dentaire et le bilan parodontal (données cliniques) ; le courrier n'est
+/// pas une donnée clinique du dossier et reste donc toujours actif, comme
+/// dans `_DetailView` (`patients_page.dart`) dont ces trois entrées
+/// proviennent.
+class _ClinicalActionsCard extends StatelessWidget {
+  const _ClinicalActionsCard({
+    super.key,
+    required this.patientId,
+    required this.accessDenied,
+  });
+
+  final String patientId;
+  final bool accessDenied;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return NubiaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.grid_view_outlined, size: 20, color: cs.primary),
+              const SizedBox(width: 8),
+              Text('Actions cliniques',
+                  style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 12),
+          NubiaButton(
+            key: const Key('btn_dental_chart'),
+            variant: NubiaButtonVariant.secondary,
+            icon: Icons.grid_view_outlined,
+            label: 'Schéma dentaire',
+            onPressed: accessDenied
+                ? null
+                : () => context.go('/patients/$patientId/dental-chart'),
+          ),
+          const SizedBox(height: 12),
+          NubiaButton(
+            key: const Key('btn_periodontal_chart'),
+            variant: NubiaButtonVariant.secondary,
+            icon: Icons.query_stats_outlined,
+            label: 'Bilan parodontal',
+            onPressed: accessDenied
+                ? null
+                : () => context.go('/patients/$patientId/periodontal-chart'),
+          ),
+          const SizedBox(height: 12),
+          NubiaButton(
+            key: const Key('btn_create_courrier'),
+            variant: NubiaButtonVariant.secondary,
+            icon: Icons.mail_outlined,
+            label: 'Rédiger un courrier',
+            onPressed: () => context.go('/patients/$patientId/courrier'),
+          ),
         ],
       ),
     );
