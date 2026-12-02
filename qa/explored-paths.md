@@ -32,7 +32,13 @@ ronde** ; les quatre correctifs ont été relus dans le code et re-testés sur l
 | #8797 | `eb9b328ec` → `excludeSemantics: true` sur le `Semantics` qui enveloppe le `SelectableText` du code court | **CONFIRMÉ live** — le même relevé (40 nœuds `flt-semantics`) contient désormais **« HXFA »** : le code de retrait est annoncé. |
 | #8799 | `002e964f4` (PR #8800) → `Wrap` à la place du `Row` de `Flexible` dans `_AgendaStats` | **CONFIRMÉ live** (déploiement arrivé en fin de ronde, re-testé après) — à 390 px le bandeau rend désormais « **50 RDV   19 à confirmer** » sur une ligne et « **48 créneaux libres** » **passé à la ligne** : les trois libellés sont intégralement lisibles, plus aucune ellipse. |
 
-> **#8794 (P0) reste ouvert et non corrigé** : le même ré-audit exhaustif après le correctif #8795
+| #8794 | `ce1f96258` → `onCreatePrescription` + bouton `Key('patient_fiche_create_prescription_button')` « Créer une ordonnance » **dans la rangée d'actions d'en-tête**, à côté de « Nouveau devis » (exactement le correctif prescrit par l'issue) | **correctif mergé à 20:26, PAS ENCORE DÉPLOYÉ à la clôture** — deux ré-audits de la fiche (37 contrôles, défilement complet) ne voient toujours pas l'entrée sur le front live. À re-vérifier à la prochaine ronde, **sans re-déposer d'issue**. |
+
+> **Note de clôture — remplace la mention précédente :** #8794 a été corrigé en fin de ronde ; au
+> moment du dernier contrôle le déploiement n'était pas encore arrivé. **#8802 (P1), déposé en
+> toute fin de ronde, est le seul finding sans correctif.**
+
+> ~~**#8794 (P0) reste ouvert et non corrigé**~~ : le même ré-audit exhaustif après le correctif #8795
 > montre que « ordonnance » n'apparaît toujours que comme barre Spotlight, entrée du rail, facette
 > de filtre et catégorie de document — **aucune action de création**.
 
