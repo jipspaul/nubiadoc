@@ -131,9 +131,18 @@ censé y mener (tous les onglets, défilement complet). C'est ce qui a été fai
 contrôles relevés sur 5 onglets) et #8802 (menu « Plus d'actions » ouvert : « Ajouter au
 calendrier », « Contacter le cabinet », « Annuler » — pas de reprogrammation).
 
-Le balayage brut a sorti 15 candidats ; après écartement des deux pièges ci-dessus, les seuls
-restés debout après vérification live sont ceux déposés. **Restent à vérifier la ronde prochaine**
-(non déposés, non confirmés) : `app_patient /reviews` et `app_patient /implant-passport/:id`.
+Le balayage brut a sorti **15 candidats** ; tous ont été tranchés avant la clôture :
+- **12 faux positifs « rail »** — les routes secrétariat (`/bookable-slots`, `/cabinet-stats`,
+  `/conges`, `/team-messages`, `/admin-membres`, `/correspondents`, …) et praticien
+  (`/mes-conges`) sont atteintes par **index de branche** du shell : toutes cliquées à la main
+  cette ronde depuis le rail.
+- **3 faux positifs « chemin construit »** — `/questionnaire-medical/:cabinetId` (prouvé en
+  cliquant « Questionnaire médical » sur une carte de `/mes-rdv` → 2 requêtes `200`),
+  `/implant-passport/:id` (`implant_passport_page.dart:347-348`,
+  `context.push('/implant-passport/${implant.id}')`) et `/reviews` (atteint par le **deep-link**
+  de la notification `review_request` : `"deep_link":"/reviews?appointmentId=…"`).
+- **2 vrais orphelins**, confirmés par inventaire Semantics exhaustif de l'écran censé y mener et
+  déposés : **#8794** et **#8802**.
 
 ### Six pièges de méthode corrigés pendant la ronde (à ne pas réintroduire)
 1. **Rects périmés.** L'inventaire est pris une fois ; après chaque activation la page défile ou se
