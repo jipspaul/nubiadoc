@@ -179,9 +179,7 @@ class _LoadedViewState extends State<_LoadedView> {
     if (!_historyScrollController.hasClients) return;
     final position = _historyScrollController.position;
     if (position.pixels >= position.maxScrollExtent - 200) {
-      context
-          .read<MesRdvBloc>()
-          .add(const MesRdvHistoryLoadMoreRequested());
+      context.read<MesRdvBloc>().add(const MesRdvHistoryLoadMoreRequested());
     }
   }
 
@@ -736,8 +734,8 @@ class _AppointmentCard extends StatelessWidget {
                 // par un autre ticket, l'historique garde donc l'avatar ici.
                 isHistory
                     ? NubiaAvatar(
-                        initials: appointmentInitials(
-                            appointment.practitionerName))
+                        initials:
+                            appointmentInitials(appointment.practitionerName))
                     : _DateRail(startsAt: appointment.startsAt),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1148,8 +1146,12 @@ class _ActRowButton extends StatelessWidget {
 /// Actions secondaires portées par le menu `⋯` (`.more`, carré 40px, même
 /// bordure/fond que `.act`, icône `more_horiz` `n500`) : Modifier, Ajouter
 /// au calendrier, Contacter le cabinet puis Annuler — isolé en dernier
-/// (séparateur) et en `danger/fg`. Modifier/Annuler restent gatés par
-/// `canModify`/`canCancel` (#3804, non régressés).
+/// (séparateur) et en `danger/fg`. Annuler reste gaté par `canCancel`
+/// (#3804, non régressé). Modifier est gaté par `canModifyStatus` (statut
+/// seul) mais désactivé (grisé, non sélectionnable) tant que `canModify`
+/// est faux à cause du seul préavis de 24h (#8802) — le disparaître
+/// entièrement dans ce cas donnait l'impression qu'aucun chemin de
+/// reprogrammation n'existe jamais, cf. issue.
 class _MoreActionsMenu extends StatelessWidget {
   const _MoreActionsMenu({required this.appointment});
   final Appointment appointment;
@@ -1173,13 +1175,18 @@ class _MoreActionsMenu extends StatelessWidget {
           icon: const Icon(Icons.more_horiz, color: NubiaColors.n500),
           onSelected: (action) => _onSelected(context, action),
           itemBuilder: (context) => [
-            if (appointment.canModify)
+            if (appointment.canModifyStatus)
               PopupMenuItem(
                 key: Key('modify_${appointment.id}'),
                 value: _RdvMenuAction.modify,
-                child: const _MenuItemLabel(
+                enabled: appointment.canModify,
+                child: _MenuItemLabel(
                   icon: Icons.edit_calendar_outlined,
                   label: 'Modifier',
+                  color: appointment.canModify ? null : NubiaColors.n400,
+                  subtitle: appointment.canModify
+                      ? null
+                      : 'Indisponible à moins de 24h du RDV',
                 ),
               ),
             PopupMenuItem(
@@ -1256,9 +1263,7 @@ class _MoreActionsMenu extends StatelessWidget {
           ),
         );
         if (confirmed == true && context.mounted) {
-          context
-              .read<MesRdvBloc>()
-              .add(MesRdvCancelRequested(appointment));
+          context.read<MesRdvBloc>().add(MesRdvCancelRequested(appointment));
         }
     }
   }
@@ -1284,10 +1289,19 @@ String _calendarSummary(Appointment appointment) {
 }
 
 class _MenuItemLabel extends StatelessWidget {
-  const _MenuItemLabel({required this.icon, required this.label, this.color});
+  const _MenuItemLabel({
+    required this.icon,
+    required this.label,
+    this.color,
+    this.subtitle,
+  });
   final IconData icon;
   final String label;
   final Color? color;
+  // #8802 : motif affiché sous le libellé quand l'item est désactivé
+  // (ex. « Modifier » bloqué par le seul préavis de 24h) — explicite la
+  // raison plutôt que de laisser un item grisé sans explication.
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -1296,13 +1310,26 @@ class _MenuItemLabel extends StatelessWidget {
         Icon(icon, size: 18, color: color ?? NubiaColors.n500),
         const SizedBox(width: 10),
         Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color ?? NubiaColors.n800,
-              fontWeight: FontWeight.w500,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color ?? NubiaColors.n800,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      TextStyle(fontSize: 11, color: color ?? NubiaColors.n400),
+                ),
+            ],
           ),
         ),
       ],

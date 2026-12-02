@@ -118,4 +118,26 @@ void main() {
       expect(appt.canModify, isFalse);
     });
   });
+
+  group('Appointment.canModifyStatus', () {
+    // #8802 : isolé de `canModify` pour que l'UI distingue « bloqué par le
+    // seul préavis de 24h » (item affiché désactivé) de « statut non
+    // modifiable » (item absent) — cf. mes_rdv_page.dart.
+    test('requested à moins de 24h -> true (seul le préavis bloque)', () {
+      final appt = _appt(
+        status: AppointmentStatus.requested,
+        startsAt: DateTime.now().add(const Duration(hours: 10)),
+      );
+      expect(appt.canModifyStatus, isTrue);
+      expect(appt.canModify, isFalse);
+    });
+
+    test('checkedIn -> false quel que soit le délai', () {
+      final appt = _appt(
+        status: AppointmentStatus.checkedIn,
+        startsAt: DateTime.now().add(const Duration(days: 3)),
+      );
+      expect(appt.canModifyStatus, isFalse);
+    });
+  });
 }
