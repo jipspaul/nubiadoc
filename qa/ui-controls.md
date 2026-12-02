@@ -170,6 +170,7 @@ depuis une entrée fonctionne.
 | patient | suivi de cette même visite + messagerie avec le cabinet | « Visite terminée » + « Infirmière : Camille Infirmière » au détail ; réponse du secrétariat reçue |
 | secretariat | fil patient ouvert (5 pages auto-paginées) + réponse envoyée | la réponse arrive côté patient ; la pharmacie ne voit rien de ce fil (404) |
 | pharmacie | file des commandes → détail → lignes d'ordonnance + scan de retrait | navigation et garde serveur conformes |
+| praticien | salle d'attente : patient en file → « Appeler Marc Dubois » → consultation → clôture | **complet** — `call-next 200`, la file passe à « 0 patient en attente », `start` rend un `consultation_id`, `complete` vide la file |
 | praticien | `/ordonnances/new` : modèles, recherche DCI, posologie, « Créer l'ordonnance » | écran complet et fonctionnel — **mais inatteignable depuis l'app** (#8794) |
 
 ## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **5/5 apps · 105 écrans-viewports audités (83 routes distinctes, écrans publics compris) · 2 284 contrôles inventoriés · 1 536 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé**
