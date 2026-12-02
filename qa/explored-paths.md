@@ -91,6 +91,24 @@ commentaire de l'issue ; **aucun doublon créé**.
 | X5 check-in → salle d'attente → call-next → consultation → sortie de file | **OK, sans cul-de-sac** — check-in `200 checked_in` ; vue patient `{"position":1,"status":"waiting"}` ; salle d'attente **secrétariat ET praticien** : le patient y figure (`wait_minutes`, `motif`, `starts_at`) ; `POST /v1/cabinet/waiting-room/call-next` (praticien) → `{"called":true,…,"patient_display_name":"Marc Dubois"}` ; la vue patient bascule en `in_progress` ; `POST /v1/cabinet/appointments/:id/start` → `200` **avec un `consultation_id`** (l'ancien cul-de-sac call-next→start est bien corrigé) ; clôture par `POST /v1/cabinet/consultations/:id/complete` → `200` ; le patient passe `done` et **sort des DEUX vues pro** ; rejeu du complete → `409 invalid_status`. Cloisonnement confirmé au passage : sur le RDV d'un CONFRÈRE (praticien `c2`), `call-next` renvoie `{"called":false}` et `start` `403` — correct (#8664). |
 | X9 devis pharmacie → décision patient | **OK** — brouillon **invisible** du patient ; ligne à prix négatif `422` ; `send` `200` → le patient le voit `sent` avec le bon total (`4500`) ; `accept` `200` → l'officine lit `accepted` ; `refuse` après acceptation `409 invalid_status` ; devis d'une autre pharmacie `404`. |
 
+### Dette de registre à résorber : `qa/route-manifest.md` est en retard sur les `app_router.dart`
+Diff automatique entre les constantes de route des 5 `app_router.dart` et le manifeste :
+**43 routes existent dans le code et ne figurent pas dans `route-manifest.md`.**
+
+| app | routes absentes du manifeste |
+|---|---|
+| patient (12) | `/appointments/provider`, `/appointments/slots`, `/cgu`, `/home-care`, `/home-care/new`, `/implant-passport`, `/implant-passport/:id`, `/prescriptions`, `/profile/referring-doctor`, `/questionnaire-medical/:cabinetId`, `/rdv/:id/modifier`, `/treatment-plans` |
+| praticien (12) | `/act-categories`, `/cabinet-brief`, `/consent-templates`, `/lab-stats`, `/lab-work-orders`, `/mes-conges`, `/notification-preferences`, `/opportunites`, `/questionnaire-templates`, `/stock-inventory`, `/tasks`, `/team-messages` |
+| secretariat (14) | `/appointment-motifs`, `/audit-log`, `/cabinet-brief`, `/cabinet-payouts`, `/cabinet-stats`, `/conformite`, `/conges`, `/correspondents`, `/maintenance`, `/notification-preferences`, `/patients/new`, `/reprise-donnees`, `/tasks`, `/team-messages` |
+| pharmacie (1) | `/notification-preferences` |
+| infirmiere (1) | `/notification-preferences` — l'app n'a **aucune** section dans le manifeste |
+
+La plupart ont pourtant été auditées (cf. `ui-controls.md`) : le manque est **documentaire**, pas de
+couverture. `route-manifest.md` n'est pas l'un des trois registres que cette ronde a le droit de
+committer (paths-ignore du déploiement) — **à resynchroniser hors ronde QA**. Le manifeste indique
+lui-même que ce fichier est à tenir à jour manuellement, « le job `test-integrity` [n'échouant] pas
+pour les routes Flutter ».
+
 ### Anomalie d'ENVIRONNEMENT (pas un bug produit)
 `$PHARMACY_ID` vaut encore `f0000000-0000-0000-0000-0000000000f1`, id **supprimé** par la migration
 `0311_pharmacy_nurse_seed_duplicate_cleanup.sql` (renumérotation vers `60000000-…-01`).
