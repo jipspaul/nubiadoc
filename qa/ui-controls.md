@@ -97,7 +97,7 @@
 ### Les findings UI de la ronde ne sont PAS des contrôles morts — ce sont des contrôles ABSENTS ou ROGNÉS
 | # | app | écran | nature |
 |---|---|---|---|
-| #8794 (P0) | praticien | `/patients/:id` | l'action « Créer une ordonnance » n'existe plus nulle part → X1 inatteignable en UI |
+| #8794 (P0) | praticien | `/patients/:id` | l'action « Créer une ordonnance » n'existe plus nulle part → X1 inatteignable en UI — **corrigé et vérifié live avant la clôture** |
 | #8795 (P1) | praticien | `/patients/:id` | schéma dentaire, charting parodontal et courrier n'ont plus aucun lien |
 | #8802 (P1) | patient | `/mes-rdv` | le menu « Plus d'actions » d'une carte RDV n'a pas d'entrée « Reprogrammer » — route `/rdv/:id/modifier` orpheline (0 site d'appel dans `app_patient/lib`) |
 | #8797 (P2) | patient | `/pharmacy/orders/:id` | le code de retrait dictable est peint mais absent de l'arbre Semantics, alors que `pickup_qr_card.dart:36-43` demande de l'exposer |
