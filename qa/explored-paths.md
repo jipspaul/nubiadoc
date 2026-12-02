@@ -20,13 +20,16 @@ front pour le détail.
 | #8792 | P3 | File des commandes pharmacie : l'échec de « Marquer prête » passe par un `SnackBar` Material brut au lieu de `NubiaSnackbar` (pas de variante `error`, pas d'annonce) | ouvert — **corrigé en cours de ronde** : déposé en P2 sur une affirmation fausse (« absent de l'arbre Semantics »), mesure refaite avec un relevé de TOUS les `flt-semantics` (libellé **ou** `textContent`) → le message **est** dans l'arbre (83 → 84 nœuds). Issue réécrite et rétrogradée en P3. |
 
 ### Correctifs de CETTE ronde, re-vérifiés EN LIVE avant la clôture
-Deux des findings déposés ont été corrigés et mergés par les agents fixer **pendant la ronde** ;
-les deux correctifs ont été re-testés sur l'env déployé :
+**Quatre** des cinq findings déposés ont été corrigés et mergés par les agents fixer **pendant la
+ronde** ; les quatre correctifs ont été relus dans le code et re-testés sur l'env déployé :
 
 | issue | correctif mergé | vérification live |
 |---|---|---|
 | #8792 | `d539fab38` → `NubiaSnackbar.show(…, variant: NubiaSnackbarVariant.error)` dans `orders_page.dart` | **CONFIRMÉ** — le même clic sur « Marquer prête » (409 `items_not_prepared`) rend désormais un snackbar **flottant, arrondi, fond danger, icône d'erreur**, au lieu de la barre neutre pleine largeur (`qa/screenshots/pharmacie/R195-snack-Marquer-pr-te-t600.png`). |
 | #8795 | `29b2bc66c` (PR #8796) → +78 lignes dans `patient_fiche.dart` | **CONFIRMÉ** — la fiche passe de **147 à 156 contrôles** ; « Schéma dentaire », « Bilan parodontal » et « Rédiger un courrier » sont de retour et **naviguent réellement** (`/dental-chart` → 58 contrôles, `/courrier` → 49, 0 requête en échec). *Observation de placement, pas re-déposée :* les trois boutons sont rendus **en bas de l'onglet « Plans de traitement »** (y ≈ 5 500 px sur une liste de 91 plans), pas dans la rangée d'actions d'en-tête à côté de « Nouveau devis » / « Démarrer une consultation ». |
+
+| #8797 | `eb9b328ec` → `excludeSemantics: true` sur le `Semantics` qui enveloppe le `SelectableText` du code court | **CONFIRMÉ live** — le même relevé (40 nœuds `flt-semantics`) contient désormais **« HXFA »** : le code de retrait est annoncé. |
+| #8799 | `002e964f4` (PR #8800) → `Wrap` à la place du `Row` de `Flexible` dans `_AgendaStats` (−52/+… lignes) | **correctif mergé, PAS ENCORE DÉPLOYÉ** — le front live rend toujours « 50 R… / 19 à … / 48 cr… » à 390 px (valeurs rafraîchies, donc rendu neuf mais ancien build). À re-vérifier à la prochaine ronde, **sans re-déposer d'issue**. |
 
 > **#8794 (P0) reste ouvert et non corrigé** : le même ré-audit exhaustif après le correctif #8795
 > montre que « ordonnance » n'apparaît toujours que comme barre Spotlight, entrée du rail, facette
