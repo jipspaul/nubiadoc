@@ -35,6 +35,7 @@ class PickupQrCard extends StatelessWidget {
           const SizedBox(height: 12),
           Semantics(
             label: 'Code de retrait $shortCode',
+            excludeSemantics: true,
             child: SelectableText(
               shortCode,
               key: const Key('pickup_code_text'),
