@@ -660,6 +660,8 @@ class _PatientFicheBody extends StatelessWidget {
           return PatientFiche(
             patient: state.patient,
             onNewQuote: () => _requestNewQuote(context, state.patient.id),
+            onCreatePrescription: () => context
+                .push('/ordonnances/new?patientId=${state.patient.id}'),
             onStartConsultation: startableAppointment == null
                 ? null
                 : () => context.read<PatientsBloc>().add(

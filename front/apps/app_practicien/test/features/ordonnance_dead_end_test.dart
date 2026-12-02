@@ -1,6 +1,10 @@
 //! Tests widget : #4541 — impossible d'atteindre une ordonnance par clic.
+//! #8794 — re-ciblé sur `PatientFichePage` (fiche patient design-v2, #8389),
+//! le widget réellement routé sur `/patients/:id` depuis la bascule :
+//! l'ancienne cible `PatientDetailPage` (`_DetailView`) n'est plus montée
+//! par aucune route et laissait ce test vert malgré la régression.
 //!
-//! Cible délibérément les VRAIS écrans routés (`PatientDetailPage` via
+//! Cible délibérément les VRAIS écrans routés (`PatientFichePage` via
 //! `/patients/:id`, `OrdonnancesPage` via `/ordonnances`) plutôt que les
 //! doubles de test utilisés dans `ordonnances_test.dart` (qui contournent
 //! GetIt/go_router et n'auraient pas détecté ce cul-de-sac de navigation).
@@ -37,6 +41,15 @@ class _MockListPatientJournal extends Mock
 
 class _MockGetMedicalRecord extends Mock implements GetMedicalRecordUseCase {}
 
+class _MockListTreatmentPlans extends Mock
+    implements ListTreatmentPlansUseCase {}
+
+class _MockListOrthodonticTreatments extends Mock
+    implements ListOrthodonticTreatmentsUseCase {}
+
+class _MockGetCabinetMedicalQuestionnaire extends Mock
+    implements GetCabinetMedicalQuestionnaireUseCase {}
+
 class _MockOrdonnancesBloc extends MockBloc<OrdonnancesEvent, OrdonnancesState>
     implements OrdonnancesBloc {}
 
@@ -51,7 +64,7 @@ final _patient = CabinetPatient(
 void main() {
   testWidgets(
       'fiche patient → bouton "Créer une ordonnance" navigue vers '
-      '/ordonnances/new?patientId= (#4541)', (tester) async {
+      '/ordonnances/new?patientId= (#4541, #8794)', (tester) async {
     final bloc = _MockPatientsBloc();
     GetIt.instance.registerFactory<PatientsBloc>(() => bloc);
 
@@ -81,6 +94,26 @@ void main() {
     GetIt.instance.registerFactory<GetMedicalRecordUseCase>(
       () => getMedicalRecord,
     );
+
+    final listTreatmentPlans = _MockListTreatmentPlans();
+    when(() => listTreatmentPlans(any()))
+        .thenAnswer((_) async => const Right([]));
+    GetIt.instance
+        .registerFactory<ListTreatmentPlansUseCase>(() => listTreatmentPlans);
+
+    final listOrthodonticTreatments = _MockListOrthodonticTreatments();
+    when(() => listOrthodonticTreatments(any()))
+        .thenAnswer((_) async => const Right([]));
+    GetIt.instance.registerFactory<ListOrthodonticTreatmentsUseCase>(
+      () => listOrthodonticTreatments,
+    );
+
+    final getQuestionnaire = _MockGetCabinetMedicalQuestionnaire();
+    when(() => getQuestionnaire(any()))
+        .thenAnswer((_) async => const Right(null));
+    GetIt.instance.registerFactory<GetCabinetMedicalQuestionnaireUseCase>(
+      () => getQuestionnaire,
+    );
     addTearDown(GetIt.instance.reset);
 
     when(() => bloc.state).thenReturn(PatientDetailLoaded(_patient));
@@ -90,8 +123,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/patients/pat-1',
-          builder: (_, __) =>
-              const Scaffold(body: PatientDetailPage(patientId: 'pat-1')),
+          builder: (_, __) => const PatientFichePage(patientId: 'pat-1'),
         ),
         GoRoute(
           path: '/ordonnances/new',
@@ -104,7 +136,8 @@ void main() {
         MaterialApp.router(theme: NubiaTheme.light, routerConfig: router));
     await tester.pumpAndSettle();
 
-    final button = find.byKey(const Key('btn_create_ordonnance'));
+    final button =
+        find.byKey(const Key('patient_fiche_create_prescription_button'));
     expect(button, findsOneWidget);
     await tester.ensureVisible(button);
     await tester.tap(button);
