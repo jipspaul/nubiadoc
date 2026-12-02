@@ -8,6 +8,53 @@ root-cause dans le code avant tout finding). Voir issues `qa:auto` non liées à
 front pour le détail.
 
 
+## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **3 findings (1 × P0, 1 × P1, 1 × P3)**, 5/5 apps parcourues, **8 écrans design-v2 comparés à LEUR maquette (6 conformes, 2 divergents)**, **36 écrans-viewports audités contrôle par contrôle / 823 contrôles inventoriés / 397 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **9/12 lignes de la matrice cross-app**
+
+### Findings de la ronde
+| # | gravité | sujet | état au dépôt |
+|---|---|---|---|
+| #8794 | **P0** | X1 bloqué : plus aucun point d'entrée UI vers la création d'ordonnance (la fiche patient design-v2 a perdu « Créer une ordonnance » de #4541) | ouvert |
+| #8795 | **P1** | Fiche patient design-v2 : schéma dentaire, charting parodontal et courrier n'ont plus aucun lien dans l'app | ouvert |
+| #8792 | P3 | File des commandes pharmacie : l'échec de « Marquer prête » passe par un `SnackBar` Material brut au lieu de `NubiaSnackbar` (pas de variante `error`, pas d'annonce) | ouvert — **corrigé en cours de ronde** : déposé en P2 sur une affirmation fausse (« absent de l'arbre Semantics »), mesure refaite avec un relevé de TOUS les `flt-semantics` (libellé **ou** `textContent`) → le message **est** dans l'arbre (83 → 84 nœuds). Issue réécrite et rétrogradée en P3. |
+
+### Scénarios cross-rôle prouvés contre l'API live
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| ordonnance-patient-bout-en-bout (PRIORITÉ 2) | 2026-12-02T18:0xZ | **OK** | `POST /v1/cabinet/prescriptions` → `201 {prescription_id}` ; RE-GET confirme la persistance (`status:"draft"`) ; **un brouillon n'apparaît PAS** dans `GET /v1/account/prescriptions` (token patient) ; `POST .../sign` → `200 {signed_at, document_id}` ; après signature l'ordonnance **apparaît** côté patient (`status:"signed"`, `prescriber_name:"Dr Hugo Marin"`, `line_count:1`). Commander un brouillon → `409 invalid_status`. `POST /v1/account/prescriptions/:id/order {pharmacy_id}` → `201` ; double commande → `409 already_ordered`. La commande arrive dans `GET /v1/pharmacy/orders?status=received` avec PII minimisée (`patient_display_name:"Marc D."`). |
+| cloisonnement-kinds-de-token | 2026-12-02T18:1xZ | **OK** | `/pharmacy/orders` : token patient `403`, token **pro non scopé** `403`, token nurse `403`. `/nurse/offers` : token pro non scopé `403`, token pharma `403`. `/cabinet/patients` : token nurse `403`. |
+| cloisonnement-clinique-secretariat | 2026-12-02T19:1xZ | **OK** | le secrétariat reçoit `403` sur `/cabinet/patients/:id/medical-record`, `/periodontal-chart` et `/orthodontics`. Sur `/cabinet-stats`, le `403` de `stats/activity` est rendu en état digne (« Réservé aux praticiens »). |
+| B13-soins-a-domicile-machine-a-etats | 2026-12-02T18:1xZ | **OK** | estimation `4000` cents = prix appliqué à la création. Transitions hors ordre refusées (`en-route` et `done` avant `accept` → `409`, `arrived` avant `en-route` → `409`, double `accept` → `409`, `done` deux fois → `409`, `cancel` patient après `arrived` → `409`). Chaîne complète `offered→accepted→en_route→arrived→done` : pas de cul-de-sac. Côté nurse le DTO omet volontairement `nurse_display_name` (`VISIT_COLUMNS` vs `VISIT_COLUMNS_FOR_PATIENT`, `nurse/requests.rs:52-66`) — par conception, pas un écart. |
+| B-stérilisation-cycles-et-sachets (jamais couvert sous ce chemin) | 2026-12-02T18:0xZ | **OK** | création de cycle, `(autoclave_ref, cycle_number)` dupliqué → `409 sterilization_cycle_number_already_used`, `cycle_number ≤ 0` → `422`, `test_kind` hors vocabulaire → `422`, désaccord `test_result`/`status` → `422`. Sachets : `409 pouch_code_already_used`, code vide `422`, `consultation_act_id` inconnu `404`, cycle inconnu `404`. `POST /v1/sterilization/pouches/:code/use` : 1er scan `already_used:false`, rejeu **idempotent** `already_used:true`, autre patient `409 pouch_already_used`, sachet issu d'un cycle `non_conforme` → `409 pouch_cycle_non_conforme`. `labels.pdf` → `200 application/pdf` (7 568 o). |
+| B-orthodontie (jamais couvert) | 2026-12-02T19:1xZ | **OK** | `POST /v1/cabinet/patients/:id/orthodontics` `201` ; `step_number` dupliqué `409 step_number_taken` ; `step_number` négatif `422` ; `semester_count` négatif `422` ; statut hors vocabulaire `422` ; `PATCH → completed` `200` puis ajout d'étape `409 invalid_status` ; patient hors cabinet `404`. |
+| B-planning-equipe-shifts (jamais couvert) | 2026-12-02T19:0xZ | **OK** | `POST /v1/cabinet/staff/shifts` `201` → `PATCH` `200` → RE-GET prouve la persistance → `DELETE` `204` → re-`DELETE` `404` → `PATCH` sur supprimé `404`. `ends_at < starts_at` `422` ; `user_id` hors cabinet `404`. |
+| B-caisse-cloture (jamais couvert) | 2026-12-02T19:0xZ | **OK** | `GET /v1/cabinet/cash-collection/today` et `/cash-register/closing` `200`. `POST /closing` : date future `422`, date trop ancienne `422`, date malformée `422` (bornes de `cabinet_cash_register.rs:98` et `:108`). |
+| B6-dependants | 2026-12-02T19:1xZ | **OK** | `relationship` hors vocabulaire `422` ; `conjoint`/`autre` (adultes par définition) `422 adult_requires_consent` même avec une date de naissance de mineur — garde serveur de #7009 (`auth/mod.rs:5141`) ; `enfant` mineur `201` ; doublon `409 duplicate_dependent` ; `PATCH` persiste (RE-GET) ; `birth_date` future `422` ; champ inconnu refusé ; `DELETE` `204` puis `404` ; dépendant d'un autre compte `404`. |
+| B1-devis-cabinet-machine-a-etats | 2026-12-02T19:1xZ | **OK** | ligne à 2 000 001 € `422`, ligne négative `422` (borne `MAX_ITEM_AMOUNT_CENTS`, `cabinet_quotes.rs:113`) ; `draft` → signature patient `404` (invisible avant envoi) ; `send` `200` → le patient le voit `sent` → le secrétariat le voit dans `/cabinet/quotes` → `POST /v1/quotes/:id/sign` `200` → **les deux rôles** lisent `signed` + `signed_at`. |
+| B10-rate-limit-login | 2026-12-02T19:0xZ | **OK** | 5 tentatives/60 s par IP (`auth/login.rs:27-28`) → `429 too_many_requests`, y compris sur un email inexistant (pas de canal auxiliaire d'énumération). |
+| régression #8776 (borne `lab_name`) | 2026-12-02T19:1xZ | **OK** | `lab_name` de 600 caractères → `422` ; valeur normale → `201`. |
+
+### Matrice cross-app — 9/12 lignes couvertes cette ronde
+| ligne | résultat |
+|---|---|
+| X1 praticien ordonnance → patient | **API OK** (création, signature, visibilité patient, brouillon invisible) ; **UI BLOQUÉE** → #8794 |
+| X2 patient commande → pharmacie reçoit | **OK** — `CMD-0787` reçue `status:"received"`, PII minimisée ; tout autre kind de token `403` |
+| X4 patient prend RDV → secrétariat confirme → patient voit « confirmé » | **OK** — `POST /v1/appointments` `201 status:"requested"` ; même créneau redemandé `409 slot_taken` ; `POST /v1/cabinet/appointments/:id/confirm` `200` ; le patient lit `confirmed` |
+| X6 devis → secrétariat → signature patient | **OK** (cf. B1 ci-dessus) |
+| X7 secrétariat demande de stock → pharmacie → état final | **OK** — `sent` → `fulfill` avant `accept` `409` → `accept {note}` `200` → le secrétariat lit `accepted` + `response_note` → `cancel` cabinet après accept `409` → `fulfill` `200` → le secrétariat lit `fulfilled` + `fulfilled_at` |
+| X8 patient écrit → secrétariat lit et répond → patient voit | **OK, prouvé des deux côtés EN UI** — le fil du secrétariat auto-pagine (5 appels `?limit=100&cursor=`) et affiche le message ; la réponse remonte côté patient (« QA R195 reponse du secretariat », 20:19). **La pharmacie ne voit rien de ce fil** : absent de `/pharmacy/conversations`, `404` en accès direct |
+| X10 visite à domicile, patient ↔ infirmière | **OK, bout-en-bout EN UI** — Accepter / Je pars / Je suis arrivé·e / Visite terminée, 4 × `200` ; le patient suit chaque étape et lit « Infirmière : Camille Infirmière » au détail |
+| X11 bascule de disponibilité infirmière | **OK** — `is_listed:false` ⇒ `GET /v1/search/nurses` renvoie `{"data":[]}` ; repassée à `true` ⇒ l'infirmière réapparaît (`distance_m:0.0`) |
+| X12 notification au patient | **OK** — `visit_status_changed` émise à chaque transition, `deep_link:"/home-care/:id"`, compteur non-lus incrémenté |
+| X3 / X5 / X9 | **non couvertes** cette ronde (X5 : le check-in exige un RDV du jour, `409 too_early` sur un RDV de demain, et aucun créneau du jour n'était libre — `409 slot_unavailable`) |
+
+### Anomalie d'ENVIRONNEMENT (pas un bug produit)
+`$PHARMACY_ID` vaut encore `f0000000-0000-0000-0000-0000000000f1`, id **supprimé** par la migration
+`0311_pharmacy_nurse_seed_duplicate_cleanup.sql` (renumérotation vers `60000000-…-01`).
+`POST /v1/auth/select-pharmacy-context` répond donc `404 not_found` — comportement **correct**
+(anti-énumération, `auth/select_pharmacy_context.rs:70-80`). La ronde a utilisé
+`60000000-0000-0000-0000-000000000001` (Pharmacie du Rhône). **La variable d'environnement du
+runner est à mettre à jour.**
+
 ## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **4 findings (1 × P1, 3 × P2)**, 5/5 apps parcourues, **16 écrans design-v2 comparés à LEUR maquette (16 conformes, 0 divergence)**, **105 écrans-viewports audités (83 routes distinctes, écrans publics compris) / 2 284 contrôles inventoriés / 1 536 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**, **6 merges de la nuit re-vérifiés, tous CORRIGÉS**
 
 ### Findings de la ronde

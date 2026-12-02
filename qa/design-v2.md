@@ -3,6 +3,36 @@
 > Une ligne par écran comparé à SA maquette v2 (INDEX.md fait foi pour la correspondance).
 > Rotation : écrans JAMAIS comparés d'abord, puis les plus anciens. Quota dur : ≥5 écrans/ronde.
 
+## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **8 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **6 conformes, 2 divergents** — et **2 mécaniques prescrites prouvées en les EXÉCUTANT**, dont une CASSÉE
+
+> **Sélection.** L'Étape 1bis ne désigne rien de neuf (aucun merge depuis le registre R194), donc
+> rotation sur les maquettes les **moins comparées** du ledger : `Patient Web Tunnel reservation`
+> (1 mention), `Secretariat Navigation v2` (1), `Nubia Spotlight` (2), `Pharmacie Messagerie v2` (2),
+> `Praticien Ordonnance v2` (2), `Praticien Plan de traitement v2` (2), `Secretariat Stock v2` (2),
+> plus `Praticien Travaux labo v2` (2) re-testée de droit (zone des merges #8784/#8786 de R194).
+> Maquettes screenshotées au **même viewport** que le live (`qa/screenshots/R195-maquette-*.png`),
+> live dans `qa/screenshots/<rôle>/R195-live-*.png`.
+
+| app | écran/route | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|
+| praticien | `/lab-work-orders` (1280 + 390) | `Praticien Travaux labo v2.html` | **conforme** | 4 colonnes par statut + 4 compteurs + libellés d'action explicites (« Passer à l'essayage », « Marquer retourné », « Programmer la pose ») = §3/§4 de la maquette ; retard mis en exergue (« Attendu samedi » en orange) = §5. Pastille FDI et nature du travail absentes : **manque de domaine assumé**, la maquette le documente elle-même (« Ce que la maquette suppose du domaine » : `LabWorkOrder` ne porte ni dent, ni nature, ni date attendue) — confirmé sur l'API live, `GET /v1/cabinet/lab-work-orders` ne renvoie que `id, patient_id, patient_display_name, lab_name, purchase_price_cents, sent_at, fitted_at, status`. Non rapporté. | 2026-12-02T19:4xZ |
+| secretariat | `/stock` | `Secretariat Stock v2.html` | **conforme (rendu + mécanique)** | la critique n°1 de la maquette (« une demande envoyée à une pharmacie qui n'est jamais nommée ») est **levée** : colonne « Pharmacie destinataire » avec raison sociale, adresse et téléphone, et colonne « Demande » avec date + heure. Compteurs, facettes avec effectifs, colonnes Demande/Pharmacie/Articles/Statut/Réponse/Action, actions contextuelles (Réorienter / Réceptionner / Renouveler / Relancer), pied « ↑↓ naviguer ⏎ ouvrir R relancer » : tous présents. | 2026-12-02T19:3xZ |
+| secretariat | `/stock` — **mécanique** « ⏎ ouvrir » | `Secretariat Stock v2.html` | **conforme** | exécutée : clic sur une ligne **et** ↓ puis ⏎ ouvrent le volet de détail (« Demande du 01/12 · 02:27 », ARTICLES DEMANDÉS « 1 ligne · 1 unité », **SUIVI en 3 étapes**, « Note pharmacie »). CTA contextuels : absents sur une demande `refusée`, ce qui est correct. L'horodatage vide de l'étape « Réponse de la pharmacie » est le champ `respondedAt` que la maquette liste comme inexistant côté domaine. | 2026-12-02T19:3xZ |
+| tunnel SSR | `https://reservation.doc.nubia-link.com/` + `/dentiste/lyon` | `Patient Web Tunnel reservation.html` | **conforme (rendu + mécanique)** | mécanique prescrite **exécutée** : chaque carte praticien porte bien **3 jours** de créneaux (Jeu. 3 / Ven. 4 / Lun. 7 déc, 4 créneaux chacun = 12 liens par carte), tous **cliquables** et menant à `/reservation/confirmer?providerId=…&slotId=…` → **200** (« Confirmer votre rendez-vous », h1 « Vos informations »). Filtres SEO rendus en liens (`?available=48h|week|saturday`, `?sector=1|2`, `?tiers_payant`, `?accepts_new_patients`, `?pmr`). `GET /recherche?specialty=dentiste&place=Lyon` → `303` vers `/dentiste/lyon` ; `&when=today` → `303` vers `/dentiste/lyon?available=today`. | 2026-12-02T18:5xZ |
+| secretariat | palette ⌘K | `Nubia Spotlight.html` | **conforme (mécanique)** | exécutée : `⌘K` ouvre la palette, la saisie filtre en direct (« marc » → Sofia Marchetti, Marc Dubois + ses devis), `↓` déplace la sélection, `Échap` referme (arbre Semantics revenu à l'identique). « **Demander à Nubia** » est bien **le premier résultat**, conformément à `rows = [ask, ...matches]` de la maquette. | 2026-12-02T19:3xZ |
+| pharmacie | `/messages` | `Pharmacie Messagerie v2.html` | **conforme** | barre de facettes « Toutes / Non lues / Urgentes » **avec compteurs**, une seule active à la fois — bascule prouvée sur `aria-checked` (Toutes `true`→`false`, Non lues `false`→`true`, puis Urgentes `false`→`true`). Ligne de conversation portant patient, n° de commande, statut, date, priorité. Champ « Patient, n° de commande… ». | 2026-12-02T19:2xZ |
+| praticien | `/ordonnances` + `/ordonnances/new?patientId=` | `Praticien Ordonnance v2.html` | **divergent — MÉCANIQUE MORTE** → **#8794 (P0)** | le composeur lui-même est **conforme** (modèles cabinet + standard, recherche DCI, Dose/Fréquence/Durée, bandeau « Allergies au dossier », « Créer l'ordonnance »). Mais la maquette décrit un écran **atteignable depuis le patient** : or **aucun écran de l'app n'y mène**. L'état vide de `/ordonnances` affiche « Ouvrez une fiche patient pour créer une ordonnance » — consigne impossible à suivre, la fiche patient n'offre rien de tel (147 contrôles relevés sur ses 5 onglets). Composant présent mais inerte = divergence de mécanique, P0 car c'est la ligne X1. | 2026-12-02T19:5xZ |
+| praticien | `/patients/:id` | `Praticien Dossier patient v2.html` / `Praticien Plan de traitement v2.html` | **divergent** → **#8795 (P1)** | la fiche design-v2 (#8389) tient le rendu (en-tête d'actions + 5 onglets Journal / Plans de traitement / Documents / Questionnaire médical / Facturation, journal **unifié** — pas cinq sections, conforme). Mais la bascule n'a reporté que `treatment-plans` : **schéma dentaire, charting parodontal et courrier ont perdu leur entrée**, alors que les trois écrans rendent parfaitement quand on tape l'URL (58 / 61 / 49 contrôles). | 2026-12-02T19:5xZ |
+| secretariat | `/` (architecture de navigation) | `Secretariat Navigation v2.html` | **conforme** | rail groupé par domaine métier — « Ma journée » (Tableau de bord, Agenda, Salle d'attente, Demandes de créneau), « Patients » (Fiches patients, Prendre un RDV, Correspondants), « Facturation » (Devis, Encaissements), « Messages » (Patients, Équipe), « Absences » (Congés) — avec badges de volume (Devis 4, Patients 76) et barre Spotlight ⌘K en en-tête. | 2026-12-02T19:2xZ |
+
+### Infirmière — évaluée contre les tokens (pas de maquette v2 dédiée, manque connu, non rapporté)
+Accueil 3 onglets (Disponibilité / Offres / Ma visite) : shell, cartes, typo et espacements alignés
+sur les patterns mobiles de `Patient Accueil v2.html`. Les contrôles d'état utilisent les
+composants du DS (`switch` En ligne / Référencement, `slider` Rayon d'intervention annoncé avec sa
+valeur en km — le correctif #8725 tient). Carte d'offre : patient minimisé (« Marc D. »), prix
+(« 40,00 € »), acte, ville, note, et deux actions « Accepter » / « Passer ». **Aucun écart de token
+relevé.**
+
 ## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **16 écrans comparés à LEUR maquette : 16 conformes, 0 divergence déposée** (quota ≥ 5 : ✔ ×3), **3 mécaniques prouvées en les EXÉCUTANT**
 
 > **Sélection.** L'Étape 1bis ne désigne qu'un écran front fraîchement mergé — praticien `/tasks`

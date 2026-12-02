@@ -4,6 +4,154 @@
 > (shadow-DOM percé), activés un par un, et jugés OK / MORT / CASSÉ / DÉSACTIVÉ.
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
+## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **5/5 apps · 36 écrans-viewports audités contrôle par contrôle · 823 contrôles inventoriés · 397 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé** (+ 17 écrans-viewports inventoriés en balayage 390 px)
+
+> **Priorité au NEUF (Étape 1bis).** `git log <sha-registre-R194>..HEAD` est **vide** : rien n'a été
+> mergé depuis le registre de R194 (le commit R194 lui-même n'avait pas été poussé — poussé au
+> début de cette ronde, `85e18fe4a`). Les zones fraîches de R194 ont donc été **re-testées de
+> droit** : praticien `/lab-work-orders` (#8784/#8786) aux deux viewports, patient `/mes-rdv` et
+> `/appointments` (`appointments_page.dart`), `/search/parse` (#8788). Toutes **corrigées et
+> déployées** — à 390 px le titre « Travaux de laboratoire » n'est plus rogné, « Nouveau bon » est
+> un bouton compact qui ouvre bien le picker patient (`GET /v1/cabinet/patients?limit=200` ×3).
+> Le reste du budget est allé à la rotation (écrans jamais audités) et à l'app infirmière.
+
+### Couverture par app et viewport
+| app | viewport | écrans-viewports | inventoriés | activés | OK | MORT conf. | CASSÉ conf. |
+|---|---|---|---|---|---|---|---|
+| patient | 390×844 | 23 | 304 | 162 | 148 | 0 | 0 |
+| praticien | 1280×800 | 19 | 310 | 150 | 141 | 0 | 0 |
+| praticien | 390×844 | 8 | 395 | 12 | 12 | 0 | 0 |
+| secretariat | 1280×800 | 17 | 405 | 136 | 123 | 0 | 0 |
+| pharmacie | 1280×800 | 6 | 160 | 73 | 67 | 0 | 0 |
+| pharmacie | 390×844 | 4 | 174 | 0 | 0 | 0 | 0 |
+| infirmiere | 390×844 | 4 | 24 | 22 | 21 | 0 | 0 |
+
+### Écrans audités cette ronde (contrôles activés un par un)
+| app | écran/route | inventoriés | activés | OK | morts | cassés | last_check |
+|---|---|---|---|---|---|---|---|
+| praticien | /lab-work-orders (1280 + 390) | 32 | 20 | 19 | 0 | 0 | 2026-12-02T18:4xZ |
+| praticien | / (tableau de bord) | 27 | 20 | 19 | 0 | 0 | 2026-12-02T18:3xZ |
+| praticien | /agenda | 27 | 16 | 15 | 0 | 0 | 2026-12-02T18:5xZ |
+| praticien | /waiting-room | 21 | 16 | 15 | 0 | 0 | 2026-12-02T18:5xZ |
+| praticien | /patients | 35 | 16 | 15 | 0 | 0 | 2026-12-02T18:5xZ |
+| praticien | /patients/:id (5 onglets, défilés) | 147 | — | — | 0 | 0 | 2026-12-02T19:5xZ |
+| praticien | /ordonnances | 20 | 16 | 15 | 0 | 0 | 2026-12-02T18:5xZ |
+| praticien | /ordonnances/new?patientId= | 38 | — | — | 0 | 0 | 2026-12-02T19:4xZ |
+| praticien | /consultation | 35 | 16 | 15 | 0 | 0 | 2026-12-02T18:5xZ |
+| praticien | /devis | 26 | 16 | 15 | 0 | 0 | 2026-12-02T18:5xZ |
+| praticien | /stock | 21 | 18 | 17 | 0 | 0 | 2026-12-02T19:2xZ |
+| praticien | /stock-inventory | 33 | 18 | 17 | 0 | 0 | 2026-12-02T19:2xZ |
+| praticien | /team-messages | 25 | 18 | 17 | 0 | 0 | 2026-12-02T19:2xZ |
+| praticien | /mes-conges | 21 | 18 | 17 | 0 | 0 | 2026-12-02T19:2xZ |
+| praticien | /act-categories | 1 | 1 | 1 | 0 | 0 | 2026-12-02T19:2xZ |
+| praticien | /consent-templates | 12 | 12 | 10 | 0 | 0 | 2026-12-02T19:2xZ |
+| praticien | /lab-stats | 1 | 1 | 1 | 0 | 0 | 2026-12-02T19:2xZ |
+| praticien | /questionnaire-templates | 3 | 2 | 2 | 0 | 0 | 2026-12-02T19:2xZ |
+| praticien | /cabinet-brief | 5 | 5 | 5 | 0 | 0 | 2026-12-02T19:2xZ |
+| praticien | /tasks | 5 | 5 | 5 | 0 | 0 | 2026-12-02T18:5xZ |
+| praticien | /patients/:id/dental-chart | 58 | — | — | 0 | 0 | 2026-12-02T19:5xZ |
+| praticien | /patients/:id/periodontal-chart | 61 | — | — | 0 | 0 | 2026-12-02T19:5xZ |
+| praticien | /patients/:id/courrier | 49 | — | — | 0 | 0 | 2026-12-02T19:5xZ |
+| secretariat | / (Ma journée) | 36 | 22 | 18 | 0 | 0 | 2026-12-02T18:2xZ |
+| secretariat | /agenda | 72 | 22 | 18 | 0 | 0 | 2026-12-02T18:3xZ |
+| secretariat | /salle-attente | 23 | 10 | 9 | 0 | 0 | 2026-12-02T18:3xZ |
+| secretariat | /patients | 40 | 11 | 10 | 0 | 0 | 2026-12-02T19:1xZ |
+| secretariat | /devis | 41 | 18 | 16 | 0 | 0 | 2026-12-02T19:1xZ |
+| secretariat | /stock | 41 | 10 | 10 | 0 | 0 | 2026-12-02T19:1xZ |
+| secretariat | /messages | 36 | 17 | 14 | 0 | 0 | 2026-12-02T19:1xZ |
+| secretariat | /liste-attente | 22 | 10 | 9 | 0 | 0 | 2026-12-02T19:2xZ |
+| secretariat | /cabinet-payouts | 26 | 12 | 11 | 0 | 0 | 2026-12-02T19:2xZ |
+| secretariat | /conformite | 34 | 4 | 2 | 0 | 0 | 2026-12-02T19:2xZ |
+| secretariat | /correspondents | 45 | 18 | 17 | 0 | 0 | 2026-12-02T19:2xZ |
+| secretariat | /bookable-slots | 25 | 12 | 12 | 0 | 0 | 2026-12-02T19:1xZ |
+| secretariat | /appointments | 32 | 15 | 13 | 0 | 0 | 2026-12-02T19:1xZ |
+| secretariat | /cabinet-stats | 22 | 9 | 8 | 0 | 0 | 2026-12-02T19:1xZ |
+| pharmacie | / (file des commandes) | 27 | 26 | 20 | 0 | 0 | 2026-12-02T18:5xZ |
+| pharmacie | /stock | 37 | 18 | 17 | 0 | 0 | 2026-12-02T19:1xZ |
+| pharmacie | /devis | 26 | 20 | 18 | 0 | 0 | 2026-12-02T19:1xZ |
+| pharmacie | /messages | 12 | 11 | 9 | 0 | 0 | 2026-12-02T19:1xZ |
+| pharmacie | /notification-preferences | 9 | 9 | 9 | 0 | 0 | 2026-12-02T18:3xZ |
+| patient | / (accueil) | 18 | 18 | 13 | 0 | 0 | 2026-12-02T18:4xZ |
+| patient | /appointments | 24 | 14 | 13 | 0 | 0 | 2026-12-02T18:4xZ |
+| patient | /mes-rdv | 16 | 12 | 11 | 0 | 0 | 2026-12-02T18:4xZ |
+| patient | /documents | 29 | 16 | 16 | 0 | 0 | 2026-12-02T18:5xZ |
+| patient | /messaging | 14 | 14 | 13 | 0 | 0 | 2026-12-02T18:5xZ |
+| patient | /notifications | 21 | 13 | 10 | 0 | 0 | 2026-12-02T18:5xZ |
+| patient | /home-care | 18 | 16 | 16 | 0 | 0 | 2026-12-02T18:5xZ |
+| patient | /home-care/:id | 2 | 2 | 2 | 0 | 0 | 2026-12-02T19:1xZ |
+| patient | /profile | 17 | 16 | 14 | 0 | 0 | 2026-12-02T18:5xZ |
+| patient | /profile/consents | 9 | 7 | 7 | 0 | 0 | 2026-12-02T19:2xZ |
+| patient | /profile/notifications | 12 | 7 | 7 | 0 | 0 | 2026-12-02T19:2xZ |
+| patient | /profile/referring-doctor | 2 | 2 | 2 | 0 | 0 | 2026-12-02T19:2xZ |
+| patient | /treatment-plans | 9 | 9 | 7 | 0 | 0 | 2026-12-02T19:2xZ |
+| patient | /prescriptions | 12 | 12 | 12 | 0 | 0 | 2026-12-02T19:2xZ |
+| patient | /pharmacy | 7 | 7 | 7 | 0 | 0 | 2026-12-02T19:2xZ |
+| patient | /pharmacy/{send,orders,quotes,search} | 111 | — | — | 0 | 0 | 2026-12-02T19:2xZ |
+| patient | /implant-passport | 7 | 7 | 7 | 0 | 0 | 2026-12-02T18:5xZ |
+| patient | /oubliettes | 11 | 11 | 11 | 0 | 0 | 2026-12-02T18:5xZ |
+| patient | /reviews | 1 | 1 | 1 | 0 | 0 | 2026-12-02T18:5xZ |
+| patient | /financial (via notification « Voir le devis ») | 14 | — | — | 0 | 0 | 2026-12-02T18:5xZ |
+| infirmiere | / (3 onglets Disponibilité/Offres/Ma visite) | 21 | 19 | 18 | 0 | 0 | 2026-12-02T19:0xZ |
+| infirmiere | /notification-preferences | 3 | 3 | 3 | 0 | 0 | 2026-12-02T18:3xZ |
+
+### Les 2 findings UI de la ronde ne sont PAS des contrôles morts — ce sont des contrôles ABSENTS
+| # | app | écran | nature |
+|---|---|---|---|
+| #8794 (P0) | praticien | `/patients/:id` | l'action « Créer une ordonnance » n'existe plus nulle part → X1 inatteignable en UI |
+| #8795 (P1) | praticien | `/patients/:id` | schéma dentaire, charting parodontal et courrier n'ont plus aucun lien |
+
+> C'est le mode d'échec que l'audit « chaque bouton » ne voit pas par construction : on ne peut pas
+> activer un bouton qui n'est plus rendu. Il a été attrapé en **recoupant l'inventaire Semantics
+> avec le code de l'écran** (Étape 2a) — `grep -rE "(go|push)\(.*ordonnances/new"` ne renvoie que
+> du code mort. À refaire systématiquement : pour chaque route du `app_router.dart`, vérifier
+> qu'au moins un widget RENDU y navigue.
+
+### Six pièges de méthode corrigés pendant la ronde (à ne pas réintroduire)
+1. **Rects périmés.** L'inventaire est pris une fois ; après chaque activation la page défile ou se
+   repeint. Il faut **re-résoudre** le contrôle (rôle + libellé + n-ième occurrence) juste avant le
+   clic. Sans ça : 8 faux MORT sur patient `/mes-rdv` seul (« Questionnaire médical » était en fait
+   parfaitement vivant → `/questionnaire-medical/:cabinetId`, 2 requêtes 200).
+2. **Contrôles sous la ligne de flottaison.** Un clic aux coordonnées d'un contrôle à `y=848` sur un
+   viewport de 844 px tombe hors écran → faux MORT. Il faut l'amener dans le viewport à la molette,
+   puis **relire son rect**. Sans ça : les 4 cartes d'accès rapide de l'accueil patient passaient
+   pour mortes (« Ma pharmacie » navigue bien vers `/pharmacy`, `GET /v1/account/pharmacy` 200).
+3. **L'état ne se limite pas au libellé.** Une puce de filtre qui bascule ne change ni libellé ni
+   position : seul `aria-checked` bouge. La signature de changement doit inclure
+   `aria-checked`/`aria-selected`/`aria-valuenow`. Sans ça : toutes les facettes de la messagerie
+   pharmacie passaient pour mortes (preuve du contraire : Toutes `true`→`false`, Non lues
+   `false`→`true`, Urgentes `false`→`true`).
+4. **Modal ouvert = écran entier « disparu ».** Après une activation qui ouvre ⌘K ou un dialogue,
+   tout le reste sort de l'arbre. Échap systématique avant la re-résolution.
+5. **Téléchargement et sélecteur de fichier ne changent rien dans le DOM.** « Exporter (CSV) » du
+   `/devis` secrétariat et l'avatar du profil patient étaient jugés MORTS : en écoutant les
+   événements Playwright `download` et `filechooser`, les deux sont **OK** (`suivi_devis.csv`
+   téléchargé ; sélecteur de fichier ouvert). Les régressions #8548 et le picker d'avatar tiennent.
+6. **Ratio near-white seul ⇒ faux « canvas vide ».** Un écran mobile clair légitime monte à 0.95
+   (accueil infirmière 0.950, `/pharmacy/search` 0.975). Le canvas n'est vide que si le ratio est
+   haut **ET** l'arbre Semantics est à 0 — et il faut re-mesurer après stabilisation : les 4 actions
+   de patient `/pharmacy` (« Envoyer une ordonnance », « Suivre mes commandes », « Mes devis
+   pharmacie », « Changer de pharmacie ») ont été signalées « écran blanc » en transition puis
+   vérifiées **toutes les quatre OK** (84 / 18 / 2 / 2 contrôles rendus, 0 requête en échec).
+
+### Cas adversariaux rejoués (tous dignes)
+| cas | écran | résultat |
+|---|---|---|
+| double-clic rapide | patient, créneau de `/appointments` | **1 seul** `POST /v1/slots/:id/hold 200`, aucun doublon, aucune exception |
+| BACK navigateur en plein flux | patient, `/appointments/slots?...` → back | retour propre sur `/appointments`, 19 contrôles, pas d'écran blanc |
+| saisie 220 caractères | patient, recherche d'annuaire | aucun débordement (`scrollWidth` 391 / `clientWidth` 390), aucune erreur |
+| coupure réseau (`route.abort` sur `*/v1/*`) | patient, composeur de messagerie | « **Pas de connexion Internet.** » affiché, **texte conservé** dans le champ — le correctif #8210 tient |
+| clic sur action refusée par le serveur | pharmacie, « Marquer prête » (409 `items_not_prepared`) | message exact « 0 sur 1 lignes préparées — ouvrez le détail pour les cocher. » (vecteur d'affichage → #8792) |
+| rôle sans droit | secrétariat, `/cabinet-stats` (403 `stats/activity`) | état digne « **Réservé aux praticiens** — Votre rôle ne permet pas d'afficher l'activité par praticien. » |
+
+### Parcours métier complet en UI, par app
+| app | parcours | résultat |
+|---|---|---|
+| infirmiere | offre → Accepter → Je pars → Je suis arrivé·e → Visite terminée | **4/4 transitions 200**, statut affiché à chaque étape, fin sur « Aucune visite en cours » |
+| patient | suivi de cette même visite + messagerie avec le cabinet | « Visite terminée » + « Infirmière : Camille Infirmière » au détail ; réponse du secrétariat reçue |
+| secretariat | fil patient ouvert (5 pages auto-paginées) + réponse envoyée | la réponse arrive côté patient ; la pharmacie ne voit rien de ce fil (404) |
+| pharmacie | file des commandes → détail → lignes d'ordonnance + scan de retrait | navigation et garde serveur conformes |
+| praticien | `/ordonnances/new` : modèles, recherche DCI, posologie, « Créer l'ordonnance » | écran complet et fonctionnel — **mais inatteignable depuis l'app** (#8794) |
+
 ## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **5/5 apps · 105 écrans-viewports audités (83 routes distinctes, écrans publics compris) · 2 284 contrôles inventoriés · 1 536 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé**
 
 > **Priorité au NEUF (Étape 1bis).** Un seul domaine front a bougé depuis le registre R190 :
