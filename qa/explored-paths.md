@@ -8,7 +8,7 @@ root-cause dans le code avant tout finding). Voir issues `qa:auto` non liées à
 front pour le détail.
 
 
-## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **3 findings (1 × P0, 1 × P1, 1 × P3)**, 5/5 apps parcourues, **8 écrans design-v2 comparés à LEUR maquette (6 conformes, 2 divergents)**, **36 écrans-viewports audités contrôle par contrôle / 823 contrôles inventoriés / 397 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **9/12 lignes de la matrice cross-app**
+## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **3 findings (1 × P0, 1 × P1, 1 × P3)**, 5/5 apps parcourues, **8 écrans design-v2 comparés à LEUR maquette (6 conformes, 2 divergents)**, **36 écrans-viewports audités contrôle par contrôle / 823 contrôles inventoriés / 397 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**
 
 ### Findings de la ronde
 | # | gravité | sujet | état au dépôt |
@@ -45,7 +45,9 @@ front pour le détail.
 | X10 visite à domicile, patient ↔ infirmière | **OK, bout-en-bout EN UI** — Accepter / Je pars / Je suis arrivé·e / Visite terminée, 4 × `200` ; le patient suit chaque étape et lit « Infirmière : Camille Infirmière » au détail |
 | X11 bascule de disponibilité infirmière | **OK** — `is_listed:false` ⇒ `GET /v1/search/nurses` renvoie `{"data":[]}` ; repassée à `true` ⇒ l'infirmière réapparaît (`distance_m:0.0`) |
 | X12 notification au patient | **OK** — `visit_status_changed` émise à chaque transition, `deep_link:"/home-care/:id"`, compteur non-lus incrémenté |
-| X3 / X5 / X9 | **non couvertes** cette ronde (X5 : le check-in exige un RDV du jour, `409 too_early` sur un RDV de demain, et aucun créneau du jour n'était libre — `409 slot_unavailable`) |
+| X3 pharmacie accept→ready→picked_up → suivi patient | **OK, bout-en-bout** — `ready` avant `accept` `409 invalid_status` ; `accept` `200` ; `POST .../items/:item_id/prepared` `200` ; `ready` `200` (`ready_at` posé) ; `GET /v1/account/orders/:id/pickup-token` → `{token, short_code:"40Z2-9XBV", expires_at}` ; **garde #6349 prouvée** : bon token + mauvais `expected_order_id` → `409 pickup_order_mismatch` ; token bidon → `404` ; bon token + bonne commande → `200 picked_up`. La timeline PATIENT suit à l'identique (`received_at`, `preparing_at`, `ready_at`, `picked_up_at` — mêmes valeurs que la vue officine). Rejeu du scan → `409 invalid_status`. |
+| X5 check-in → salle d'attente → call-next → consultation → sortie de file | **OK, sans cul-de-sac** — check-in `200 checked_in` ; vue patient `{"position":1,"status":"waiting"}` ; salle d'attente **secrétariat ET praticien** : le patient y figure (`wait_minutes`, `motif`, `starts_at`) ; `POST /v1/cabinet/waiting-room/call-next` (praticien) → `{"called":true,…,"patient_display_name":"Marc Dubois"}` ; la vue patient bascule en `in_progress` ; `POST /v1/cabinet/appointments/:id/start` → `200` **avec un `consultation_id`** (l'ancien cul-de-sac call-next→start est bien corrigé) ; clôture par `POST /v1/cabinet/consultations/:id/complete` → `200` ; le patient passe `done` et **sort des DEUX vues pro** ; rejeu du complete → `409 invalid_status`. Cloisonnement confirmé au passage : sur le RDV d'un CONFRÈRE (praticien `c2`), `call-next` renvoie `{"called":false}` et `start` `403` — correct (#8664). |
+| X9 devis pharmacie → décision patient | **OK** — brouillon **invisible** du patient ; ligne à prix négatif `422` ; `send` `200` → le patient le voit `sent` avec le bon total (`4500`) ; `accept` `200` → l'officine lit `accepted` ; `refuse` après acceptation `409 invalid_status` ; devis d'une autre pharmacie `404`. |
 
 ### Anomalie d'ENVIRONNEMENT (pas un bug produit)
 `$PHARMACY_ID` vaut encore `f0000000-0000-0000-0000-0000000000f1`, id **supprimé** par la migration
