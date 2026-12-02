@@ -99,13 +99,20 @@ class Appointment extends Equatable {
     return !tooLate;
   }
 
+  /// #8802 : séparée de [canModify] pour que l'UI puisse afficher l'entrée
+  /// « Modifier » (désactivée) plutôt que la faire disparaître quand seul le
+  /// préavis de 24h bloque — un statut non requested/confirmed (annulé,
+  /// terminé, absent…) reste lui un cas où l'action n'a structurellement
+  /// aucun sens et où elle doit rester absente, pas grisée.
+  bool get canModifyStatus =>
+      status == AppointmentStatus.requested ||
+      status == AppointmentStatus.confirmed;
+
   /// #3804 : le backend autorise la reprogrammation tant que le statut est
   /// requested/confirmed, bloquée à moins de 24h du RDV — cf.
   /// `reschedule_appointment` (api/src/appointments.rs).
   bool get canModify {
-    final modifiableStatus = status == AppointmentStatus.requested ||
-        status == AppointmentStatus.confirmed;
-    if (!modifiableStatus) return false;
+    if (!canModifyStatus) return false;
     return DateTime.now()
         .isBefore(startsAt.subtract(const Duration(hours: 24)));
   }
