@@ -135,6 +135,24 @@
    pharmacie », « Changer de pharmacie ») ont été signalées « écran blanc » en transition puis
    vérifiées **toutes les quatre OK** (84 / 18 / 2 / 2 contrôles rendus, 0 requête en échec).
 
+### Passe 390 px sur les apps PRO (praticien, pharmacie) — rendu audité, activation partielle
+Le viewport mobile des apps PC a été couvert en deux temps. **Rendu** : balayage de débordement sur
+8 écrans praticien + 4 pharmacie — `flutter-view.scrollWidth` 426 vs `clientWidth` 390 partout,
+**aucun contrôle hors cadre sur praticien**; sur pharmacie les tableaux débordent mais la colonne
+Action est **rattrapable à la molette horizontale** (13/13 boutons « Accepter »/« Refuser » ramenés
+dans le viewport) — le correctif #8738 tient. C'est ce balayage qui a produit #8799.
+**Activation** : 10 écrans-viewports, 135 contrôles inventoriés, 63 activés. La couverture reste
+partielle parce que le **tiroir de navigation modal** masque l'écran dès qu'il s'ouvre ; le walker a
+été corrigé pour l'auditer *en dernier*, et le tiroir lui-même a été vérifié à la main : il
+**s'ouvre** (17 entrées + scrim « Ignorer »), **se referme** au clic sur le scrim, et la navigation
+depuis une entrée fonctionne.
+
+> **Faux CASSÉS de cette passe, tous vérifiés un à un :** les 9 lignes patient de praticien
+> `/patients` à 390 px déclenchent 4 × `403` (`/notes`, `/treatment-plans`, `/medical-record`,
+> `/prescriptions`) — c'est la **garde « relation de soin »** : Hugo Marin n'a jamais suivi ces
+> patients. L'écran le dit proprement (« Vous n'avez pas encore suivi ce patient »). RBAC correct,
+> état digne : **pas un bug**.
+
 ### Cas adversariaux rejoués (tous dignes)
 | cas | écran | résultat |
 |---|---|---|
