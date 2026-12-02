@@ -109,6 +109,19 @@
 > du code mort. À refaire systématiquement : pour chaque route du `app_router.dart`, vérifier
 > qu'au moins un widget RENDU y navigue.
 
+### Smoke de clôture — env sain sur les 5 apps
+| app | viewport | login | `flutter-view` | contrôles | near-white | échecs réseau |
+|---|---|---|---|---|---|---|
+| patient | 390×844 | ✔ | présent | 23 | 0.583 | aucun |
+| praticien | 1280×800 | ✔ | présent | 31 | 0.722 | aucun |
+| secretariat | 1280×800 | ✔ | présent | 39 | 0.630 | `GET /v1/cabinet/audit-log 403` (RBAC non-admin, attendu) |
+| pharmacie | 1280×800 | ✔ | présent | 42 | 0.406 | aucun |
+| infirmiere | 390×844 | ✔ | présent | 12 | 0.950 | aucun |
+
+Les 5 fronts + le tunnel SSR répondent `200` (`patient` 4 951 o, `praticien` 4 956 o,
+`secretariat` 5 012 o, `pharmacie` 1 514 o, `infirmiere` 1 516 o, `reservation` 8 579 o), en
+moins de 100 ms chacun. Aucun front injoignable cette ronde.
+
 ### Méthode qui a payé cette ronde : chasser les ROUTES ORPHELINES
 Les deux findings les plus lourds (#8794 P0, #8802 P1) sont du même type : **un écran fini et
 fonctionnel que plus aucun widget rendu n'atteint**. L'audit « chaque bouton » ne peut pas les
