@@ -94,11 +94,13 @@
 | infirmiere | / (3 onglets Disponibilité/Offres/Ma visite) | 21 | 19 | 18 | 0 | 0 | 2026-12-02T19:0xZ |
 | infirmiere | /notification-preferences | 3 | 3 | 3 | 0 | 0 | 2026-12-02T18:3xZ |
 
-### Les 2 findings UI de la ronde ne sont PAS des contrôles morts — ce sont des contrôles ABSENTS
+### Les findings UI de la ronde ne sont PAS des contrôles morts — ce sont des contrôles ABSENTS ou ROGNÉS
 | # | app | écran | nature |
 |---|---|---|---|
 | #8794 (P0) | praticien | `/patients/:id` | l'action « Créer une ordonnance » n'existe plus nulle part → X1 inatteignable en UI |
 | #8795 (P1) | praticien | `/patients/:id` | schéma dentaire, charting parodontal et courrier n'ont plus aucun lien |
+| #8797 (P2) | patient | `/pharmacy/orders/:id` | le code de retrait dictable est peint mais absent de l'arbre Semantics, alors que `pickup_qr_card.dart:36-43` demande de l'exposer |
+| #8799 (P2) | secretariat | `/agenda` 390 px | les 3 compteurs de la barre d'outils sont rognés au point d'être illisibles |
 
 > C'est le mode d'échec que l'audit « chaque bouton » ne voit pas par construction : on ne peut pas
 > activer un bouton qui n'est plus rendu. Il a été attrapé en **recoupant l'inventaire Semantics
