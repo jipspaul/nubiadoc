@@ -3,7 +3,7 @@
 > Une ligne par écran comparé à SA maquette v2 (INDEX.md fait foi pour la correspondance).
 > Rotation : écrans JAMAIS comparés d'abord, puis les plus anciens. Quota dur : ≥5 écrans/ronde.
 
-## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **16 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **14 conformes, 2 divergents** — et **7 mécaniques prescrites prouvées en les EXÉCUTANT**, dont une CASSÉE
+## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **16 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **14 conformes, 2 divergents** — et **7 mécaniques prescrites prouvées en les EXÉCUTANT**, dont une CASSÉE (#8794)
 
 > **Sélection.** L'Étape 1bis ne désigne rien de neuf (aucun merge depuis le registre R194), donc
 > rotation sur les maquettes les **moins comparées** du ledger : `Patient Web Tunnel reservation`
