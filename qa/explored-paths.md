@@ -8,13 +8,14 @@ root-cause dans le code avant tout finding). Voir issues `qa:auto` non liées à
 front pour le détail.
 
 
-## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **5 findings (1 × P0, 1 × P1, 2 × P2, 1 × P3)**, 5/5 apps parcourues, **13 écrans design-v2 comparés à LEUR maquette (11 conformes, 2 divergents)**, **58 écrans-viewports audités contrôle par contrôle / 1 224 contrôles inventoriés / 550 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**
+## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **6 findings (1 × P0, 2 × P1, 2 × P2, 1 × P3)**, 5/5 apps parcourues, **13 écrans design-v2 comparés à LEUR maquette (11 conformes, 2 divergents)**, **58 écrans-viewports audités contrôle par contrôle / 1 224 contrôles inventoriés / 550 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**
 
 ### Findings de la ronde
 | # | gravité | sujet | état au dépôt |
 |---|---|---|---|
 | #8794 | **P0** | X1 bloqué : plus aucun point d'entrée UI vers la création d'ordonnance (la fiche patient design-v2 a perdu « Créer une ordonnance » de #4541) | ouvert |
 | #8795 | **P1** | Fiche patient design-v2 : schéma dentaire, charting parodontal et courrier n'ont plus aucun lien dans l'app | ouvert |
+| #8802 | **P1** | Patient : aucun point d'entrée UI vers la reprogrammation d'un RDV — le menu « Plus d'actions » n'offre qu'« Annuler », alors que `/rdv/:id/modifier` (52 contrôles) et `PATCH /v1/appointments/:id {starts_at}` (200) fonctionnent | ouvert |
 | #8797 | **P2** | Suivi de commande patient : le code de retrait dictable (repli du QR) n'entre pas dans l'arbre Semantics, alors que l'écran dit « Ou dictez ce code au pharmacien » | ouvert |
 | #8799 | **P2** | Agenda secrétariat à 390 px : les trois compteurs de la barre d'outils sont rognés en « 49 R… / 19 à … / 49 cr… » | ouvert |
 | #8792 | P3 | File des commandes pharmacie : l'échec de « Marquer prête » passe par un `SnackBar` Material brut au lieu de `NubiaSnackbar` (pas de variante `error`, pas d'annonce) | ouvert — **corrigé en cours de ronde** : déposé en P2 sur une affirmation fausse (« absent de l'arbre Semantics »), mesure refaite avec un relevé de TOUS les `flt-semantics` (libellé **ou** `textContent`) → le message **est** dans l'arbre (83 → 84 nœuds). Issue réécrite et rétrogradée en P3. |
