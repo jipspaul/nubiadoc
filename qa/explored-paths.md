@@ -32,6 +32,14 @@ les deux correctifs ont été re-testés sur l'env déployé :
 > montre que « ordonnance » n'apparaît toujours que comme barre Spotlight, entrée du rail, facette
 > de filtre et catégorie de document — **aucune action de création**.
 
+### Issue ouverte de la ronde précédente, re-vérifiée
+**#8789 (P1) est TOUJOURS reproductible** sur l'env live : sur `/salle-attente`, une coupure posée
+sur `**/v1/cabinet/waiting-room` et **40 s d'attente passive** (4 rafraîchissements périodiques
+avortés, aucun clic) remplacent tout l'écran par le `NubiaErrorWidget` plein écran « Impossible de
+charger la salle d'attente. » + « Réessayer », et grisent « Appeler suivant ». Captures
+`qa/screenshots/secretariat/R195-8789-{avant,apres-coupure}.png`. Confirmation datée déposée en
+commentaire de l'issue ; **aucun doublon créé**.
+
 ### Scénarios cross-rôle prouvés contre l'API live
 | scénario | last_check | last_status | brief |
 |---|---|---|---|
