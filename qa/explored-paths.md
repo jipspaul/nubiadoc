@@ -40,6 +40,13 @@ charger la salle d'attente. » + « Réessayer », et grisent « Appeler suivant
 `qa/screenshots/secretariat/R195-8789-{avant,apres-coupure}.png`. Confirmation datée déposée en
 commentaire de l'issue ; **aucun doublon créé**.
 
+> **Contraste mesuré dans le même produit** : la *même* coupure sur le *même* endpoint, sur la
+> salle d'attente **praticien** (`/waiting-room`), **préserve tout l'écran** et se contente d'un
+> **bandeau inline** « Impossible de charger la salle d'attente. / Réessayer », en gardant la file,
+> « Rythme de la salle », « Mes patients dans la file », « Praticiens présents » et l'indicateur de
+> fraîcheur « Mise à jour il y a 47 s ». Le correctif du secrétariat a donc un **modèle fonctionnel
+> dans le même dépôt** ; contraste déposé en commentaire de #8789.
+
 ### Scénarios cross-rôle prouvés contre l'API live
 | scénario | last_check | last_status | brief |
 |---|---|---|---|
