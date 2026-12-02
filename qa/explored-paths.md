@@ -8,7 +8,7 @@ root-cause dans le code avant tout finding). Voir issues `qa:auto` non liées à
 front pour le détail.
 
 
-## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **6 findings (1 × P0, 2 × P1, 2 × P2, 1 × P3)**, 5/5 apps parcourues, **14 écrans design-v2 comparés à LEUR maquette (12 conformes, 2 divergents)**, **58 écrans-viewports audités contrôle par contrôle / 1 224 contrôles inventoriés / 550 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**
+## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **6 findings (1 × P0, 2 × P1, 2 × P2, 1 × P3)**, 5/5 apps parcourues, **16 écrans design-v2 comparés à LEUR maquette (14 conformes, 2 divergents)**, **58 écrans-viewports audités contrôle par contrôle / 1 224 contrôles inventoriés / 550 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **12/12 lignes de la matrice cross-app**
 
 ### Findings de la ronde
 | # | gravité | sujet | état au dépôt |
