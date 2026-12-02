@@ -109,6 +109,32 @@
 > du code mort. À refaire systématiquement : pour chaque route du `app_router.dart`, vérifier
 > qu'au moins un widget RENDU y navigue.
 
+### Méthode qui a payé cette ronde : chasser les ROUTES ORPHELINES
+Les deux findings les plus lourds (#8794 P0, #8802 P1) sont du même type : **un écran fini et
+fonctionnel que plus aucun widget rendu n'atteint**. L'audit « chaque bouton » ne peut pas les
+voir — on n'active pas un bouton qui n'existe plus. La recette :
+
+```bash
+# pour chaque route de app_router.dart, chercher un site d'appel HORS du routeur
+grep -rnE "(go|push|pushReplacement|replace)\(\s*['\"]<chemin>" front/apps/<app>/lib \
+  | grep -v router/app_router.dart
+```
+
+Zéro site d'appel ⇒ **candidat**. Deux pièges à écarter avant de conclure :
+1. les entrées du **rail/shell** naviguent par index de branche (`StatefulShellRoute`), pas par
+   `context.go('/chemin')` — elles sortent « orphelines » à tort (c'est le cas de la plupart des
+   routes secrétariat) ;
+2. un chemin **construit** (`'/rdv/${id}/prepare'`) échappe à une recherche littérale.
+
+Donc : **tout candidat se confirme dans l'UI live**, par inventaire Semantics exhaustif de l'écran
+censé y mener (tous les onglets, défilement complet). C'est ce qui a été fait pour #8794 (147
+contrôles relevés sur 5 onglets) et #8802 (menu « Plus d'actions » ouvert : « Ajouter au
+calendrier », « Contacter le cabinet », « Annuler » — pas de reprogrammation).
+
+Le balayage brut a sorti 15 candidats ; après écartement des deux pièges ci-dessus, les seuls
+restés debout après vérification live sont ceux déposés. **Restent à vérifier la ronde prochaine**
+(non déposés, non confirmés) : `app_patient /reviews` et `app_patient /implant-passport/:id`.
+
 ### Six pièges de méthode corrigés pendant la ronde (à ne pas réintroduire)
 1. **Rects périmés.** L'inventaire est pris une fois ; après chaque activation la page défile ou se
    repeint. Il faut **re-résoudre** le contrôle (rôle + libellé + n-ième occurrence) juste avant le
