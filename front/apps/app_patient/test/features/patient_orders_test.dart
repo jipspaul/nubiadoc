@@ -529,6 +529,7 @@ void main() {
           pickupToken: 'tok-qr',
           pickupShortCode: 'K7M4-T2QX'));
 
+      final handle = tester.ensureSemantics();
       await tester.pumpApp(
         BlocProvider<PatientOrderDetailCubit>.value(
           value: cubit,
@@ -540,6 +541,14 @@ void main() {
       expect(find.byKey(const Key('pickup_code_text')), findsOneWidget);
       expect(find.byKey(const Key('cancel_order_button')), findsNothing,
           reason: 'plus annulable une fois prête');
+
+      // #8797 : le code de retrait (repli dictable du QR) doit être exposé
+      // dans l'arbre Semantics, pas seulement peint.
+      expect(
+        tester.getSemantics(find.byKey(const Key('pickup_code_text'))),
+        matchesSemantics(label: 'Code de retrait K7M4-T2QX'),
+      );
+      handle.dispose();
     });
 
     testWidgets('pas de QR avant ready + annulation possible', (tester) async {
