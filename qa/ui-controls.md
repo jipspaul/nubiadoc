@@ -4,7 +4,7 @@
 > (shadow-DOM percé), activés un par un, et jugés OK / MORT / CASSÉ / DÉSACTIVÉ.
 > Un écran seulement screenshoté n'est **pas** audité et ne compte pas ici.
 
-## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **5/5 apps · 36 écrans-viewports audités contrôle par contrôle · 823 contrôles inventoriés · 397 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé** (+ 17 écrans-viewports inventoriés en balayage 390 px)
+## Ronde R195 — 2026-12-02 (18:00–20:5x UTC) — **5/5 apps · 58 écrans-viewports audités contrôle par contrôle · 1 224 contrôles inventoriés · 550 activés et jugés · 0 MORT confirmé · 0 CASSÉ confirmé** — les 46 « morts » et 34 « cassés » bruts ont TOUS été re-vérifiés un à un et sont des faux positifs (entrée de nav déjà active, facette déjà sélectionnée, garde RBAC serveur, artefact de transition, téléchargement ou sélecteur de fichier)
 
 > **Priorité au NEUF (Étape 1bis).** `git log <sha-registre-R194>..HEAD` est **vide** : rien n'a été
 > mergé depuis le registre de R194 (le commit R194 lui-même n'avait pas été poussé — poussé au
