@@ -35,22 +35,35 @@ class WaitingRoomBloc extends Bloc<WaitingRoomEvent, WaitingRoomState>
     WaitingRoomLoadRequested event,
     Emitter<WaitingRoomState> emit,
   ) async {
+    final previous = state;
     // Une fois une première liste chargée, un rechargement (bouton manuel ou
     // rafraîchissement périodique, #5161) ne repasse plus par
     // WaitingRoomLoading — l'ancienne liste reste affichée pendant l'appel,
     // évitant le spinner plein écran qui clignoterait en boucle.
-    if (state is! WaitingRoomLoaded) {
+    if (previous is! WaitingRoomLoaded) {
       emit(const WaitingRoomLoading());
     }
     try {
       final result = await _list();
       result.fold(
-        (failure) => safeEmit(WaitingRoomError(failure.message)),
+        (failure) => safeEmit(_onLoadFailure(previous, failure.message)),
         (entries) => safeEmit(WaitingRoomLoaded(entries)),
       );
     } catch (_) {
-      safeEmit(const WaitingRoomError('Erreur de chargement.'));
+      safeEmit(_onLoadFailure(previous, 'Erreur de chargement.'));
     }
+  }
+
+  /// Échec d'un (re)chargement (#8789) : si une liste était déjà affichée,
+  /// elle reste affichée — seul `reloadError` change, signalé en ligne — au
+  /// lieu de la remplacer par l'écran plein écran [WaitingRoomError], réservé
+  /// au seul échec du chargement initial (aucune liste à préserver). Même
+  /// garde que l'app praticien sur le même écran.
+  WaitingRoomState _onLoadFailure(WaitingRoomState previous, String message) {
+    if (previous is WaitingRoomLoaded) {
+      return previous.copyWith(reloadError: message);
+    }
+    return WaitingRoomError(message);
   }
 
   Future<void> _onCallNext(

@@ -31,6 +31,7 @@ class WaitingRoomLoaded extends WaitingRoomState {
     this.actionInProgress = false,
     this.actionError,
     this.actionNotice,
+    this.reloadError,
   }) : loadedAt = loadedAt ?? DateTime.now();
 
   final List<WaitingRoomEntry> entries;
@@ -52,6 +53,12 @@ class WaitingRoomLoaded extends WaitingRoomState {
   /// la liste affichée, donc sans ce message l'utilisateur n'a aucun retour).
   final String? actionNotice;
 
+  /// Échec d'un rechargement (rafraîchissement périodique ou bouton manuel)
+  /// survenu alors qu'une liste était déjà affichée (#8789) : signalé en
+  /// ligne, sans jamais remplacer la liste déjà chargée par l'écran plein
+  /// écran [WaitingRoomError], réservé à l'échec du chargement initial.
+  final String? reloadError;
+
   WaitingRoomLoaded copyWith({
     List<WaitingRoomEntry>? entries,
     DateTime? loadedAt,
@@ -60,6 +67,8 @@ class WaitingRoomLoaded extends WaitingRoomState {
     bool clearActionError = false,
     String? actionNotice,
     bool clearActionNotice = false,
+    String? reloadError,
+    bool clearReloadError = false,
   }) =>
       WaitingRoomLoaded(
         entries ?? this.entries,
@@ -69,6 +78,8 @@ class WaitingRoomLoaded extends WaitingRoomState {
             clearActionError ? null : (actionError ?? this.actionError),
         actionNotice:
             clearActionNotice ? null : (actionNotice ?? this.actionNotice),
+        reloadError:
+            clearReloadError ? null : (reloadError ?? this.reloadError),
       );
 
   // loadedAt est un horodatage d'affichage, pas une donnée métier : exclu
@@ -82,7 +93,8 @@ class WaitingRoomLoaded extends WaitingRoomState {
           .every((b) => b) &&
       other.actionInProgress == actionInProgress &&
       other.actionError == actionError &&
-      other.actionNotice == actionNotice;
+      other.actionNotice == actionNotice &&
+      other.reloadError == reloadError;
 
   @override
   int get hashCode => Object.hash(
@@ -90,6 +102,7 @@ class WaitingRoomLoaded extends WaitingRoomState {
         actionInProgress,
         actionError,
         actionNotice,
+        reloadError,
       );
 }
 

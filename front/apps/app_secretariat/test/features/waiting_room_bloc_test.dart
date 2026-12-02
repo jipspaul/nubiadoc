@@ -74,4 +74,36 @@ void main() {
       verify(() => repository.list()).called(1);
     },
   );
+
+  blocTest<WaitingRoomBloc, WaitingRoomState>(
+    'un rechargement (périodique ou manuel) qui échoue alors qu\'une liste '
+    'est déjà affichée garde cette liste et remonte reloadError, au lieu de '
+    'la remplacer par WaitingRoomError (#8789)',
+    build: () {
+      var callCount = 0;
+      when(() => repository.list()).thenAnswer((_) async {
+        callCount++;
+        if (callCount == 1) return Right([_marcDubois]);
+        return const Left(NetworkFailure('Impossible de charger la salle '
+            "d'attente."));
+      });
+      return build();
+    },
+    act: (b) => b
+      ..add(const WaitingRoomLoadRequested())
+      ..add(const WaitingRoomLoadRequested()),
+    expect: () => [
+      isA<WaitingRoomLoading>(),
+      isA<WaitingRoomLoaded>()
+          .having((s) => s.entries, 'entries', [_marcDubois])
+          .having((s) => s.reloadError, 'reloadError', null),
+      isA<WaitingRoomLoaded>()
+          .having((s) => s.entries, 'entries', [_marcDubois])
+          .having(
+            (s) => s.reloadError,
+            'reloadError',
+            "Impossible de charger la salle d'attente.",
+          ),
+    ],
+  );
 }

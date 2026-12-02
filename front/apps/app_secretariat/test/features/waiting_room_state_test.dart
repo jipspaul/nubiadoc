@@ -52,4 +52,42 @@ void main() {
       expect(a == b, isFalse);
     });
   });
+
+  // #8789 : un rechargement de fond qui échoue alors qu'une liste est déjà
+  // affichée garde cette liste — reloadError la complète sans l'effacer,
+  // contrairement à WaitingRoomError.
+  group('WaitingRoomLoaded — reloadError (#8789)', () {
+    test('compile sans reloadError (défaut null)', () {
+      final loaded = WaitingRoomLoaded(entries);
+
+      expect(loaded.reloadError, isNull);
+    });
+
+    test('copyWith(reloadError: ...) conserve entries et fixe reloadError',
+        () {
+      final loaded = WaitingRoomLoaded(entries);
+
+      final withError = loaded.copyWith(reloadError: 'x');
+
+      expect(withError.entries, loaded.entries);
+      expect(withError.reloadError, 'x');
+    });
+
+    test('copyWith(clearReloadError: true) remet reloadError à null', () {
+      final loaded = WaitingRoomLoaded(entries, reloadError: 'x');
+
+      final cleared = loaded.copyWith(clearReloadError: true);
+
+      expect(cleared.reloadError, isNull);
+    });
+
+    test(
+        'deux WaitingRoomLoaded mêmes entries mais reloadError différents '
+        'ne sont pas égaux', () {
+      final a = WaitingRoomLoaded(entries, reloadError: 'x');
+      final b = WaitingRoomLoaded(entries, reloadError: 'y');
+
+      expect(a == b, isFalse);
+    });
+  });
 }

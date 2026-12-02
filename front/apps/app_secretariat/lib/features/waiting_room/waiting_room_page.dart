@@ -104,19 +104,42 @@ class _WaitingRoomBodyState extends State<WaitingRoomBody> {
       child: BlocBuilder<WaitingRoomBloc, WaitingRoomState>(
         builder: (context, state) {
           if (state is WaitingRoomLoaded) {
+            // Échec d'un rechargement de fond (périodique ou manuel) alors
+            // qu'une liste était déjà affichée (#8789) : signalé en ligne,
+            // sans jamais remplacer la liste déjà chargée.
+            final reloadErrorBanner = state.reloadError == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: NubiaInlineError(
+                      key: const Key('waiting_room_reload_error'),
+                      message: state.reloadError!,
+                      onRetry: () => context
+                          .read<WaitingRoomBloc>()
+                          .add(const WaitingRoomLoadRequested()),
+                    ),
+                  );
             final entries = state.entries;
             if (entries.isEmpty) {
-              return const NubiaEmptyState(
-                key: Key('waiting_room_empty'),
-                icon: Icons.people_outline,
-                title: 'Salle d\'attente vide',
-                subtitle: NubiaL10n.noWaitingRoom,
+              return Column(
+                children: [
+                  if (reloadErrorBanner != null) reloadErrorBanner,
+                  const Expanded(
+                    child: NubiaEmptyState(
+                      key: Key('waiting_room_empty'),
+                      icon: Icons.people_outline,
+                      title: 'Salle d\'attente vide',
+                      subtitle: NubiaL10n.noWaitingRoom,
+                    ),
+                  ),
+                ],
               );
             }
             final mostOverdue = _mostOverdueEntry(entries);
             final nextToCall = _nextToCallEntry(entries);
             return Column(
               children: [
+                if (reloadErrorBanner != null) reloadErrorBanner,
                 if (mostOverdue != null)
                   _OverThresholdBanner(
                     entry: mostOverdue,
