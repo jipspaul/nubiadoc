@@ -80,7 +80,7 @@ commentaire de l'issue ; **aucun doublon créé**.
 | ligne | résultat |
 |---|---|
 | X1 praticien ordonnance → patient | **API OK** (création, signature, visibilité patient, brouillon invisible) ; **UI BLOQUÉE** → #8794 |
-| X2 patient commande → pharmacie reçoit | **OK** — `CMD-0787` reçue `status:"received"`, PII minimisée ; tout autre kind de token `403` |
+| X2 patient commande → pharmacie reçoit ; une AUTRE pharmacie ne voit rien | **OK, négatif compris** — `CMD-0787` reçue `status:"received"`, PII minimisée (`patient_display_name:"Marc D."`) ; tout autre kind de token `403`. **Cloisonnement inter-officines prouvé** : la commande `5acf174c-…` de la « Grande Pharmacie de la Part-Dieu » est `404` pour le token de la Pharmacie du Rhône, **absente de sa file de 460 commandes** (qui ne contient qu'**un seul** `pharmacy_id` distinct), alors que le PATIENT — propriétaire légitime — la lit normalement. |
 | X4 patient prend RDV → secrétariat confirme → patient voit « confirmé » | **OK** — `POST /v1/appointments` `201 status:"requested"` ; même créneau redemandé `409 slot_taken` ; `POST /v1/cabinet/appointments/:id/confirm` `200` ; le patient lit `confirmed` |
 | X6 devis → secrétariat → signature patient | **OK** (cf. B1 ci-dessus) |
 | X7 secrétariat demande de stock → pharmacie → état final | **OK** — `sent` → `fulfill` avant `accept` `409` → `accept {note}` `200` → le secrétariat lit `accepted` + `response_note` → `cancel` cabinet après accept `409` → `fulfill` `200` → le secrétariat lit `fulfilled` + `fulfilled_at` |
