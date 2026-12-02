@@ -632,40 +632,32 @@ class _AgendaStats extends StatelessWidget {
     final neutralStyle =
         textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant);
 
-    return Row(
+    // Wrap (plutôt qu'un Row de Flexible) : sous ~390px les trois libellés
+    // n'ont plus la place de s'afficher côte à côte sans être rognés par
+    // l'ellipsis (#8799). Le Wrap les passe à la ligne au besoin, ce qui
+    // garde chaque compteur complet — c'est tout l'objet de #5081.
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
       children: [
-        Flexible(
-          child: Text(
-            '$rdvCount RDV',
-            key: const Key('agenda_stats_rdv'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: neutralStyle,
+        Text(
+          '$rdvCount RDV',
+          key: const Key('agenda_stats_rdv'),
+          style: neutralStyle,
+        ),
+        Text(
+          '$pendingCount à confirmer',
+          key: const Key('agenda_stats_pending'),
+          style: neutralStyle?.copyWith(
+            color: tokens.warningFg,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            '$pendingCount à confirmer',
-            key: const Key('agenda_stats_pending'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: neutralStyle?.copyWith(
-              color: tokens.warningFg,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            '$freeSlotsCount ${pluralize(freeSlotsCount, "créneau", "créneaux")} '
-            '${pluralize(freeSlotsCount, "libre")}',
-            key: const Key('agenda_stats_free'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: neutralStyle,
-          ),
+        Text(
+          '$freeSlotsCount ${pluralize(freeSlotsCount, "créneau", "créneaux")} '
+          '${pluralize(freeSlotsCount, "libre")}',
+          key: const Key('agenda_stats_free'),
+          style: neutralStyle,
         ),
       ],
     );
