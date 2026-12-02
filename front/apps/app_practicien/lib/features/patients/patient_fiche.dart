@@ -32,11 +32,18 @@ class PatientFiche extends StatelessWidget {
   final VoidCallback? onNewQuote;
   final VoidCallback? onStartConsultation;
 
+  /// #8794 — seul point d'entrée vers `/ordonnances/new?patientId=…` que
+  /// #4541 avait ajouté (`btn_create_ordonnance`) vivait dans `_DetailView`
+  /// (`patients_page.dart`), remplacé par cette fiche (#8389) sans être
+  /// reporté.
+  final VoidCallback? onCreatePrescription;
+
   const PatientFiche({
     super.key,
     required this.patient,
     this.onNewQuote,
     this.onStartConsultation,
+    this.onCreatePrescription,
   });
 
   @override
@@ -47,6 +54,7 @@ class PatientFiche extends StatelessWidget {
         patient: patient,
         onNewQuote: onNewQuote,
         onStartConsultation: onStartConsultation,
+        onCreatePrescription: onCreatePrescription,
       ),
     );
   }
@@ -62,11 +70,13 @@ class _PatientFicheScaffold extends StatefulWidget {
   final CabinetPatient patient;
   final VoidCallback? onNewQuote;
   final VoidCallback? onStartConsultation;
+  final VoidCallback? onCreatePrescription;
 
   const _PatientFicheScaffold({
     required this.patient,
     this.onNewQuote,
     this.onStartConsultation,
+    this.onCreatePrescription,
   });
 
   @override
@@ -373,6 +383,16 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                                 variant: NubiaButtonVariant.secondary,
                                 size: NubiaButtonSize.sm,
                                 onPressed: widget.onNewQuote,
+                              ),
+                              const SizedBox(width: 8),
+                              NubiaButton(
+                                key: const Key(
+                                    'patient_fiche_create_prescription_button'),
+                                label: 'Créer une ordonnance',
+                                icon: Icons.medication_outlined,
+                                variant: NubiaButtonVariant.secondary,
+                                size: NubiaButtonSize.sm,
+                                onPressed: widget.onCreatePrescription,
                               ),
                               const SizedBox(width: 8),
                               NubiaButton(
