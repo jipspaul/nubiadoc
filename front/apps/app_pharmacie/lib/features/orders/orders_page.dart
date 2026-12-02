@@ -310,8 +310,10 @@ class _OrdersViewState extends State<OrdersView> {
               _refreshCompleter = null;
             }
             if (state is OrdersLoaded && state.actionError != null) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(state.actionError!)),
+              NubiaSnackbar.show(
+                context: context,
+                message: state.actionError!,
+                variant: NubiaSnackbarVariant.error,
               );
             }
           },
