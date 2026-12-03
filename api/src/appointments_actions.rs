@@ -435,10 +435,17 @@ pub async fn cancel_appointment(
         .await
         .map_err(|_| AppError::Internal)?;
 
+    // Le SELECT de statut est posé sous verrou FOR UPDATE (#8812, même
+    // pattern que cancel_cabinet_appointment_tx/start_consultation/
+    // no_show_appointment, #8735/#8742/#8743) : sans lui, N annulations
+    // concurrentes lisaient toutes un statut annulable, passaient toutes la
+    // garde ci-dessous (évaluée en mémoire sur la valeur lue), et
+    // dupliquaient chacune l'UPDATE, l'audit_log et la notification cabinet.
     let row = sqlx::query(
         "SELECT id, starts_at, status, cabinet_id, slot_id \
-         FROM appointment \
-         WHERE id = $1 AND deleted_at IS NULL",
+         FROM appointment a \
+         WHERE id = $1 AND deleted_at IS NULL \
+         FOR UPDATE OF a",
     )
     .bind(appt_id)
     .fetch_optional(&mut *tx)
