@@ -130,6 +130,7 @@ async fn resolve_context(
         accepts_new: None,
         accepts_new_patients: None,
         available: None,
+        has_saturday_slot: None,
         tiers_payant: None,
         sort: None,
         page: Some(1),
