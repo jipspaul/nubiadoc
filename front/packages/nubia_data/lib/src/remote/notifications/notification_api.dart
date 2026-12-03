@@ -48,11 +48,12 @@ class NotificationApi {
   /// 3 629 notifications).
   ///
   /// [type] : restreint `data` ET `page.total` à une famille (`appointment`/
-  /// `document`/`payment`, cf. `api/src/notifications.rs::type_filter_sql`) —
-  /// même filtre serveur que [count], pour que la puce de facette et la
-  /// liste qu'elle ouvre parlent du même ensemble (#8357, régression de
-  /// #8342 : la puce lisait déjà `count()` côté serveur, la liste restait
-  /// filtrée côté client sur la seule page chargée).
+  /// `document`/`payment`/`other`, cf.
+  /// `api/src/notifications.rs::type_filter_sql`) — même filtre serveur que
+  /// [count], pour que la puce de facette et la liste qu'elle ouvre parlent
+  /// du même ensemble (#8357, régression de #8342 : la puce lisait déjà
+  /// `count()` côté serveur, la liste restait filtrée côté client sur la
+  /// seule page chargée).
   Future<
       ({
         List<NotificationDto> notifications,
@@ -90,7 +91,8 @@ class NotificationApi {
   /// côté client — même correctif que `DocumentApi.count` pour #8318.
   ///
   /// [type] : restreint le compte à cette famille (`appointment`/
-  /// `document`/`payment`, cf. `api/src/notifications.rs::type_filter_sql`).
+  /// `document`/`payment`/`other`, cf.
+  /// `api/src/notifications.rs::type_filter_sql`).
   Future<int> count({required String type}) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/notifications',

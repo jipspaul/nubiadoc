@@ -734,7 +734,7 @@ impl IntoResponse for AppError {
                 StatusCode::BAD_REQUEST,
                 Json(json!({
                     "code": "invalid_type_filter",
-                    "message": "`type` doit être l'une des valeurs : appointment, document, payment.",
+                    "message": "`type` doit être l'une des valeurs : appointment, document, payment, other.",
                 })),
             )
                 .into_response(),

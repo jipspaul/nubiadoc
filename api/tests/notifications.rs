@@ -394,6 +394,30 @@ async fn notifications_page_total_reflects_filter_not_page_size() {
     let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(v["page"]["total"], 2);
 
+    // `?type=other` (#8818) : famille résiduelle (ex. commande pharmacie,
+    // message) — avant ce fix, aucune facette ne l'atteignait et l'API
+    // répondait 400 sur cette valeur.
+    insert_notification(&app_db, user_id, "order_status_changed", "Commande", false).await;
+    insert_notification(&app_db, user_id, "message_received", "Message", false).await;
+
+    let response = app(state.clone())
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/v1/notifications?type=other&limit=1")
+                .header("Authorization", format!("Bearer {}", make_jwt(user_id)))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(v["page"]["total"], 2);
+
     // `?type=appointments` (simple pluriel, hors vocabulaire) → 400
     // invalid_type_filter, pas un 200 avec une page vide (#8724).
     let response = app(state)

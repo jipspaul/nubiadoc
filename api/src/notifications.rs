@@ -20,21 +20,21 @@ pub struct ListNotificationsQuery {
     pub limit: Option<i64>,
     pub cursor: Option<String>,
     pub unread_only: Option<bool>,
-    /// Famille de notification (#8342) — mêmes 3 valeurs que les puces de
-    /// facette de l'écran Notifications patient (`appointment`/`document`/
-    /// `payment`), cf. `VALID_NOTIFICATION_TYPES`/`type_filter_sql`. Restreint
-    /// `data` ET `page.total` à cette famille ; une valeur hors de ces 3 →
-    /// `400 invalid_type_filter` (#8724), même convention que
-    /// `VALID_CATEGORIES` (`documents.rs`).
+    /// Famille de notification (#8342, #8818) — mêmes 4 valeurs que les
+    /// puces de facette de l'écran Notifications patient (`appointment`/
+    /// `document`/`payment`/`other`), cf. `VALID_NOTIFICATION_TYPES`/
+    /// `type_filter_sql`. Restreint `data` ET `page.total` à cette famille ;
+    /// une valeur hors de ces 4 → `400 invalid_type_filter` (#8724), même
+    /// convention que `VALID_CATEGORIES` (`documents.rs`).
     #[serde(rename = "type")]
     pub r#type: Option<String>,
 }
 
-/// Vocabulaire fermé de `?type=` (#8342/#8724) — mêmes 3 familles exposées
-/// par les puces de facette de l'écran Notifications patient. Validée en
-/// amont de la requête, même convention que `documents::VALID_CATEGORIES`
-/// (#8635).
-const VALID_NOTIFICATION_TYPES: [&str; 3] = ["appointment", "document", "payment"];
+/// Vocabulaire fermé de `?type=` (#8342/#8724/#8818) — mêmes 4 familles
+/// exposées par les puces de facette de l'écran Notifications patient.
+/// Validée en amont de la requête, même convention que
+/// `documents::VALID_CATEGORIES` (#8635).
+const VALID_NOTIFICATION_TYPES: [&str; 4] = ["appointment", "document", "payment", "other"];
 
 /// Traduit une famille de notification (`?type=`, #8342) en clause SQL sur
 /// `n.kind` — même règle de préfixe que `NotificationDto._parseType`
@@ -42,25 +42,28 @@ const VALID_NOTIFICATION_TYPES: [&str; 3] = ["appointment", "document", "payment
 /// deux endroits qui doivent rester synchronisés, déjà le cas pour
 /// `derive_deep_link` ci-dessus. `starts_with` plutôt que `LIKE` : pas de
 /// wildcard `_`/`%` à échapper dans les préfixes (`waiting_room`, `rdv_`…).
+/// `other` (#8818) : couvre à la fois `NotificationType.message` et
+/// `NotificationType.other` côté front (puce « Autres ») — tout ce qui n'est
+/// ni un rendez-vous, ni un document, ni un paiement, dont les 730
+/// `order_status_changed` (code de retrait pharmacie) qui, avant ce fix,
+/// n'étaient atteignables par aucune facette.
 /// Panique si `type_` n'est pas dans `VALID_NOTIFICATION_TYPES` — l'appelant
-/// doit valider en amont (#8724, cf. `list_notifications`) ; `message`/`other`
-/// ne sont pas câblées (aucune puce de facette ne les utilise).
+/// doit valider en amont (#8724, cf. `list_notifications`).
 fn type_filter_sql(type_: &str) -> String {
+    let appointment = "(starts_with(n.kind, 'appointment') OR starts_with(n.kind, 'visit') \
+         OR starts_with(n.kind, 'waiting_room') OR starts_with(n.kind, 'waiting_list') \
+         OR starts_with(n.kind, 'rdv_') OR starts_with(n.kind, 'recall_'))";
+    let document = "(starts_with(n.kind, 'document') OR starts_with(n.kind, 'lab_work'))";
+    let payment = "(starts_with(n.kind, 'payment') OR starts_with(n.kind, 'quote') \
+         OR n.kind = 'unpaid_invoice' OR starts_with(n.kind, 'invoice') \
+         OR starts_with(n.kind, 'pharmacy_quote'))";
     match type_ {
-        "appointment" => {
-            "(starts_with(n.kind, 'appointment') OR starts_with(n.kind, 'visit') \
-             OR starts_with(n.kind, 'waiting_room') OR starts_with(n.kind, 'waiting_list') \
-             OR starts_with(n.kind, 'rdv_') OR starts_with(n.kind, 'recall_'))"
-        }
-        "document" => "(starts_with(n.kind, 'document') OR starts_with(n.kind, 'lab_work'))",
-        "payment" => {
-            "(starts_with(n.kind, 'payment') OR starts_with(n.kind, 'quote') \
-             OR n.kind = 'unpaid_invoice' OR starts_with(n.kind, 'invoice') \
-             OR starts_with(n.kind, 'pharmacy_quote'))"
-        }
+        "appointment" => appointment.to_string(),
+        "document" => document.to_string(),
+        "payment" => payment.to_string(),
+        "other" => format!("(NOT {appointment} AND NOT {document} AND NOT {payment})"),
         _ => unreachable!("params.type validé contre VALID_NOTIFICATION_TYPES plus haut"),
     }
-    .to_string()
 }
 
 /// Une notification in-app.
@@ -306,7 +309,7 @@ pub async fn list_notifications(
     };
     let unread_only = params.unread_only.unwrap_or(false);
 
-    // `?type=` (#8342) : valeur hors des 3 familles connues → `400
+    // `?type=` (#8342) : valeur hors des 4 familles connues → `400
     // invalid_type_filter` (#8724), même convention que `?category=`
     // (documents.rs, #8635) — avant ce fix, `type_filter_sql` retombait sur
     // `None` et l'appelant l'interprétait comme « aucune ligne ne matche ».

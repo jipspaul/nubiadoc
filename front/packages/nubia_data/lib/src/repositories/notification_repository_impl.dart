@@ -89,13 +89,16 @@ class NotificationRepositoryImpl implements NotificationRepository {
     }
   }
 
-  /// Familles interrogées par [typeCounts] — les 3 seules utilisées par les
-  /// puces de facette de l'écran Notifications (#8342) ; `message`/`other`
-  /// n'ont pas de puce dédiée, inutile de les compter côté serveur.
+  /// Familles interrogées par [typeCounts] — les 4 utilisées par les puces
+  /// de facette de l'écran Notifications (#8342/#8818). `NotificationType
+  /// .message` n'a pas de puce dédiée : elle partage la puce « Autres »
+  /// avec `NotificationType.other` (cf. `notifications_page.dart`
+  /// `_facetLabel`), d'où un seul code API (`other`) pour les deux.
   static const _typeApiCodes = <(String, NotificationType)>[
     ('appointment', NotificationType.appointment),
     ('document', NotificationType.document),
     ('payment', NotificationType.payment),
+    ('other', NotificationType.other),
   ];
 
   /// Traduit une famille domaine vers le code `?type=` attendu par

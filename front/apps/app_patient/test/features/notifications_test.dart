@@ -743,8 +743,8 @@ void main() {
         ];
 
     testWidgets(
-        'affiche les 4 facettes avec leur compteur serveur (#8342 — pas '
-        'la seule page chargée)', (tester) async {
+        'affiche les 5 facettes avec leur compteur serveur (#8342/#8818 — '
+        'pas la seule page chargée)', (tester) async {
       final bloc = MockNotificationsBloc();
       // Une seule page chargée (6 notifications) mais une boîte de 3 659
       // réparties sur plusieurs familles (vérité serveur de la repro
@@ -757,6 +757,9 @@ void main() {
           NotificationType.appointment: 1589,
           NotificationType.document: 24,
           NotificationType.payment: 810,
+          // #8818 : famille résiduelle (message + commande pharmacie),
+          // atteignable par la puce « Autres ».
+          NotificationType.other: 1236,
         },
       ));
 
@@ -768,6 +771,7 @@ void main() {
           find.byKey(const Key('notif_filter_appointment')), findsOneWidget);
       expect(find.byKey(const Key('notif_filter_document')), findsOneWidget);
       expect(find.byKey(const Key('notif_filter_payment')), findsOneWidget);
+      expect(find.byKey(const Key('notif_filter_other')), findsOneWidget);
 
       expect(
         find.descendant(
@@ -794,6 +798,13 @@ void main() {
         find.descendant(
           of: find.byKey(const Key('notif_filter_payment')),
           matching: find.text('810'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('notif_filter_other')),
+          matching: find.text('1236'),
         ),
         findsOneWidget,
       );
