@@ -532,6 +532,116 @@ async fn cabinet_quotes_get_invalid_status_filter_returns_400() {
         .ok();
 }
 
+// ── Test (#8830) : `per_page`/`perPage`/`pageSize` refusés comme `page` ──────
+//
+// #8816/#8822 n'avaient posé la garde 4 branches que sur
+// `/cabinet/appointments` : ici, seul `?page` était rejeté, les trois autres
+// variantes renvoyaient silencieusement la liste entière.
+
+#[tokio::test]
+async fn cabinet_quotes_get_per_page_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+
+    let user_id = Uuid::new_v4();
+    let cabinet_id = Uuid::new_v4();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'pro')",
+    )
+    .bind(user_id)
+    .bind(format!("cq-get-perpage+{}@nubia.test", user_id))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO cabinet (id, raison_sociale, specialite) VALUES ($1, $2, 'dentaire')",
+        )
+        .bind(cabinet_id)
+        .bind(format!("Cabinet CQ PerPage {}", cabinet_id))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    for (query, expected_param) in [
+        ("per_page=2", "per_page"),
+        ("perPage=2", "perPage"),
+        ("pageSize=2", "pageSize"),
+    ] {
+        let state = AppState {
+            db: app_pool().await,
+            jwt_secret: JWT_SECRET.to_string(),
+            mailer: Arc::new(StubMailer),
+        };
+
+        let response = app(state)
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(format!("/v1/cabinet/quotes?{query}"))
+                    .header(
+                        "Authorization",
+                        format!(
+                            "Bearer {}",
+                            make_pro_jwt(user_id, cabinet_id, "practitioner")
+                        ),
+                    )
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "query: {query}");
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(v["code"], "unsupported_pagination_param", "query: {query}");
+        assert!(
+            v["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            v["message"]
+        );
+    }
+
+    // Cleanup
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .ok();
+        sqlx::query("DELETE FROM cabinet WHERE id = $1")
+            .bind(cabinet_id)
+            .execute(&mut *tx)
+            .await
+            .ok();
+        tx.commit().await.ok();
+    }
+    sqlx::query("DELETE FROM app_user WHERE id = $1")
+        .bind(user_id)
+        .execute(&db)
+        .await
+        .ok();
+}
+
 /// #5597 : `expires_at = sent_at + 30 jours` pour un devis `sent` avec
 /// `sent_at` renseigné ; `null` pour un devis `draft` (jamais envoyé, pas de
 /// `sent_at`) — alimente la carte/badge « Devis qui expirent » côté front

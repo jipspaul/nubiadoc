@@ -338,6 +338,16 @@ pub struct ListCabinetQuotesQuery {
     /// Capté uniquement pour rejeter explicitement `?page` (non supporté ici :
     /// pagination via `limit`/`offset`). Avant #3521 : ignoré silencieusement.
     pub page: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?per_page` (#8830 : la
+    /// garde #8816/#8822 n'avait été posée que sur
+    /// `scheduling::CabinetAppointmentsQuery`, laissant cet endpoint renvoyer
+    /// silencieusement la liste entière).
+    pub per_page: Option<String>,
+    /// Idem pour les variantes `?perPage` et `?pageSize` (#8830).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
     /// `?overdue=true` (#4130) : ne garde que les devis `signed` dont le
     /// solde restant dû est positif ET sans activité de paiement récente
     /// (voir `OVERDUE_THRESHOLD_DAYS`). Implique `status = 'signed'` même si
@@ -419,6 +429,9 @@ pub(crate) const VALID_QUOTE_STATUSES: [&str; 5] =
 ///
 /// Token pro requis (secretary, practitioner, admin, manager). `cabinet_id`
 /// extrait du JWT, RLS scopée via `app.current_cabinet_id` (fail-closed).
+/// `?page`/`?per_page`/`?perPage`/`?pageSize` sont refusés explicitement
+/// (`400 unsupported_pagination_param`, #8830 : seul `?page` était rejeté,
+/// les trois autres variantes renvoyaient silencieusement la liste entière).
 /// Filtre optionnel `?status=`, doit être une valeur de `VALID_QUOTE_STATUSES`
 /// sinon `400 invalid_status_filter` (#4066 : avant, une valeur hors énum
 /// (ex. `pending`/`paid`, boutons factices côté web-console) passait telle
@@ -444,6 +457,15 @@ pub async fn list_cabinet_quotes(
 ) -> Result<Json<Vec<CabinetQuoteItem>>, AppError> {
     if params.page.is_some() {
         return Err(AppError::UnsupportedPageParam("page"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize"));
     }
     if let Some(ref status) = params.status {
         if !VALID_QUOTE_STATUSES.contains(&status.as_str()) {

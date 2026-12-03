@@ -3543,6 +3543,15 @@ pub struct ListSlotsQuery {
     /// cet endpoint pagine via `limit`/`offset`). Avant #3521 le param était
     /// désérialisé dans le néant et ignoré silencieusement.
     pub page: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?per_page` (#8830 : la
+    /// garde #8816/#8822 n'avait été posée que sur `CabinetAppointmentsQuery`,
+    /// laissant cet endpoint renvoyer silencieusement la liste entière).
+    pub per_page: Option<String>,
+    /// Idem pour les variantes `?perPage` et `?pageSize` (#8830).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
 }
 
 /// `GET /v1/cabinet/slots` — liste les créneaux réservables du cabinet (§13).
@@ -3555,6 +3564,9 @@ pub struct ListSlotsQuery {
 /// Tri `starts_at, id` : `id` sert de départageur pour garantir un ordre
 /// total (#8669 : sans lui, la pagination offset doublonne/oublie des
 /// créneaux ex æquo sur `starts_at`).
+/// `?page`/`?per_page`/`?perPage`/`?pageSize` sont refusés explicitement
+/// (`400 unsupported_pagination_param`, #8830 : seul `?page` était rejeté,
+/// les trois autres variantes renvoyaient silencieusement la liste entière).
 pub async fn list_cabinet_slots(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -3562,6 +3574,15 @@ pub async fn list_cabinet_slots(
 ) -> Result<Json<Vec<CabinetSlotListItem>>, AppError> {
     if params.page.is_some() {
         return Err(AppError::UnsupportedPageParam("page"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize"));
     }
     let from: Option<chrono::DateTime<chrono::Utc>> = params
         .from
