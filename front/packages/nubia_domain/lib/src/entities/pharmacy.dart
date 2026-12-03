@@ -63,8 +63,43 @@ class Pharmacy extends Equatable {
         }
       }
     }
-    return const PharmacyOpeningStatus(isOpen: false, label: 'Fermé');
+    return PharmacyOpeningStatus(isOpen: false, label: _closedLabel(now, hours));
   }
+
+  /// Libellé informatif de la ligne de gauche quand la pharmacie est fermée
+  /// (#8835) — « Ouvre à 9h00 » si elle rouvre plus tard le même jour, sinon
+  /// « Ouvre demain/jour à 9h00 » d'après la prochaine plage connue.
+  /// Retombe sur « Fermé » si aucun horaire n'est exploitable.
+  static String _closedLabel(DateTime now, Map<String, String> hours) {
+    final todayRange = hours[_dayKeys[now.weekday - 1]];
+    if (todayRange != null) {
+      final parts = todayRange.split('-');
+      final open = parts.length == 2 ? _minutesOf(parts[0]) : null;
+      if (open != null && now.hour * 60 + now.minute < open) {
+        return "Ouvre à ${_frenchHour(parts[0])}";
+      }
+    }
+    for (var offset = 1; offset <= 7; offset++) {
+      final dayKey = _dayKeys[(now.weekday - 1 + offset) % 7];
+      final range = hours[dayKey];
+      if (range == null) continue;
+      final parts = range.split('-');
+      if (parts.length != 2) continue;
+      final day = offset == 1 ? 'demain' : _dayNameFr[dayKey]!;
+      return "Ouvre $day à ${_frenchHour(parts[0])}";
+    }
+    return 'Fermé';
+  }
+
+  static const _dayNameFr = {
+    'lun': 'lundi',
+    'mar': 'mardi',
+    'mer': 'mercredi',
+    'jeu': 'jeudi',
+    'ven': 'vendredi',
+    'sam': 'samedi',
+    'dim': 'dimanche',
+  };
 
   static int? _minutesOf(String hhmm) {
     final parts = hhmm.split(':');
