@@ -4394,3 +4394,14 @@ datée ✔ · timeline de commande patient qui avance aux transitions pharmacie 
 avec lignes d'ordonnance et comparaison commande↔token ✔. *(Seule « consultation au fauteuil /
 encart Actes de la séance » n'a pas pu être jouée : ouvrir une consultation exige un RDV dans la
 fenêtre `starts_at ± …`, cf. X5 — raison de jeu de données.)*
+
+### Quatrième tranche R196 — 2 écrans de plus (**total : 14 comparés, 13 conformes, 1 divergent corrigé en cours de ronde**)
+
+| app | écran/route | maquette | verdict | divergences | last_check ISO |
+|---|---|---|---|---|---|
+| patient | `/` Accueil (390×844) | `Patient Accueil v2.html` | **conforme (structure)** | Toutes les zones de la maquette, dans l'ordre : salutation datée (« Bonjour Marc Dubois · Jeudi 3 décembre »), **carte héros du prochain RDV** avec `Itinéraire` + `Préparer`, bloc « **À faire · 2** » (`Devis à signer`, `Reste à charge`), « **Accès rapide** » (`Mes ordonnances 534 actives`, `Mes documents 975 fichiers`, `Ma pharmacie Pharmacie du Rhône`, `Mes proches 67 comptes liés`, `Soins à domicile`, `Documents récents`), carte « **Mon suivi** · Plan de traitement 0/1 étape », barre d'onglets à 5 entrées. 25 contrôles, 0 erreur. *(Les montants énormes — « Reste à charge 86 044 870,94 € » — sont la somme réelle de 195 rondes de devis de test : donnée exacte, pas un défaut d'affichage.)* | 2026-12-03T01:46:00Z |
+| secretariat | `/stock` Demandes de stock (1280×800) | `Secretariat Stock v2.html` | **conforme (rendu + mécanique), surensemble de la maquette** | Bandeau des **4 métriques** prescrites (`28 en attente de réponse · 71 acceptées, à recevoir · 2 honorées ce mois · 3 pharmacies partenaires`), colonnes **exactement** `Demande · Pharmacie destinataire · Articles · Statut · Réponse · Action`, `Nouvelle demande`, recherche « Article, pharmacie… », `Actualiser`, `Inventaire`. **Mécanique : une action DIFFÉRENTE par statut, comme la maquette le prescrit** — `Relancer` sur une Envoyée, `Réceptionner` sur une Acceptée, et en plus `Renouveler` sur une Honorée, `Réorienter` sur une Refusée, `Voir` sur une Annulée. Facettes chiffrées : la maquette en montre 4, le live en rend **5** (`Annulées 62` en plus) — **surensemble, pas divergence**. 235 nœuds. **Bonus cross-app** : les trois demandes `QA196` créées à l'API pendant la ronde apparaissent dans CETTE table avec leurs statuts réels (`Refusée`, `Annulée`, `Honorée`) — **X7 vérifiée aussi dans l'UI du secrétariat**, pas seulement à l'API. | 2026-12-03T01:58:00Z |
+
+**Bilan R196 définitif : 14 écrans comparés à LEUR maquette, 13 conformes, 1 divergent (#8808) —
+et #8808 a été corrigé, mergé ET re-vérifié déployé avant la clôture** (les 4 montants de la carte
+rendent désormais `60,00 €` / `0,00 €` / `0,00 €` / `60,00 €`, un seul format). **Quota ≥ 5 dépassé ×2,8.**
