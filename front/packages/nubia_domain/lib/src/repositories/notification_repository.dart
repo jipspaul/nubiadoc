@@ -33,9 +33,9 @@ abstract class NotificationRepository {
   /// cf. #8323).
   ///
   /// [type] : restreint `data` ET [PagedNotifications.total] à une famille
-  /// ([NotificationType.appointment]/[document]/[payment]) — #8357 : la puce
-  /// de facette qui annonce ce total doit ouvrir la MÊME liste, pas le
-  /// filtre côté client de la seule page déjà chargée (#8323).
+  /// ([NotificationType.appointment]/[document]/[payment]/[other]) — #8357 :
+  /// la puce de facette qui annonce ce total doit ouvrir la MÊME liste, pas
+  /// le filtre côté client de la seule page déjà chargée (#8323).
   Future<Either<Failure, PagedNotifications>> getPage({
     int limit = 20,
     String? cursor,
@@ -49,7 +49,7 @@ abstract class NotificationRepository {
   Future<Either<Failure, int>> getUnreadCount();
 
   /// Comptes par famille ([NotificationType.appointment]/[document]/
-  /// [payment]) sur la boîte ENTIÈRE, à coût borné (une requête par
+  /// [payment]/[other]) sur la boîte ENTIÈRE, à coût borné (une requête par
   /// famille, `limit: 1`) — #8342 : les puces de facette de l'écran
   /// Notifications ne doivent pas dépendre des notifications déjà chargées
   /// en mémoire (une page, #8323), mais du volume réel par famille côté

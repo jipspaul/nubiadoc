@@ -158,6 +158,7 @@ class _NotificationsContentState extends State<_NotificationsContent> {
     ('Rendez-vous', NotificationType.appointment),
     ('Documents', NotificationType.document),
     ('Paiements', NotificationType.payment),
+    ('Autres', NotificationType.other),
   ];
 
   @override
