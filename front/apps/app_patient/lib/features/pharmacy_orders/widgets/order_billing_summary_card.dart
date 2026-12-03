@@ -93,7 +93,7 @@ class _AmountRow extends StatelessWidget {
           ),
         ),
         Text(
-          formatQuoteCents(amountCents),
+          formatQuoteCents(amountCents, alwaysShowDecimals: true),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: valueColor ?? cs.onSurface,
             fontWeight: FontWeight.w600,
