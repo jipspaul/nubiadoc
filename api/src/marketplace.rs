@@ -485,16 +485,45 @@ fn available_time_clause(available: Option<&str>) -> &'static str {
     }
 }
 
-/// Fragment SQL de `?has_saturday_slot=` (#8810), alias de `available=saturday`
-/// réservé au cas où `available` n'est pas fourni (priorité à `available` —
-/// voir l'appelant). `=true` réutilise exactement le bras `saturday` de
-/// `available_time_clause` ci-dessus ; `=false` en est la négation.
+/// Fragment SQL de `?has_saturday_slot=true` (#8810), alias de
+/// `available=saturday` réservé au cas où `available` n'est pas fourni
+/// (priorité à `available` — voir l'appelant). Réutilise exactement le bras
+/// `saturday` de `available_time_clause` ci-dessus. `=false` ne passe PAS par
+/// ici : voir `saturday_slot_absent_clause` ci-dessous (#8814).
 fn saturday_slot_clause(has_saturday_slot: Option<bool>) -> &'static str {
     match has_saturday_slot {
         Some(true) => " AND EXTRACT(DOW FROM sl.starts_at) = 6",
-        Some(false) => " AND EXTRACT(DOW FROM sl.starts_at) != 6",
-        None => "",
+        _ => "",
     }
+}
+
+/// Clause complète de `?has_saturday_slot=false` (#8814 — correctif de #8810
+/// incomplet). `=false` doit être l'exacte négation du champ de réponse
+/// `has_saturday_slot` (`EXISTS(… EXTRACT(DOW FROM sl.starts_at) = 6 …)`, voir
+/// le SELECT de `search_providers` plus bas), donc `NOT EXISTS(… DOW = 6 …)`.
+/// L'ancien code poussait la négation SOUS le `EXISTS` (`EXTRACT(DOW…) != 6`
+/// greffé sur un filtre par LIGNE de créneau) : ça calcule « a au moins un
+/// créneau non-samedi », qui n'est pas le complément de « a un créneau
+/// samedi » — un praticien avec 161 créneaux non-samedi et 1 samedi matchait
+/// les deux bras (faux positif sur `=false`), et un praticien sans AUCUN
+/// créneau ne matchait ni l'un ni l'autre (faux négatif sur `=false`).
+/// Alias dédié `sl2` (plutôt que les constantes `*_EXCLUSION_CLAUSE`, qui
+/// codent en dur l'alias `sl`) : `provider_id_expr` doit pouvoir corréler sur
+/// un `sl.provider_id` déjà pris par la requête englobante (`search_slots`)
+/// sans que l'alias interne ne le masque.
+fn saturday_slot_absent_clause(provider_id_expr: &str) -> String {
+    format!(
+        " AND NOT EXISTS ( \
+            SELECT 1 FROM availability_slot sl2 \
+            WHERE sl2.provider_id = {provider_id_expr} \
+                AND (sl2.status = 'open' OR (sl2.status = 'held' AND slot_hold_expired(sl2.id))) \
+                AND sl2.deleted_at IS NULL AND sl2.online_booking = true \
+                AND sl2.starts_at > now() AND EXTRACT(DOW FROM sl2.starts_at) = 6 \
+                AND NOT provider_unavailable_at(sl2.provider_id, sl2.starts_at, sl2.ends_at) \
+                AND NOT provider_on_leave_at(sl2.provider_id, sl2.starts_at, sl2.ends_at) \
+                AND NOT practitioner_has_active_appointment_at(sl2.practitioner_id, sl2.starts_at, sl2.ends_at) \
+        )"
+    )
 }
 
 /// Fragment SQL exclurant les créneaux (`sl`, alias `availability_slot`) qui
@@ -1007,11 +1036,16 @@ pub async fn search_slots(
         })
         .filter(|v| !v.is_empty());
 
-    let available_clause = if params.available.is_some() {
-        available_time_clause(params.available.as_deref())
-    } else {
-        saturday_slot_clause(params.has_saturday_slot)
-    };
+    // #8814 : `=false` ne peut pas être un filtre par LIGNE de créneau (ce
+    // JOIN en voit une par créneau) — voir `saturday_slot_absent_clause`.
+    let available_clause: String =
+        if params.has_saturday_slot == Some(false) && params.available.is_none() {
+            saturday_slot_absent_clause("sl.provider_id")
+        } else if params.available.is_some() {
+            available_time_clause(params.available.as_deref()).to_string()
+        } else {
+            saturday_slot_clause(params.has_saturday_slot).to_string()
+        };
 
     // provider_id/date (#3885) : acceptés par la query string mais jusque-là
     // jamais appliqués au SQL (aucune colonne de filtre correspondante) —
@@ -1412,21 +1446,30 @@ pub async fn search_providers(
     };
 
     // Available filter — hardcoded constants, never user data
-    let available_time = if params.available.is_some() {
-        available_time_clause(params.available.as_deref())
+    // #8814 : `=false` ne peut pas être exprimé en poussant la négation dans
+    // `available_time` (greffée SOUS le `EXISTS` ci-dessous, ça calcule « a
+    // un créneau non-samedi » au lieu de « n'a pas de créneau samedi ») —
+    // voir `saturday_slot_absent_clause`.
+    let available_clause = if params.has_saturday_slot == Some(false) && params.available.is_none()
+    {
+        saturday_slot_absent_clause("p.id")
     } else {
-        saturday_slot_clause(params.has_saturday_slot)
-    };
-    let available_clause = if available_time.is_empty() {
-        String::new()
-    } else {
-        format!(
-            " AND EXISTS (\
-              SELECT 1 FROM availability_slot sl \
-              WHERE sl.provider_id = p.id AND {SLOT_BOOKABLE_CLAUSE} \
-              AND sl.deleted_at IS NULL AND sl.online_booking = true{available_time} \
-              {UNAVAILABILITY_EXCLUSION_CLAUSE}{LEAVE_EXCLUSION_CLAUSE}{APPOINTMENT_OVERLAP_EXCLUSION_CLAUSE})"
-        )
+        let available_time = if params.available.is_some() {
+            available_time_clause(params.available.as_deref())
+        } else {
+            saturday_slot_clause(params.has_saturday_slot)
+        };
+        if available_time.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND EXISTS (\
+                  SELECT 1 FROM availability_slot sl \
+                  WHERE sl.provider_id = p.id AND {SLOT_BOOKABLE_CLAUSE} \
+                  AND sl.deleted_at IS NULL AND sl.online_booking = true{available_time} \
+                  {UNAVAILABILITY_EXCLUSION_CLAUSE}{LEAVE_EXCLUSION_CLAUSE}{APPOINTMENT_OVERLAP_EXCLUSION_CLAUSE})"
+            )
+        }
     };
 
     // $1=near_lat  $2=near_lng  $3=radius_m  $4=q  $5=specialty_id
