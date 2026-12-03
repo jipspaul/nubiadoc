@@ -712,8 +712,11 @@ pub async fn accept_stock_request(
     // #8825 : octet NUL non filtré → échoue au bind() Postgres, masqué en 500
     // (même défaut que #4600/#4727/#8155/#8773), et pré-empte même le 404
     // puisque le bind a lieu avant la distinction 404/409 dans stock_response.
+    // #8831 : #8825 bornait le NUL mais pas la longueur, contrairement à la
+    // note côté demande (`MAX_STOCK_ITEM_NOTE_LEN`, même colonne de sortie).
     if let Some(note) = note {
         crate::text_validation::reject_nul_byte(note)?;
+        crate::text_validation::validate_max_len(note, MAX_STOCK_ITEM_NOTE_LEN)?;
     }
     let request = stock_response(
         &state,
@@ -746,7 +749,10 @@ pub async fn reject_stock_request(
     // #8825 : octet NUL non filtré → échoue au bind() Postgres, masqué en 500
     // (même défaut que #4600/#4727/#8155/#8773), et pré-empte même le 404
     // puisque le bind a lieu avant la distinction 404/409 dans stock_response.
+    // #8831 : #8825 bornait le NUL mais pas la longueur, contrairement à la
+    // note côté demande (`MAX_STOCK_ITEM_NOTE_LEN`, même colonne de sortie).
     crate::text_validation::reject_nul_byte(note)?;
+    crate::text_validation::validate_max_len(note, MAX_STOCK_ITEM_NOTE_LEN)?;
     let request = stock_response(
         &state,
         &hub,
