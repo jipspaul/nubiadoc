@@ -13706,3 +13706,24 @@ autre carte est **inatteignable**, ce qui rend le correctif #8803 invisible pour
   `422 start_at_not_future` sous 5 min de préavis). `/cabinet/waiting-room` rend **0 patient**, ce qui
   est **exact**. **À rejouer en début de ronde, quand un créneau du jour est encore proche.**
 - **X6 (plan de traitement / devis signé par le patient)** : budget épuisé.
+
+### Correctifs de CETTE ronde, re-vérifiés EN LIVE avant la clôture
+
+**Les DEUX findings ont été corrigés et mergés pendant la ronde, et les deux correctifs tiennent.**
+
+| issue | correctif mergé | vérification live |
+|---|---|---|
+| #8804 | `c2c7ff5d6` (PR #8805) → le `floatingActionButton` du `Scaffold` de la route `mesRdv` est remplacé par un `Column[Expanded(MesRdvPage), SafeArea(Padding(bouton))]` : l'action **quitte le flottant pour une zone basse qui occupe un vrai espace de layout**, hors de la zone de défilement (même patron que « Mes proches » #6652) | **CONFIRMÉ aux 2 viewports.** À 1280×800, **aucun chevauchement en 14 pas de défilement** (avant : recouvrement de 83 % dès l'offset 0). À 390×844, le bouton est désormais une **barre pleine largeur** `16,716 358x36` (avant : FAB `142,692 232x56`) **en dehors** de la zone de liste : la liste est clippée à y ≈ 704, et le pixel en (338,730) vaut `rgb(4,120,87)` — le vert du bouton — avec **fond nu en y 698-714** (aucune carte peinte). |
+| #8806 | `f84b3fca3` (PR #8807) → le `Positioned(FloatingActionButton.extended)` du `Stack` est sorti du flottant ; le padding bas de la liste repasse de 88 à 16 px, la place du bouton étant désormais **réservée par le layout** | **CONFIRMÉ.** Le bouton est une barre `16,716 358x36` ; pixel en (342,733) = `rgb(4,120,87)`, fond nu en y 697-713. Le `Télécharger` d'une ligne **visible** fonctionne (`GET /documents/:id/download` + `DOWNLOAD …pdf`). |
+
+> ⚠️ **PIÈGE DE HARNAIS NOUVEAU — à ne pas transformer en faux positif la prochaine fois.**
+> Après ces correctifs, le détecteur de recouvrement **signale toujours** un chevauchement à 390 px
+> (`"Plus d'actions"` 318,710 / `"Télécharger"` 322,713 sous la barre 16,716) et le clic part bien à
+> la barre. **Ce n'est PAS une régression** : Flutter web **continue d'émettre des nœuds
+> `flt-semantics` pour les enfants juste en dehors du clip de défilement**, avec un rect périmé. Rien
+> n'est peint à cet endroit — c'est la **lecture du pixel** qui tranche (`rgb(4,120,87)` = la barre ;
+> fond nu au-dessus). **Le détecteur doit croiser la géométrie avec une preuve de visibilité** : si le
+> pixel au centre de la « victime » est de la couleur du « voleur » et que la bande juste au-dessus
+> est vide, le nœud est clippé et il n'y a pas de vol de clic. Les deux findings d'origine, eux,
+> avaient un voleur **à l'intérieur** de la zone de liste et une carte **réellement peinte**
+> (contrôle positif : le menu s'ouvrait sur la carte voisine, au même offset de défilement).
