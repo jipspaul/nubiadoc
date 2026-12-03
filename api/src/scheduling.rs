@@ -1531,6 +1531,16 @@ pub struct CabinetAppointmentsQuery {
     /// front (`CabinetAppointmentsApi.list`) envoyait `?page=1` à chaque appel,
     /// silencieusement ignoré.
     pub page: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?per_page` (#8816 : la
+    /// garde #7223 ne couvrait que `page`, laissant `per_page` — le nom de
+    /// taille de page honoré par `/v1/search/providers` dans la même API —
+    /// silencieusement jeté, avec la liste entière renvoyée en retour).
+    pub per_page: Option<String>,
+    /// Idem pour les variantes `?perPage` et `?pageSize` (#8816).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
 }
 
 /// Valeurs valides de `appointment.status` (CHECK, migration 0005). Même
@@ -1590,12 +1600,20 @@ pub struct CabinetAppointmentsResponse {
 /// refusé explicitement (`400 unsupported_pagination_param`, #7223 : sans borne,
 /// cet endpoint renvoyait tous les RDV du cabinet — 991 lignes/367 Ko par appel
 /// sur le cabinet de démo, et le `?page` envoyé par le front était jeté).
+/// `?per_page`/`?perPage`/`?pageSize` sont refusés de la même façon (#8816 :
+/// `per_page` est honoré par `/v1/search/providers` dans la même API, donc un
+/// appelant qui le réutilise ici se retrouvait avec la liste entière jetée en
+/// silence plutôt qu'un signal explicite).
 pub async fn get_cabinet_appointments(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
     Query(params): Query<CabinetAppointmentsQuery>,
 ) -> Result<Json<CabinetAppointmentsResponse>, AppError> {
-    if params.page.is_some() {
+    if params.page.is_some()
+        || params.per_page.is_some()
+        || params.per_page_camel.is_some()
+        || params.page_size.is_some()
+    {
         return Err(AppError::UnsupportedPageParam);
     }
     // #4420 : symétrique à list_cabinet_quotes — un status hors énum doit

@@ -311,6 +311,63 @@ async fn list_appointments_invalid_status_filter_returns_400() {
     .await;
 }
 
+// ── Test (#8816) : `per_page`/`perPage`/`pageSize` refusés comme `page` ───────
+//
+// La garde #7223 rejetait `?page` mais laissait passer `per_page` (honoré par
+// `/v1/search/providers` dans la même API) : silencieusement jeté, il
+// renvoyait la liste entière au lieu de la page demandée.
+
+#[tokio::test]
+async fn list_appointments_per_page_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let seed_db = seed_pool().await;
+    let (cabinet_id, prac_id, prac_user_id, sec_user_id, appt_id) =
+        insert_fixture(&seed_db, "confirmed").await;
+
+    for query in ["per_page=5", "perPage=5", "pageSize=5"] {
+        let state = AppState {
+            db: app_pool().await,
+            jwt_secret: JWT_SECRET.to_string(),
+            mailer: std::sync::Arc::new(StubMailer),
+        };
+
+        let response = app(state)
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(format!("/v1/cabinet/appointments?{query}"))
+                    .header(
+                        "Authorization",
+                        format!("Bearer {}", make_secretary_token(sec_user_id, cabinet_id)),
+                    )
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "query: {query}");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["code"], "unsupported_pagination_param", "query: {query}");
+    }
+
+    cleanup_fixture(
+        &seed_pool().await,
+        &app_pool().await,
+        cabinet_id,
+        prac_id,
+        prac_user_id,
+        sec_user_id,
+        appt_id,
+    )
+    .await;
+}
+
 // ── Test (#8180) : `from_date` exclut l'historique, inclut l'actionnable ──────
 //
 // Avant #8180, l'écran secrétariat n'envoyait ni `date` ni `limit`/`offset`
