@@ -15134,7 +15134,7 @@ discrimine rien sur cette app : il faut regarder la capture.
 
 ---
 
-## Ronde R196 — 2026-12-03 — 21 écrans-viewports audités, 208 contrôles inventoriés, 162 jugés, **0 mort confirmé, 0 cassé**
+## Ronde R196 — 2026-12-03 — 27 écrans-viewports audités (2 sections), 470 contrôles inventoriés, 184 jugés, **0 mort confirmé, 0 cassé**
 
 | app | écran/route | contrôles inventoriés | activés/jugés | OK | morts | cassés | last_check ISO |
 |---|---|---|---|---|---|---|---|
@@ -15195,3 +15195,37 @@ discrimine rien sur cette app : il faut regarder la capture.
 | **pharmacie** | `/` File des commandes → **« Préparer »** sur `CMD-0791` | `POST /pharmacy/orders/223012ca…/accept` 200, compteurs passés à « Reçues 0 / En préparation 24 », l'action de la ligne devient « Marquer prête » |
 | **praticien** | `/patients/:id/treatment-plans` → sélection d'un plan → panneau de détail | `Renommer` / `Ajouter une phase` / `Proposer des séances` inventoriés et rendus, 0 requête ≥ 400 |
 | **infirmiere** | onglet Disponibilité → bascule `En ligne` + `Référencement` → effet constaté **dans l'annuaire patient** | 2 × `PATCH /v1/nurse/availability` ; `GET /search/nurses` passe de **0 à 1** résultat ; profil **restauré** après coup |
+
+### Seconde moitié de ronde R196 — 6 écrans-viewports de plus (total : **27 écrans-viewports, 470 contrôles inventoriés, 184 jugés, 0 mort confirmé, 0 cassé**)
+
+| app | écran/route | contrôles inventoriés | activés/jugés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|
+| secretariat | `/` Ma journée (390×844) | 9 | 2 | 2 | 0 | 0 | 2026-12-03T01:05:00Z |
+| secretariat | `/agenda` (390×844) | 52 | 14 | 14 | 0 | 0 | 2026-12-03T01:08:00Z |
+| secretariat | `/salle-attente` (390×844) | 4 | 4 | 3 | 0 | 0 | 2026-12-03T01:10:00Z |
+| secretariat | `/patients` (390×844) | 168 | 1 + 13 introuvables après défilement | 1 | 0 | 0 | 2026-12-03T01:12:00Z |
+| secretariat | `/devis` (390×844) | 14 | 1 | 1 | 0 | 0 | 2026-12-03T01:14:00Z |
+| secretariat | `/stock` (390×844) | 15 | 1 | 1 | 0 | 0 | 2026-12-03T01:16:00Z |
+| secretariat | `/agenda` — 4 raccourcis annoncés (1280×800) | 4 | 4 | 4 | 0 | 0 | 2026-12-03T01:30:00Z |
+| infirmiere | `/` 3 onglets (1280×800) | 7 | 6 | 5 | 1 *(onglet déjà actif — infirmé)* | 0 | 2026-12-03T01:14:00Z |
+| infirmiere | `/notification-preferences` (1280×800) | 3 | 3 | 3 | 0 | 0 | 2026-12-03T01:15:00Z |
+| pharmacie | `/orders/:id` détail de commande (1280×800) | 76 | lecture + `Délivrer` | 1 | 0 | 0 | 2026-12-03T01:26:00Z |
+| pharmacie | `/orders/:id/pickup` (1280×800) | 7 + le champ `Code de retrait` | 3 *(champ, saisie, `Valider le code`)* | 3 | 0 | 0 | 2026-12-03T01:26:00Z |
+| patient | `/pharmacy/orders/:id` suivi (390×844) | 33 nœuds-feuilles | 4 | 4 | 0 | 0 | 2026-12-03T01:24:00Z |
+| **tunnel SSR** | `/`, `/dentiste/lyon`, `/dr-…`, `/reservation/confirmer` (390 **et** 1280) | 9 champs + 24 liens de créneau | formulaire complet + 2 soumissions adversariales | — | 0 | 0 | 2026-12-03T01:12:00Z |
+
+### Cas adversariaux ajoutés en seconde moitié
+
+| cas | écran | attendu | observé |
+|---|---|---|---|
+| **e-mail malformé** | tunnel SSR `/reservation/confirmer` | refus propre, pas de POST | `#email:invalid` → **soumission bloquée**, aucun POST, aucun 500 |
+| **consentement décoché** | tunnel SSR `/reservation/confirmer` | refus propre | `#consentement:invalid` → **bloqué** (le `required` du RGPD est tenu côté client) |
+| **repli clavier quand la caméra manque** | pharmacie `/orders/:id/pickup` | la délivrance reste possible | **OK** — saisie du code court → `POST /pickup-scan` → « Commande retirée » |
+| **raccourcis affichés à l'écran** | secrétariat `/patients` (5) et `/agenda` (4) | ce qui est annoncé doit marcher | **9/9 fonctionnent** (dont `⏎` qui confirme réellement un RDV) |
+
+> ⚠️ **PIÈGE DE HARNAIS (3ᵉ de la ronde).** `R192-lib::inventory` donne à un `<input>` du DOM le rôle
+> **`'input'`** (`role = e.getAttribute('role') || e.tagName.toLowerCase()`), **pas** `'textbox'`.
+> Filtrer sur `role==='textbox'` **rate tous les champs de saisie Flutter** : c'est ce qui m'a fait
+> croire un instant que le champ « Code de retrait » de l'écran de délivrance était absent (il est
+> bien là, `<input aria-label="Code de retrait">` à `16,510 1256x56`, et il fonctionne).
+> **Filtrer sur `['textbox','input','textarea','searchbox'].includes(role)`.**
