@@ -471,6 +471,11 @@ pub async fn complete_consultation(
 
 // ── PUT /v1/cabinet/consultations/:id/note ────────────────────────────────────
 
+/// Borne haute de `SetConsultationNoteBody::note` (#8826) — jumeau de
+/// `clinical.rs::MAX_CLINICAL_NOTE_TEXT_LEN` (#8373) : même nature de
+/// contenu (note clinique), même stockage chiffré `bytea`.
+const MAX_CONSULTATION_NOTE_TEXT_LEN: usize = 20_000;
+
 /// Body de `PUT /v1/cabinet/consultations/:id/note`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -546,6 +551,13 @@ pub async fn set_consultation_note(
     if status == "cancelled" || status == "completed" {
         return Err(AppError::InvalidStatus);
     }
+
+    // #8826 : `note` est chiffrée en `bytea` avant l'UPDATE (jamais un `text`
+    // Postgres), donc rien ne filtre nativement l'octet NUL ni ne borne la
+    // longueur en écriture — même défaut que `clinical.rs::add_patient_note`
+    // avant #8373.
+    crate::text_validation::reject_nul_byte(&body.note)?;
+    crate::text_validation::validate_max_len(&body.note, MAX_CONSULTATION_NOTE_TEXT_LEN)?;
 
     // Stub chiffrement : préfixe "STUB_ENC:" + XOR 0xFF octet à octet.
     // Remplacé par AES-256-GCM + KMS Scaleway à NUB-T3 (ADR-009).
