@@ -21,8 +21,15 @@
 >   `slot_taken`) ; le correctif `019247ea5` applique exactement le patron de la branche
 >   `starts_at` (#7695) : `status` sorti du `WHERE` et testé après coup. Un vrai créneau
 >   déjà réservé rend toujours `slot_taken` — la distinction demandée est en place.
-> Les 2 findings UI (#8835, #8836) sont clos côté Forgejo ; leur vérification visuelle revient
-> à la ronde suivante.
+> - **#8835** → l'encart pharmacie fermée rend désormais **« Ouvre demain à 09h00 »** (ligne
+>   informative) **+ « Fermé »** (pastille) : deux libellés distincts, comme la maquette. Le
+>   correctif `e1f0cd592` compose le label depuis `openingHours` (même jour si avant l'ouverture,
+>   sinon prochain jour ouvré), exactement la piste proposée.
+> - **#8836** → le bloc facturation pharmacie rend désormais **« 125,00 € »** et **« 0,00 € »**
+>   (`9a160d494` pose `alwaysShowDecimals: true` sur les deux appels), identique à la carte patient.
+>
+> **Les 5 findings de la ronde ont donc été corrigés, déployés ET re-vérifiés en live avant la
+> clôture** — boucle complète, aucun report à la ronde suivante.
 
 | scénario | last_check | last_status | brief |
 |---|---|---|---|
