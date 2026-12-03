@@ -435,6 +435,31 @@ pub async fn cancel_appointment(
         .await
         .map_err(|_| AppError::Internal)?;
 
+    // `FOR UPDATE` engage aussi les policies RLS `ALL` (tenant_isolation,
+    // appointment_completion), pas seulement `appointment_patient_read`
+    // (SELECT) — contrairement à un simple SELECT, elles ne s'effacent plus
+    // derrière l'OR de policies permissives dès qu'une clause de verrou est
+    // présente. Sans `app.current_cabinet_id` posé en amont, ces policies
+    // exigent un GUC qu'on ne connaît pas encore (le patient n'a que son
+    // compte, pas le cabinet) : le verrou ne voit alors plus aucune ligne —
+    // 404 au lieu de 200/409. On résout donc cabinet_id via un lookup
+    // ownership non verrouillé (`appointment_patient_read` suffit, lui ne
+    // dépend pas de app.current_cabinet_id) avant de poser le verrou.
+    let cabinet_id: Uuid = sqlx::query_scalar(
+        "SELECT cabinet_id FROM appointment WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(appt_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?
+    .ok_or(AppError::NotFound)?;
+
+    sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+        .bind(cabinet_id.to_string())
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| AppError::Internal)?;
+
     // Le SELECT de statut est posé sous verrou FOR UPDATE (#8812, même
     // pattern que cancel_cabinet_appointment_tx/start_consultation/
     // no_show_appointment, #8735/#8742/#8743) : sans lui, N annulations
@@ -442,7 +467,7 @@ pub async fn cancel_appointment(
     // garde ci-dessous (évaluée en mémoire sur la valeur lue), et
     // dupliquaient chacune l'UPDATE, l'audit_log et la notification cabinet.
     let row = sqlx::query(
-        "SELECT id, starts_at, status, cabinet_id, slot_id \
+        "SELECT id, starts_at, status, slot_id \
          FROM appointment a \
          WHERE id = $1 AND deleted_at IS NULL \
          FOR UPDATE OF a",
@@ -457,7 +482,6 @@ pub async fn cancel_appointment(
     let starts_at: chrono::DateTime<chrono::Utc> =
         row.try_get("starts_at").map_err(|_| AppError::Internal)?;
     let status: String = row.try_get("status").map_err(|_| AppError::Internal)?;
-    let cabinet_id: Uuid = row.try_get("cabinet_id").map_err(|_| AppError::Internal)?;
     let slot_id: Option<Uuid> = row.try_get("slot_id").map_err(|_| AppError::Internal)?;
 
     if status != "requested" && status != "confirmed" && status != "checked_in" {
@@ -493,13 +517,8 @@ pub async fn cancel_appointment(
         "cancelled"
     };
 
-    // Scope cabinet pour UPDATE (tenant_isolation) + audit.
-    sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
-        .bind(cabinet_id.to_string())
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| AppError::Internal)?;
-
+    // app.current_cabinet_id (tenant_isolation, UPDATE + audit) est déjà posé
+    // plus haut, avant le SELECT FOR UPDATE — même GUC, même transaction.
     sqlx::query(
         "UPDATE appointment \
          SET status = $2, cancelled_at = now(), cancel_reason = $3, updated_at = now() \
