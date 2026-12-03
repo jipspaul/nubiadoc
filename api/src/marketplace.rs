@@ -1038,15 +1038,14 @@ pub async fn search_slots(
 
     // #8814 : `=false` ne peut pas être un filtre par LIGNE de créneau (ce
     // JOIN en voit une par créneau) — voir `saturday_slot_absent_clause`.
-    let available_clause: String = if params.has_saturday_slot == Some(false)
-        && params.available.is_none()
-    {
-        saturday_slot_absent_clause("sl.provider_id")
-    } else if params.available.is_some() {
-        available_time_clause(params.available.as_deref()).to_string()
-    } else {
-        saturday_slot_clause(params.has_saturday_slot).to_string()
-    };
+    let available_clause: String =
+        if params.has_saturday_slot == Some(false) && params.available.is_none() {
+            saturday_slot_absent_clause("sl.provider_id")
+        } else if params.available.is_some() {
+            available_time_clause(params.available.as_deref()).to_string()
+        } else {
+            saturday_slot_clause(params.has_saturday_slot).to_string()
+        };
 
     // provider_id/date (#3885) : acceptés par la query string mais jusque-là
     // jamais appliqués au SQL (aucune colonne de filtre correspondante) —
@@ -1451,7 +1450,8 @@ pub async fn search_providers(
     // `available_time` (greffée SOUS le `EXISTS` ci-dessous, ça calcule « a
     // un créneau non-samedi » au lieu de « n'a pas de créneau samedi ») —
     // voir `saturday_slot_absent_clause`.
-    let available_clause = if params.has_saturday_slot == Some(false) && params.available.is_none() {
+    let available_clause = if params.has_saturday_slot == Some(false) && params.available.is_none()
+    {
         saturday_slot_absent_clause("p.id")
     } else {
         let available_time = if params.available.is_some() {
