@@ -1,4 +1,4 @@
-## Ronde R199 — 2026-12-03 (18:00–21:50 UTC) — 5 findings (#8830 #8831 #8834 #8835 #8836), 5/5 apps parcourues
+## Ronde R199 — 2026-12-03 (18:00–20:55 UTC) — 5 findings (#8830 #8831 #8834 #8835 #8836), 5/5 apps parcourues
 
 > **Étape 1bis (diff-driven).** Aucun fichier `front/` touché depuis le registre R198 (`394af271`) ;
 > 3 correctifs API mergés (#8822 `4326930bb`/`c283a889d`, #8825, #8826). Les trois ont été
@@ -26,13 +26,19 @@
 | file-attente-rdv (X5) | 2026-12-03T19:25Z | OK | checkin → 1/1 dans les 3 vues (position 1) → call-next → start (consultation créée) → complete → **0/0 et patient `done`** : aucun cul-de-sac |
 | devis-cabinet-cycle (X6) | 2026-12-03T18:23Z | OK | draft invisible au patient → send → visible → sign → `signed` chez les 3 rôles ; montant négatif / items vide → 422 ; total 200×1 M€ = 20 000 000 000 centimes **exact** (pas de saturation i32) |
 | stock-cabinet-pharmacie (X7) | 2026-12-03T18:14Z | OK | cabinet → pharmacie → accept/reject → état final vu du cabinet (borne de note manquante = #8831) |
-| messagerie-cloisonnement (X8) | 2026-12-03T21:40Z | OK | patient → secrétariat → réponse → patient ; **469 msgs** via curseur ; pharmacie sur fil cabinet → **404**, et secrétariat sur fil pharmacie → **404** |
+| messagerie-cloisonnement (X8) | 2026-12-03T20:40Z | OK | patient → secrétariat → réponse → patient ; **469 msgs** via curseur ; pharmacie sur fil cabinet → **404**, et secrétariat sur fil pharmacie → **404** |
 | devis-pharmacie (X9) | 2026-12-03T18:40Z | OK | draft invisible → send → visible → accept → pharmacie voit `accepted` ; re-accept / refuse après accept → 409 |
 | visite-domicile-cycle (X10) | 2026-12-03T19:10Z | OK | estimate (4300) == création (4300) ; **parcours complet piloté dans l'UI infirmière** : Accepter → Je pars → Je suis arrivé·e → Visite terminée ; patient voit les 6 horodatages |
 | infirmiere-disponibilite (X11) | 2026-12-03T19:05Z | OK | `is_online=false` → **plus aucune offre** (fan-out correct) ; l'annuaire liste par conception, `?online_only=true` le filtre (`nurse/directory.rs:29`) ; `is_listed=false` retire bien |
 | proches-crud (B6) | 2026-12-03T18:51Z | OK | create/GET/PATCH/DELETE complet ; vocabulaire `enfant/conjoint/parent/autre` ; garde #7009 (`adult_requires_consent`) sur mineur↔conjoint ET majeur↔enfant ; nom vide / date future / 5 000 car. → 422 |
 | cloisonnement-tokens | 2026-12-03T18:15Z | OK | 11 accès croisés testés : `pro` non scopé → `/nurse/*` 403 ; nurse → `/pharmacy/*` et `/cabinet/*` 403 ; patient/pharma/praticien → 403 ; 2ᵉ pharmacie → `403 no_membership` |
 | devis-cloisonnement-patient | 2026-12-03T18:23Z | OK | devis d'un patient **non apparenté** (Karim Saïdi) → **404** ; l'accès au devis d'un proche est la politique RLS documentée (0175/0315/0320 `billed_to_account_id`), pas une fuite |
+| rdv-modif-annulation-notif (X12) | 2026-12-03T20:28Z | OK | annulation cabinet → **2 notifications** patient (`appointment_confirmed` + `appointment_cancelled`), vue patient `cancelled`, compteur non-lues 10→9 après `read`, la notif lue quitte la liste |
+| documents-coffre-fort (B3) | 2026-12-03T20:33Z | OK | `?category=` **réellement appliqué** (100 % pur), hors vocabulaire et vide → 400 ; `?q=` filtre bien et **échappe `%`** (#8361 en place) ; `?patient_account=` d'un tiers → 403 ; le MÊME document en accès croisé → **403 detail ET download** pour praticien, secrétariat, pharmacie, infirmière |
+| annuaire-filtres (B7) | 2026-12-03T20:41Z | OK | `sector`/`pmr`/`accepts_new`/`tiers_payant`/`teleconsult`/`has_saturday_slot` **tous appliqués** (résultats 100 % purs, `=false` = vraie négation) ; valeurs hors vocabulaire → 400 ; **les 4 alias de compatibilité vérifiés en place** : `specialty_id` (#8184), `lat`/`lng` (#7718), `accepts_new_patients` (#6700), `has_saturday_slot` (#8810) rendent le même résultat que leur param canonique |
+| securite-auth (B10) | 2026-12-03T20:20Z | OK | **anti-énumération** : compte inexistant et mot de passe faux rendent le même `401 unauthenticated` ; payloads malformés → 422/400, **aucun 500** (email non-string, password absent, JSON invalide, champ inconnu) ; **rate-limit actif** : 429 dès la 3ᵉ tentative |
+| onboarding-pro-membres (B11) | 2026-12-03T20:44Z | OK | `/cabinet/members` (42) et `/cabinet/secretariats` (5) lisibles par praticien+secrétariat, **403** pour patient et pharmacie ; **écriture réservée à `admin`** : `POST /cabinet/members` → 403 pour secrétaire **et** praticien |
+| stock-cycle-complet (X7) | 2026-12-03T20:47Z | OK | sent → accepted (note visible du cabinet) → fulfilled ; re-accept/reject/fulfill → 409 ; `cancel` cabinet puis accept pharmacie → 409 ; id inconnu → 404 |
 | consultation-actes (B4) | 2026-12-03T19:31Z | OK | acte ajouté **dans l'UI** (HBLD724, dent 26, 33,48 €) ; garde `409 clinical_risk_warning` (anticoagulants) rendue en « Alerte clinique » ; `complete` → facture + `next_step: sign_quote` |
 
 # QA Explored Paths

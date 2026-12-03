@@ -1,4 +1,4 @@
-## Ronde R199 — 2026-12-03 (18:00–21:50 UTC) — **24 écrans audités, 385 contrôles inventoriés, 220 activés**, 5/5 apps
+## Ronde R199 — 2026-12-03 (18:00–20:55 UTC) — **24 écrans audités, 385 contrôles inventoriés, 220 activés**, 5/5 apps
 
 > **Leçon de méthode de la ronde : les « MORT » du harnais étaient des FAUX POSITIFS, pas des bugs.**
 > 29 verdicts MORT sont sortis du lot. **Tous ceux rejoués un par un ont répondu** — aucun bouton
@@ -41,7 +41,7 @@
 | praticien | `/opportunites` (1280) | 28 | 16 | 16 | 0 | 0 | 2026-12-03T19:00Z |
 | praticien | `/lab-stats` (1280) | 1 | 1 | 1 | 0 | 0 | 2026-12-03T19:00Z |
 | praticien | `/consultation` (liste, 1280) | 35 | 3 | 3 | 0 | 0 | 2026-12-03T20:48Z |
-| praticien | `/consultation?id=` (au fauteuil, 1280) | 44 | 8 | 8 | 0 | 0 | 2026-12-03T21:31Z |
+| praticien | `/consultation?id=` (au fauteuil, 1280) | 44 | 8 | 8 | 0 | 0 | 2026-12-03T20:31Z |
 | praticien | palette `⌘K` (1280) | 14 | 3 | 3 | 0 | 0 | 2026-12-03T20:55Z |
 | secretariat | `/conformite` (1280) | 34 | 26 | 26 | 0 | 0 | 2026-12-03T18:30Z |
 | secretariat | `/maintenance` (1280) | 25 | 24 | 24 | 0 | 0 | 2026-12-03T18:33Z |
