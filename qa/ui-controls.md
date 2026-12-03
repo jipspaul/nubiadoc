@@ -15270,9 +15270,9 @@ défilement sur les listes très longues à 390 px), pas un défaut produit.
 | infirmiere | `/` 3 onglets Disponibilité / Offres / Ma visite (390×844) | 27 | 12 | 12 | 0 | 0 | 2026-12-03T13:17:40Z |
 | infirmiere | `/notification-preferences` (390×844) | 5 | 5 | 5 | 0 | 0 | 2026-12-03T13:17:40Z |
 | **tunnel SSR** | `/`, `/dentiste/lyon`, `sitemap.xml`, `robots.txt` + **8 facettes exécutées** | 8 liens de facette | 8 | 8 | 0 | 0 | 2026-12-03T13:17:40Z |
-| **TOTAL RONDE R198** | **29 écrans/mécaniques — 5 apps sur 5 + tunnel SSR** | **934** | **410** | **406** | **0 mort** | **0 cassé** | 2026-12-03T13:17:40Z |
+| **TOTAL RONDE R198** | **37 écrans/mécaniques — 5 apps sur 5 + tunnel SSR** | **1167** | **490** | **479** | **0 mort** | **0 cassé** | 2026-12-03T13:30:52Z |
 
-> **Aucun contrôle mort ni cassé.** Les **10** verdicts « MORT » rendus par le harnais ont **tous été
+> **Aucun contrôle mort ni cassé.** Les **12** verdicts « MORT » rendus par le harnais ont **tous été
 > infirmés**, et se répartissent en 4 causes de faux positif désormais caractérisées :
 > 1. **facette/segment déjà actif** (5 cas : « Tous 989 », « En cours 170 », « Tous 273 »,
 >    « À répondre (12) », « À venir (51) ») — `aria-checked` true→true, re-cliquer est un no-op
@@ -15310,3 +15310,14 @@ défilement sur les listes très longues à 390 px), pas un défaut produit.
 > Les 403 répétés sur `GET /v1/cabinet/audit-log` sur **toutes** les pages secrétariat sont la
 > sonde de capacité de l'app (`/cabinet/audit-log` est réservé au rôle `admin` : 403 pour
 > praticien **et** secrétaire, vérifié cette ronde), pas un défaut.
+
+> **Contrôles désactivés : 11 au total, tous légitimes et tous *motivés à l'écran*.** Les 6 de
+> `patient /profile/notifications` portent leur raison **dans leur nom accessible** —
+> « Confirmation et modification · **Toujours activé** », « Rappel 48 h avant · **Bientôt
+> disponible** », « Rappel 2 h avant · **Bientôt disponible** », « Suivi de commande pharmacie ·
+> **Toujours activé** », « Suivi de visite à domicile · **Toujours activé** », « Nouveau devis à
+> signer · **Toujours activé** » — c'est exactement la convention exigée, et le verrou
+> « Toujours activé » est celui que montre la maquette `Patient Notifications v2.html`
+> (correctif #8770 **visiblement en place**). Les 2 de `patient /profile/consents` sont les
+> consentements **non révocables** (base légale « exécution du contrat de soins », *Arbitrage 1*).
+> « Authentification biométrique » (`/profile`) est grisée sur navigateur : légitime.
