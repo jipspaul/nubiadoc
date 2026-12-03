@@ -443,7 +443,7 @@ pub async fn list_cabinet_quotes(
     Query(params): Query<ListCabinetQuotesQuery>,
 ) -> Result<Json<Vec<CabinetQuoteItem>>, AppError> {
     if params.page.is_some() {
-        return Err(AppError::UnsupportedPageParam);
+        return Err(AppError::UnsupportedPageParam("page"));
     }
     if let Some(ref status) = params.status {
         if !VALID_QUOTE_STATUSES.contains(&status.as_str()) {

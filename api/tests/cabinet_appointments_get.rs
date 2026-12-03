@@ -326,7 +326,11 @@ async fn list_appointments_per_page_variants_return_400() {
     let (cabinet_id, prac_id, prac_user_id, sec_user_id, appt_id) =
         insert_fixture(&seed_db, "confirmed").await;
 
-    for query in ["per_page=5", "perPage=5", "pageSize=5"] {
+    for (query, expected_param) in [
+        ("per_page=5", "per_page"),
+        ("perPage=5", "perPage"),
+        ("pageSize=5", "pageSize"),
+    ] {
         let state = AppState {
             db: app_pool().await,
             jwt_secret: JWT_SECRET.to_string(),
@@ -354,6 +358,14 @@ async fn list_appointments_per_page_variants_return_400() {
             .unwrap();
         let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(v["code"], "unsupported_pagination_param", "query: {query}");
+        assert!(
+            v["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            v["message"]
+        );
     }
 
     cleanup_fixture(
