@@ -1066,11 +1066,15 @@ async fn post_appointment_slot_already_booked_returns_409() {
         .await
         .unwrap();
 
-        // Créneau déjà marqué 'booked' (slot pris).
+        // Créneau déjà marqué 'booked' (slot pris) — practitioner_id +
+        // online_booking = true pour matcher un vrai créneau publié et
+        // réservable (sinon la requête de résolution slot_id ne trouve même
+        // pas la ligne et retombe sur slot_unavailable plutôt que slot_taken,
+        // #8834).
         sqlx::query(
             "INSERT INTO availability_slot \
-             (id, provider_id, cabinet_id, starts_at, ends_at, status) \
-             VALUES ($1, $2, $3, \
+             (id, provider_id, cabinet_id, practitioner_id, online_booking, starts_at, ends_at, status) \
+             VALUES ($1, $2, $3, $4, true, \
                      now() + interval '5 days', \
                      now() + interval '5 days 30 minutes', \
                      'booked')",
@@ -1078,6 +1082,7 @@ async fn post_appointment_slot_already_booked_returns_409() {
         .bind(slot_id)
         .bind(provider_id)
         .bind(cabinet_id)
+        .bind(prac_id)
         .execute(&mut *tx)
         .await
         .unwrap();
