@@ -35,6 +35,12 @@
 | patient | `/documents` (390) | 24 | 24 | 24 | 0 | 0 | 2026-12-03T19:50Z |
 | patient | `/pharmacy/orders/:id` (390) | 3 | 3 | 3 | 0 | 0 | 2026-12-03T19:48Z |
 | patient | `/notifications` · `/financial` · `/mes-rdv` (adversarial) | 6 | 6 | 6 | 0 | 0 | 2026-12-03T20:12Z |
+| patient | `/profile` (390) | 17 | 6 | 6 | 0 | 0 | 2026-12-03T20:45Z |
+| patient | `/treatment-plans` (390) | 9 | 4 | 4 | 0 | 0 | 2026-12-03T20:46Z |
+| patient | `/implant-passport` (390) | 7 | 2 | 2 | 0 | 0 | 2026-12-03T20:47Z |
+| patient | `/prescriptions` (390) | 12 | 12 | 12 | 0 | 0 | 2026-12-03T20:48Z |
+| patient | `/messaging` (390) | 14 | 2 | 2 | 0 | 0 | 2026-12-03T20:49Z |
+| **tunnel SSR** | `reservation.doc.nubia-link.com` — `/`, `/dentiste/lyon`, `/orthodontiste/paris`, `/recherche`, `/robots.txt`, `/sitemap.xml` | 3 liens + 6 facettes | 6 | 6 | 0 | 0 | 2026-12-03T20:15Z |
 | praticien | `/act-categories` (1280) | 1 | 1 | 1 | 0 | 0 | 2026-12-03T18:58Z |
 | praticien | `/consent-templates` (1280) | 12 | 2 | 2 | 0 | 0 | 2026-12-03T18:58Z |
 | praticien | `/questionnaire-templates` (1280) | 3 | 2 | 2 | 0 | 0 | 2026-12-03T18:59Z |
@@ -60,6 +66,18 @@
 | infirmiere | `/` 3 onglets (390) | 12 | 12 | 12 | 0 | 0 | 2026-12-03T19:04Z |
 | infirmiere | `/` → Offres → Ma visite (parcours X10 complet, 390) | 9 | 5 | 5 | 0 | 0 | 2026-12-03T19:10Z |
 | infirmiere | `/notification-preferences` (390) | 3 | 3 | 3 | 0 | 0 | 2026-12-03T19:05Z |
+
+
+**Tunnel de réservation SSR** (`reservation.doc.nubia-link.com`, hors Flutter — `api/src/web_tunnel/`) :
+parcouru cette ronde. `/` → 200 (tokens conformes à `01-tokens.md` : `--brand-600 #059669`,
+`--brand-700 #047857`, `--n-50 #FAFAF9`, `--n-900 #1C1917`), `/dentiste/lyon` et
+`/orthodontiste/paris` → 200, `/recherche?q=…` → **303** (redirection SEO), slug inconnu → **404**
+(pas un 200 vide), `robots.txt` et `sitemap.xml` → 200. La page de résultats rend le motif
+design-v2 « **3 jours de créneaux** » par carte praticien (Ven. 4 / Lun. 7 / Mar. 8 déc).
+**Les 6 facettes sont chiffrées et toutes exactes** — recoupées une par une contre
+`GET /v1/search/providers` : `Secteur 1 = 1` (Dr Hugo Marin), `Secteur 2 = 1` (Dr Claire Lefèvre),
+`Tiers payant = 0` (les deux à `null`), `Nouveaux patients = 2`, `Accès PMR = 2`,
+`Samedi = 1` (seul Hugo Marin a `has_saturday_slot = true`). Aucun écart.
 
 **Contrôles désactivés (1, légitime)** : `patient /account-setup` → « Continuer » grisé tant que la
 **date de naissance** est vide. Prouvé légitime : les 3 champs texte acceptent la saisie (capture
