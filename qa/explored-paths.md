@@ -13619,7 +13619,7 @@ _(relevé 2026-11-30T19:30:00Z — R193)_
 
 ---
 
-## Ronde R196 — 2026-12-03 (00:00–01:5x UTC) — **4 findings (2 × P1, 2 × P2)**, 5/5 apps parcourues **+ le tunnel SSR**, **12 écrans design-v2 comparés à LEUR maquette (11 conformes, 1 divergent)**, **35 écrans-viewports audités contrôle par contrôle / 746 contrôles inventoriés / 255 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ** (13 verdicts « MORT » du harnais, tous infirmés un par un), **11/12 lignes de la matrice cross-app**
+## Ronde R196 — 2026-12-03 (00:00–02:0x UTC) — **5 findings (3 × P1, 2 × P2)**, 5/5 apps parcourues **+ le tunnel SSR**, **12 écrans design-v2 comparés à LEUR maquette (11 conformes, 1 divergent)**, **35 écrans-viewports audités contrôle par contrôle / 746 contrôles inventoriés / 255 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ** (13 verdicts « MORT » du harnais, tous infirmés un par un), **11/12 lignes de la matrice cross-app**
 
 ### Findings de la ronde — une MÊME famille, deux écrans, deux fichiers
 
@@ -13792,3 +13792,48 @@ posé sur `584abd45` par le test de réservation (expire seul) · dépendant `QA
 vocabulaire `relationship` est en français — à relever en R197) · **profil infirmière restauré deux
 fois** (`is_online:true`, `is_listed:true`, `service_radius_m:20000`) après que les audits de
 boutons l'aient basculée hors ligne — **vérifier son état en ouverture de R197**.
+
+### Cinquième tranche — SWEEP DE CONCURRENCE (le 5ᵉ finding, #8812 P1)
+
+**Méthode** : 5 appels **simultanés** (`&` + `wait`) sur la même transition, puis comptage des codes
+**et des effets de bord observables** (notifications des destinataires). Attendu pour une transition
+sérialisée : **exactement un 2xx, quatre 409, zéro 5xx**. C'est le patron que #8742 (`/start`) et
+#8743 (`/no-show`) ont établi.
+
+| transition | codes observés | verdict |
+|---|---|---|
+| `POST /cabinet/prescriptions/:id/sign` | `200 409 409 409 409` | **sérialisée** |
+| `POST /account/prescriptions/:id/order` | `201 409 409 409 409` | **sérialisée** |
+| `POST /pharmacy/orders/:id/accept` | `200 409 409 409 409` | **sérialisée** |
+| `POST /pharmacy/orders/:id/ready` | `200 409 409 409 409` | **sérialisée** |
+| `POST /pharmacy/orders/:id/reject` | `200 409 409 409 409` | **sérialisée** |
+| `POST /account/orders/:id/cancel` (sur `ready`) | `409 ×5` | **sérialisée** (et garde de statut correcte) |
+| `POST /pharmacy/stock-requests/:id/accept` | `200 409 409 409 409` | **sérialisée** |
+| `POST /pharmacy/stock-requests/:id/reject` | `200 409 409 409 409` | **sérialisée** |
+| `POST /cabinet/stock-requests/:id/cancel` | `200 409 409 409 409` | **sérialisée** |
+| `POST /nurse/visits/:id/accept` | `200` + 4 × `409` | **sérialisée** |
+| `POST /nurse/visits/:id/en-route` | `200 409 409 409 409` | **sérialisée** |
+| `POST /nurse/visits/:id/arrived` | `200 409 409 409 409` | **sérialisée** |
+| `POST /nurse/visits/:id/done` | `200 409 409 409 409` | **sérialisée** |
+| `POST /account/pharmacy-quotes/:id/accept` | `200 409 409 409 409` | **sérialisée** |
+| `POST /cabinet/appointments/:id/confirm` | `200 409 409 409 409` | **sérialisée** (la garde #8735 tient) |
+| `POST /cabinet/quotes/:id/send` | `200 ×5` | **bénin** — vérifié : **+1** notification patient, **1** seule notification portant ce devis. Idempotent en effet, pas de doublon. |
+| `POST /quotes/:id/sign` (patient) | `200 ×5` | **bénin** — vérifié : **+1** notification praticien, **+0** secrétariat, un seul `signed_at`, `version: 1`, **1** seule notification « Un devis a été signé ». |
+| **`POST /appointments/:id/cancel`** | **`200 200 409 409 409`** et, sur un autre RDV, **`200 ×5`** | **→ #8812 (P1)** |
+
+**Le seul outlier sur 18 transitions éprouvées.** Preuve de l'effet de bord dupliqué, avec témoin :
+- **témoin** (1 annulation séquentielle) → notifications **praticien +1**, **secrétariat +1** ;
+- **5 annulations simultanées** sur `b347771a` → **praticien +2**, **secrétariat +2**, avec **deux
+  alertes identiques « Rendez-vous annulé par le patient » à la MÊME seconde pour le MÊME
+  `appointment_id`** ; sur `3592610e` (où les 5 appels ont rendu 200) → **quatre** alertes identiques.
+- Root cause : `appointments_actions.rs:438-447` (SELECT) + `:456-458` (garde en mémoire) +
+  **`:497-499` `UPDATE … WHERE id = $1` SANS prédicat de statut**, puis `:530` (`INSERT audit_log`)
+  et `:549` (`notify_cabinet_staff`, #6932) exécutés **une fois par appel gagnant**.
+- Le contraste avec `sign`/`send` (5 × 200 **sans** doublon d'effet) montre que le reste du domaine
+  tient déjà l'invariant : c'est bien `cancel` qui manque la garde dans l'écriture.
+
+### Nettoyage de fin de ronde
+Demande de visite résiduelle `713fee53` **annulée** (le garde `visit_request_already_active` bloquait
+sinon toute nouvelle demande du patient) · visite `3693b096` menée à `done` · **profil infirmière
+re-vérifié en toute fin : `is_online:true`, `is_listed:true`, `service_radius_m:20000`, et
+`GET /search/nurses` rend bien 1 résultat.**
