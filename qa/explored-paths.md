@@ -1,3 +1,40 @@
+## Ronde R199 — 2026-12-03 (18:00–21:50 UTC) — 5 findings (#8830 #8831 #8834 #8835 #8836), 5/5 apps parcourues
+
+> **Étape 1bis (diff-driven).** Aucun fichier `front/` touché depuis le registre R198 (`394af271`) ;
+> 3 correctifs API mergés (#8822 `4326930bb`/`c283a889d`, #8825, #8826). Les trois ont été
+> **re-vérifiés en live et sont CORRECTS**. C'est en élargissant chacun à son endpoint *jumeau*
+> que trois des cinq findings sont sortis (#8830, #8831, #8834) : le motif récurrent de ce dépôt
+> n'est pas le correctif faux, c'est le correctif **non propagé**.
+>
+> ⚠️ **`$PHARMACY_ID` est périmé** : la variable d'env vaut encore `f0000000-…-f1`, id supprimé par
+> la migration `0311_pharmacy_nurse_seed_duplicate_cleanup.sql`. `POST /v1/auth/select-pharmacy-context`
+> rend `404`. Le bon id est **`60000000-0000-0000-0000-000000000001`** (Pharmacie du Rhône) —
+> c'est une dette du harnais QA, pas du produit, mais elle fait échouer toute ronde qui s'y fie.
+
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| fix-8822-pagination-nom-param | 2026-12-03T18:02Z | OK | `/cabinet/appointments` rejette bien les 4 variantes en nommant celle reçue |
+| fix-8825-nul-stock-note | 2026-12-03T18:06Z | OK | `accept`/`reject` : NUL → 400, plus de 500 |
+| fix-8826-borne-note-consultation | 2026-12-03T18:08Z | OK | 20 000 → 200, 20 001 → 422, NUL → 400 |
+| pagination-guard-uniformite | 2026-12-03T18:04Z | **bug** | **#8830** — `/cabinet/quotes` et `/cabinet/slots` ignorent `per_page`/`perPage`/`pageSize` (200 éléments rendus) |
+| stock-request-response-note-borne | 2026-12-03T18:14Z | **bug** | **#8831** — `response_note` sans borne : 100 000 car. persistés et resservis au cabinet |
+| rdv-slot-id-codes-erreur-confondus | 2026-12-03T19:30Z | **bug** | **#8834** — `slot_id` inexistant → `409 slot_taken` ; #7695 jamais reporté sur cette branche |
+| ordonnance-creation-signature-visibilite (X1) | 2026-12-03T18:09Z | OK | 201 + re-GET ; draft **invisible** au patient, signée **visible** ; les deux cas testés |
+| ordonnance-commande-patient (X2) | 2026-12-03T18:10Z | OK | commande avant signature → 409 ; double commande → 409 `already_ordered` ; pharmacie la reçoit |
+| pharmacie-cycle-commande (X3) | 2026-12-03T19:57Z | OK | accept→items/prepared→ready→pickup-scan ; `ready` sans préparation → 409 `items_not_prepared` ; jeton **single-use** ; `expected_order_id` ≠ → **409 `pickup_order_mismatch` sans écriture** (#6349 en place) ; timeline patient avance aux 4 étapes |
+| rdv-reservation-confirmation (X4) | 2026-12-03T19:26Z | OK | `filter=upcoming` rend le RDV neuf ; double-booking → 409 ; `starts_at` passé → 422 ; `filter` hors vocabulaire → 422 |
+| file-attente-rdv (X5) | 2026-12-03T19:25Z | OK | checkin → 1/1 dans les 3 vues (position 1) → call-next → start (consultation créée) → complete → **0/0 et patient `done`** : aucun cul-de-sac |
+| devis-cabinet-cycle (X6) | 2026-12-03T18:23Z | OK | draft invisible au patient → send → visible → sign → `signed` chez les 3 rôles ; montant négatif / items vide → 422 ; total 200×1 M€ = 20 000 000 000 centimes **exact** (pas de saturation i32) |
+| stock-cabinet-pharmacie (X7) | 2026-12-03T18:14Z | OK | cabinet → pharmacie → accept/reject → état final vu du cabinet (borne de note manquante = #8831) |
+| messagerie-cloisonnement (X8) | 2026-12-03T21:40Z | OK | patient → secrétariat → réponse → patient ; **469 msgs** via curseur ; pharmacie sur fil cabinet → **404**, et secrétariat sur fil pharmacie → **404** |
+| devis-pharmacie (X9) | 2026-12-03T18:40Z | OK | draft invisible → send → visible → accept → pharmacie voit `accepted` ; re-accept / refuse après accept → 409 |
+| visite-domicile-cycle (X10) | 2026-12-03T19:10Z | OK | estimate (4300) == création (4300) ; **parcours complet piloté dans l'UI infirmière** : Accepter → Je pars → Je suis arrivé·e → Visite terminée ; patient voit les 6 horodatages |
+| infirmiere-disponibilite (X11) | 2026-12-03T19:05Z | OK | `is_online=false` → **plus aucune offre** (fan-out correct) ; l'annuaire liste par conception, `?online_only=true` le filtre (`nurse/directory.rs:29`) ; `is_listed=false` retire bien |
+| proches-crud (B6) | 2026-12-03T18:51Z | OK | create/GET/PATCH/DELETE complet ; vocabulaire `enfant/conjoint/parent/autre` ; garde #7009 (`adult_requires_consent`) sur mineur↔conjoint ET majeur↔enfant ; nom vide / date future / 5 000 car. → 422 |
+| cloisonnement-tokens | 2026-12-03T18:15Z | OK | 11 accès croisés testés : `pro` non scopé → `/nurse/*` 403 ; nurse → `/pharmacy/*` et `/cabinet/*` 403 ; patient/pharma/praticien → 403 ; 2ᵉ pharmacie → `403 no_membership` |
+| devis-cloisonnement-patient | 2026-12-03T18:23Z | OK | devis d'un patient **non apparenté** (Karim Saïdi) → **404** ; l'accès au devis d'un proche est la politique RLS documentée (0175/0315/0320 `billed_to_account_id`), pas une fuite |
+| consultation-actes (B4) | 2026-12-03T19:31Z | OK | acte ajouté **dans l'UI** (HBLD724, dent 26, 33,48 €) ; garde `409 clinical_risk_warning` (anticoagulants) rendue en « Alerte clinique » ; `complete` → facture + `next_step: sign_quote` |
+
 # QA Explored Paths
 
 ## Scénarios cross-rôle (API live) — QA-CROSS-ROLE

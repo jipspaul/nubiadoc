@@ -1,3 +1,99 @@
+## Ronde R199 — 2026-12-03 (18:00–21:50 UTC) — **24 écrans audités, 385 contrôles inventoriés, 220 activés**, 5/5 apps
+
+> **Leçon de méthode de la ronde : les « MORT » du harnais étaient des FAUX POSITIFS, pas des bugs.**
+> 29 verdicts MORT sont sortis du lot. **Tous ceux rejoués un par un ont répondu** — aucun bouton
+> réellement mort n'a été trouvé cette ronde. Trois causes, toutes corrigées dans `R199-lib.js` :
+>
+> 1. **Coordonnées périmées après `closeOverlay()`.** Le lot cliquait aux coordonnées d'un
+>    inventaire pris **une seule fois** en début d'écran ; dès qu'un contrôle ouvrait une modale,
+>    `closeOverlay()` re-naviguait et les contrôles suivants étaient cliqués sur une page en
+>    rechargement. → `auditRoute()` **re-prend l'inventaire avant CHAQUE contrôle**.
+>    *Mesuré sur `secretariat /conformite` et `/maintenance`* : « Clôturer », « Joindre un
+>    justificatif », « Nouveau ticket », « Actualiser » sortaient MORT en lot ; rejoués isolément →
+>    `POST /v1/cabinet/compliance-items/:id/complete → 200`, ouverture d'`alertdialog`, 3 GET.
+> 2. **`aria-label` masque la `value` d'un champ texte.** Taper dans un `<input>` ne remue ni
+>    l'URL, ni le réseau, ni l'arbre Semantics. → 7ᵉ signal : comparaison des `value` de tous les
+>    `<input>/<textarea>`. *Mesuré sur `patient /account-setup`* : « Prénom », « Nom »,
+>    « Téléphone » sortaient MORT alors que la **capture** montre « Marc », « Dubois »,
+>    « 0612345678 » bien saisis.
+> 3. **`bringIntoView()` fait défiler une feuille glissante avant le clic.** *Mesuré sur
+>    `patient /appointments/provider`* : les 3 puces de créneaux et « Voir plus de créneaux »
+>    sortaient MORT ; rejouées isolément, la puce « 09:00 » **navigue** vers
+>    `/appointments/slots?providerId=…&slotId=…` et déclenche `POST /v1/slots/:id/hold → 200`.
+>
+> **Conséquence pour les rondes suivantes : un verdict MORT issu du lot n'est pas un finding.**
+> Il doit être rejoué isolément, capture à l'appui, avant d'être rapporté.
+
+| app | écran/route | inventoriés | activés | OK | morts | cassés | last_check |
+|---|---|---|---|---|---|---|---|
+| patient | `/cgu` (390) | 1 | 1 | 1 | 0 | 0 | 2026-12-03T18:09Z |
+| patient | `/account-setup` (390) | 5 | 5 | 5 | 0 | 0 | 2026-12-03T18:14Z |
+| patient | `/coverage-setup` (390) | 8 | 8 | 8 | 0 | 0 | 2026-12-03T18:09Z |
+| patient | `/oubliettes` (390) | 11 | 11 | 11 | 0 | 0 | 2026-12-03T18:10Z |
+| patient | `/reviews` (390) | 1 | 1 | 1 | 0 | 0 | 2026-12-03T18:11Z |
+| patient | `/appointments/provider` (390) | 12 | 10 | 10 | 0 | 0 | 2026-12-03T18:20Z |
+| patient | `/documents` (390) | 24 | 24 | 24 | 0 | 0 | 2026-12-03T19:50Z |
+| patient | `/pharmacy/orders/:id` (390) | 3 | 3 | 3 | 0 | 0 | 2026-12-03T19:48Z |
+| patient | `/notifications` · `/financial` · `/mes-rdv` (adversarial) | 6 | 6 | 6 | 0 | 0 | 2026-12-03T20:12Z |
+| praticien | `/act-categories` (1280) | 1 | 1 | 1 | 0 | 0 | 2026-12-03T18:58Z |
+| praticien | `/consent-templates` (1280) | 12 | 2 | 2 | 0 | 0 | 2026-12-03T18:58Z |
+| praticien | `/questionnaire-templates` (1280) | 3 | 2 | 2 | 0 | 0 | 2026-12-03T18:59Z |
+| praticien | `/opportunites` (1280) | 28 | 16 | 16 | 0 | 0 | 2026-12-03T19:00Z |
+| praticien | `/lab-stats` (1280) | 1 | 1 | 1 | 0 | 0 | 2026-12-03T19:00Z |
+| praticien | `/consultation` (liste, 1280) | 35 | 3 | 3 | 0 | 0 | 2026-12-03T20:48Z |
+| praticien | `/consultation?id=` (au fauteuil, 1280) | 44 | 8 | 8 | 0 | 0 | 2026-12-03T21:31Z |
+| praticien | palette `⌘K` (1280) | 14 | 3 | 3 | 0 | 0 | 2026-12-03T20:55Z |
+| secretariat | `/conformite` (1280) | 34 | 26 | 26 | 0 | 0 | 2026-12-03T18:30Z |
+| secretariat | `/maintenance` (1280) | 25 | 24 | 24 | 0 | 0 | 2026-12-03T18:33Z |
+| secretariat | `/reprise-donnees` (1280) | 25 | 10 | 10 | 0 | 0 | 2026-12-03T18:45Z |
+| secretariat | `/correspondents` (1280) | 45 | 14 | 14 | 0 | 0 | 2026-12-03T18:44Z |
+| secretariat | `/appointment-motifs` (1280) | 22 | 10 | 10 | 0 | 0 | 2026-12-03T18:42Z |
+| secretariat | `/cabinet-payouts` (1280) | 27 | 9 | 9 | 0 | 0 | 2026-12-03T18:46Z |
+| secretariat | `/salle-attente` (1280, **peuplé**) | 24 | 2 | 2 | 0 | 0 | 2026-12-03T20:22Z |
+| secretariat | `/devis` · `/team-messages` · `/` (1280) | 57 | 3 | 3 | 0 | 0 | 2026-12-03T19:20Z |
+| pharmacie | `/` file des commandes (1280) | 27 | 15 | 15 | 0 | 0 | 2026-12-03T19:02Z |
+| pharmacie | `/devis` (1280) | 26 | 23 | 23 | 0 | 0 | 2026-12-03T19:03Z |
+| pharmacie | `/stock` (1280) | 37 | 12 | 12 | 0 | 0 | 2026-12-03T19:04Z |
+| pharmacie | `/messages` (1280) | 12 | 6 | 6 | 0 | 0 | 2026-12-03T19:05Z |
+| pharmacie | `/notification-preferences` (1280) | 9 | 9 | 9 | 0 | 0 | 2026-12-03T19:05Z |
+| pharmacie | `/orders/:id` délivrance (1280) | 31 | 2 | 2 | 0 | 0 | 2026-12-03T19:52Z |
+| infirmiere | `/` 3 onglets (390) | 12 | 12 | 12 | 0 | 0 | 2026-12-03T19:04Z |
+| infirmiere | `/` → Offres → Ma visite (parcours X10 complet, 390) | 9 | 5 | 5 | 0 | 0 | 2026-12-03T19:10Z |
+| infirmiere | `/notification-preferences` (390) | 3 | 3 | 3 | 0 | 0 | 2026-12-03T19:05Z |
+
+**Contrôles désactivés (1, légitime)** : `patient /account-setup` → « Continuer » grisé tant que la
+**date de naissance** est vide. Prouvé légitime : les 3 champs texte acceptent la saisie (capture
+`R199-setup-01-rempli.png`), le sélecteur de date **s'ouvre bien** (40 contrôles : « Sélectionner
+une année », « Mois précédent/suivant », 31 jours, « Annuler »/« OK » — capture `R199-dob-A-centre.png`),
+donc la seule condition manquante est renseignable.
+
+**Cas adversariaux (Étape 2f) — 4/4 conformes.**
+- **Double-clic** rapide sur « Tout marquer lu » (`patient /notifications`) → **un seul**
+  `POST /v1/notifications/read-all → 200`. Pas de double soumission, pas d'exception console.
+- **Retour navigateur au milieu du tunnel de réservation** : puce « 09:30 » → `/appointments/slots?…`
+  → `goBack()` → retour sur `/appointments` avec `blank 0.527`, 16 contrôles, la carte praticien et
+  ses 3 jours de créneaux **intacts**. État cohérent.
+- **Coupure réseau** (`route.abort()` sur `**/v1/**`) sur `/financial`, `/notifications`, `/mes-rdv` :
+  les trois rendent l'**état d'erreur digne** — icône, « **Erreur réseau. Vérifiez votre connexion.** »,
+  bouton « **Réessayer** » (capture `R199-adv-C-mes-rdv.png`). Aucun spinner infini, aucun écran blanc.
+- **Saisie invalide via l'UI** : dialogue « Ajouter un acte » soumis avec « Montant » vide →
+  `422` **refusé proprement** + message à l'écran ; aucun acte créé (encart resté à 0).
+
+**Faux « écrans blancs » écartés par la capture** : `praticien /act-categories` (blank 0,995) et
+`/lab-stats` (blank 0,981) ne sont pas vides — ils rendent l'état **« Accès réservé aux
+administrateurs · Accès refusé. Rôle administrateur requis. »** (capture
+`R199-praticien-pc-act-categories.png`). Le ratio de pixels near-white seul ne distingue pas un
+canvas mort d'un état vide légitime : **la capture tranche**.
+
+**Faux « absence de Semantics » écarté** : l'état vide de `infirmiere` → onglet « Ma visite »
+(« Aucune visite en cours ») **est** dans l'arbre — en nœuds `flt-semantics` **sans `role` ni
+`aria-label`**, donc invisible à `inventory()` mais lisible par `allSem()`. Vérifier avec `allSem()`
+avant de conclure à un défaut d'accessibilité.
+
+**Sondes 403 par conception (ne pas rapporter)** : `GET /v1/cabinet/audit-log` (admin) et
+`GET /v1/cabinet/stats/activity` (praticiens, RBAC #4592 — `cabinet_stats_bloc.dart:33` le documente)
+tombent en 403 sur **toutes** les pages secrétariat. Confirmé de nouveau cette ronde.
+
 # Ledger des contrôles UI — flutter-qa-agent
 
 > Une ligne par écran audité : contrôles inventoriés depuis l'arbre **Semantics**
