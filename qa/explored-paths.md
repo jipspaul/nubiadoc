@@ -11,6 +11,19 @@
 > rend `404`. Le bon id est **`60000000-0000-0000-0000-000000000001`** (Pharmacie du Rhône) —
 > c'est une dette du harnais QA, pas du produit, mais elle fait échouer toute ronde qui s'y fie.
 
+
+> **Clôture de ronde — les 3 findings API ont été corrigés ET déployés pendant la ronde**, re-vérifiés
+> en live à 21:00 UTC :
+> - **#8830** → `/cabinet/quotes` et `/cabinet/slots` rendent désormais `400` sur `per_page`,
+>   `perPage` et `pageSize` (6 cas re-testés, 6 corrigés).
+> - **#8831** → `accept` avec une `note` de 100 000 caractères rend désormais `422`.
+> - **#8834** → `slot_id` inexistant rend désormais `409 slot_unavailable` (et non plus
+>   `slot_taken`) ; le correctif `019247ea5` applique exactement le patron de la branche
+>   `starts_at` (#7695) : `status` sorti du `WHERE` et testé après coup. Un vrai créneau
+>   déjà réservé rend toujours `slot_taken` — la distinction demandée est en place.
+> Les 2 findings UI (#8835, #8836) sont clos côté Forgejo ; leur vérification visuelle revient
+> à la ronde suivante.
+
 | scénario | last_check | last_status | brief |
 |---|---|---|---|
 | fix-8822-pagination-nom-param | 2026-12-03T18:02Z | OK | `/cabinet/appointments` rejette bien les 4 variantes en nommant celle reçue |
