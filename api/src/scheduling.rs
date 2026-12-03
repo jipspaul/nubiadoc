@@ -1609,12 +1609,17 @@ pub async fn get_cabinet_appointments(
     claims: ProSecretaryPlusClaims,
     Query(params): Query<CabinetAppointmentsQuery>,
 ) -> Result<Json<CabinetAppointmentsResponse>, AppError> {
-    if params.page.is_some()
-        || params.per_page.is_some()
-        || params.per_page_camel.is_some()
-        || params.page_size.is_some()
-    {
-        return Err(AppError::UnsupportedPageParam);
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize"));
     }
     // #4420 : symétrique à list_cabinet_quotes — un status hors énum doit
     // être refusé (400), pas renvoyer silencieusement une liste vide.
@@ -3556,7 +3561,7 @@ pub async fn list_cabinet_slots(
     Query(params): Query<ListSlotsQuery>,
 ) -> Result<Json<Vec<CabinetSlotListItem>>, AppError> {
     if params.page.is_some() {
-        return Err(AppError::UnsupportedPageParam);
+        return Err(AppError::UnsupportedPageParam("page"));
     }
     let from: Option<chrono::DateTime<chrono::Utc>> = params
         .from

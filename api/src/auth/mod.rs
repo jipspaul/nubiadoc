@@ -156,8 +156,11 @@ pub(crate) enum AppError {
     IdempotencyKeyConflict,
     /// Param de pagination non supporté par cet endpoint (ex: `?page` sur une
     /// liste qui pagine via `limit`/`offset`). Renvoie un 400 explicite plutôt
-    /// que d'ignorer silencieusement le paramètre (#3521).
-    UnsupportedPageParam,
+    /// que d'ignorer silencieusement le paramètre (#3521). Porte le nom du
+    /// paramètre reçu (#8822 : #8816 avait étendu le rejet à `per_page`/
+    /// `perPage`/`pageSize` sans porter le nom reçu jusqu'au message, qui
+    /// désignait toujours `page`).
+    UnsupportedPageParam(&'static str),
     /// `?status=` hors de l'énum `quote.status` (CHECK, migration 0006) sur
     /// `GET /v1/cabinet/quotes` — avant, une valeur comme `pending`/`paid`
     /// (boutons factices côté web-console) passait telle quelle dans
@@ -657,12 +660,14 @@ impl IntoResponse for AppError {
                 Json(json!({"code": "idempotency_key_conflict"})),
             )
                 .into_response(),
-            AppError::UnsupportedPageParam => (
+            AppError::UnsupportedPageParam(param) => (
                 StatusCode::BAD_REQUEST,
                 Json(json!({
                     "code": "unsupported_pagination_param",
-                    "message": "Le paramètre `page` n'est pas supporté sur cet endpoint ; \
-                                utilisez `limit` et `offset` pour paginer.",
+                    "message": format!(
+                        "Le paramètre `{param}` n'est pas supporté sur cet endpoint ; \
+                        utilisez `limit` et `offset` pour paginer."
+                    ),
                 })),
             )
                 .into_response(),
