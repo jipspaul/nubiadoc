@@ -709,6 +709,12 @@ pub async fn accept_stock_request(
 ) -> Result<Json<StockRequestDto>, AppError> {
     let body = parse_respond_body(&body)?;
     let note = body.note.as_deref();
+    // #8825 : octet NUL non filtré → échoue au bind() Postgres, masqué en 500
+    // (même défaut que #4600/#4727/#8155/#8773), et pré-empte même le 404
+    // puisque le bind a lieu avant la distinction 404/409 dans stock_response.
+    if let Some(note) = note {
+        crate::text_validation::reject_nul_byte(note)?;
+    }
     let request = stock_response(
         &state,
         &hub,
@@ -737,6 +743,10 @@ pub async fn reject_stock_request(
     if note.is_empty() {
         return Err(AppError::ValidationError);
     }
+    // #8825 : octet NUL non filtré → échoue au bind() Postgres, masqué en 500
+    // (même défaut que #4600/#4727/#8155/#8773), et pré-empte même le 404
+    // puisque le bind a lieu avant la distinction 404/409 dans stock_response.
+    crate::text_validation::reject_nul_byte(note)?;
     let request = stock_response(
         &state,
         &hub,

@@ -372,6 +372,69 @@ async fn reject_requires_non_empty_note() {
     assert_eq!(request["response_note"], "Rupture fournisseur");
 }
 
+// ── #8825 : octet NUL dans `note` → 422, jumeau de #8773 (reject_pharmacy_order) ──
+
+#[tokio::test]
+async fn accept_and_reject_nul_byte_in_note_returns_422() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let (cabinet_id, pharmacy_id) = seed(&db).await;
+    let pro = pro_jwt(cabinet_id, "secretary");
+    let pharma = pharma_jwt(pharmacy_id);
+
+    let (_, request) = call(
+        "POST",
+        "/v1/cabinet/stock-requests",
+        &pro,
+        Some(json!({"pharmacy_id": pharmacy_id,
+                    "items": [{"label": "Gants nitrile", "qty": 5}]})),
+    )
+    .await;
+    let id = request["id"].as_str().unwrap().to_string();
+
+    let (status, _) = call(
+        "POST",
+        &format!("/v1/pharmacy/stock-requests/{id}/accept"),
+        &pharma,
+        Some(json!({"note": "QA\u{0}R198"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (status, _) = call(
+        "POST",
+        &format!("/v1/pharmacy/stock-requests/{id}/reject"),
+        &pharma,
+        Some(json!({"note": "QA\u{0}R198"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // La demande doit rester `sent` — aucun des deux corps invalides n'a dû s'appliquer.
+    let (_, request) = call(
+        "GET",
+        &format!("/v1/cabinet/stock-requests/{id}"),
+        &pro,
+        None,
+    )
+    .await;
+    assert_eq!(request["status"], "sent");
+
+    // Même sur une demande inexistante, le NUL ne doit jamais pré-empter le
+    // 404 en 500 (c'était tout le propos du bug).
+    let missing_id = Uuid::new_v4();
+    let (status, _) = call(
+        "POST",
+        &format!("/v1/pharmacy/stock-requests/{missing_id}/reject"),
+        &pharma,
+        Some(json!({"note": "QA\u{0}R198"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 #[tokio::test]
 async fn resend_while_sent_then_blocked_after_accept() {
     if !db_available() {
