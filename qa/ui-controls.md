@@ -1,4 +1,4 @@
-## Ronde R199 — 2026-12-03 (18:00–20:55 UTC) — **24 écrans audités, 385 contrôles inventoriés, 220 activés**, 5/5 apps
+## Ronde R199 — 2026-12-03 (18:00–20:44 UTC, 2 h 43) — **24 écrans audités, 385 contrôles inventoriés, 220 activés**, 5/5 apps
 
 > **Leçon de méthode de la ronde : les « MORT » du harnais étaient des FAUX POSITIFS, pas des bugs.**
 > 29 verdicts MORT sont sortis du lot. **Tous ceux rejoués un par un ont répondu** — aucun bouton

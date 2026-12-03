@@ -1,4 +1,4 @@
-## Ronde R199 — 2026-12-03 (18:00–20:55 UTC) — 5 findings (#8830 #8831 #8834 #8835 #8836), 5/5 apps parcourues
+## Ronde R199 — 2026-12-03 (18:00–20:44 UTC, 2 h 43) — 5 findings (#8830 #8831 #8834 #8835 #8836), 5/5 apps parcourues
 
 > **Étape 1bis (diff-driven).** Aucun fichier `front/` touché depuis le registre R198 (`394af271`) ;
 > 3 correctifs API mergés (#8822 `4326930bb`/`c283a889d`, #8825, #8826). Les trois ont été
