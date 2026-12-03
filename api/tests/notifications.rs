@@ -327,7 +327,7 @@ async fn notifications_page_total_reflects_filter_not_page_size() {
     insert_notification(&app_db, user_id, "lab_work_returned", "Doc 2", false).await;
 
     let state = AppState {
-        db: app_db,
+        db: app_db.clone(),
         jwt_secret: JWT_SECRET.to_string(),
         mailer: Arc::new(StubMailer),
     };
