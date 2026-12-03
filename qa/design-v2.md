@@ -4378,3 +4378,19 @@ comparaison de rendu, et c'est précisément pourquoi la géométrie des rects d
 **Bilan R196 définitif : 10 écrans comparés à LEUR maquette, 9 conformes, 1 divergent (#8808, P2).**
 Deux écrans qui **annoncent leurs raccourcis clavier** (`Secretariat Fiches patients v2`,
 `Secretariat Agenda v2`) ont vu **les 9 raccourcis affichés exécutés un par un** : tous fonctionnent.
+
+### Troisième tranche R196 — 2 écrans de plus (**total R196 : 12 comparés, 11 conformes, 1 divergent**)
+
+| app | écran/route | maquette | verdict | divergences | last_check ISO |
+|---|---|---|---|---|---|
+| praticien | `/patients/:id` dossier patient (1280×800) | `Praticien Dossier patient v2.html` | **conforme (structure)** | **La prescription nommée par le brief — « un journal, pas cinq sections » — est TENUE** : l'écran porte **un seul onglet « Journal »**, à côté de `Plans de traitement 91`, `Documents 20`, `Questionnaire médical`, `Facturation` — pas de retour aux 5 sections de l'ancien design. La rangée d'actions d'en-tête rend `Exporter / Nouveau devis / **Créer une ordonnance** / Démarrer une consultation` : **le correctif #8794 de R195 tient toujours**. Bascule « Masquer notes cliniques » présente. Le panneau « Alertes cliniques » rend bien `Allergie pénicilline`, `Anticoagulant (AVK)`, `ALD` — **côté praticien uniquement** (le secrétariat reçoit **403** sur `medical-record`, `dental-chart`, `notes`, `prescriptions`, `consultations`, `periodontal-chart`, vérifié cette ronde). Encart « Plan en cours · phase 1 / 1 · 450,00 € · sans devis ». 38 contrôles, 0 erreur. | 2026-12-03T01:36:00Z |
+| patient | `/appointments` réservation (390×844) | `Patient Réservation v2.html` | **conforme (rendu + MÉCANIQUE prouvée)** | **Les DEUX moitiés de la prescription du brief sont tenues.** ① « 3 jours de créneaux, CLIQUABLES, menant à la réservation » : la carte praticien porte bien **3 jours** (`Jeu. 3 décembre`, `Ven. 4 décembre`, `Sam. 5 décembre`) avec **6 créneaux cliquables** + « Voir plus de créneaux » ; le clic sur `09:00` **navigue** vers `/appointments/slots?providerId=…&slotId=…` et **pose un verrou** (`POST /v1/slots/:id/hold` — la garde anti-double-réservation), puis l'étape 2 rend **exactement** la structure de la maquette : puces de jour **avec leur compte de dispos** (`JEU 3 · 15 dispo`, `VEN 4 · 15 dispo`, `LUN 7 · 15 dispo`, `MAR 8 · 5 dispo`) et le découpage **Matin / Après-midi** (09:00→12:00, 14:00→16:00). ② « l'état *aucun créneau en ligne* s'affiche quand il n'y en a pas » : la carte `AT · Dr Annuaire Test` rend « **Aucun créneau en ligne pour ce praticien** » avec son repli « Voir sa fiche et ses coordonnées ». Facettes `Disponible / Téléconsult / Secteur 1 / Généraliste` + champ « Dentiste secteur 1 près de Bastille… ». 0 erreur. | 2026-12-03T01:42:00Z |
+
+**Bilan R196 définitif : 12 écrans comparés à LEUR maquette, 11 conformes, 1 divergent (#8808, P2).**
+Quota ≥ 5 : **dépassé ×2,4**. Les 5 mécaniques explicitement nommées par la consigne ont toutes été
+**exécutées** : carte praticien 3 jours cliquables + état vide ✔ · journal clinique unifié ✔ ·
+spotlight ⌘K/↑↓/⏎/Échap avec « Demander à Nubia » en tête ✔ · agenda secrétariat en grille semaine
+datée ✔ · timeline de commande patient qui avance aux transitions pharmacie ✔ · délivrance pharmacie
+avec lignes d'ordonnance et comparaison commande↔token ✔. *(Seule « consultation au fauteuil /
+encart Actes de la séance » n'a pas pu être jouée : ouvrir une consultation exige un RDV dans la
+fenêtre `starts_at ± …`, cf. X5 — raison de jeu de données.)*
