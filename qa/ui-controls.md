@@ -15236,49 +15236,77 @@ Les 86 verdicts « INTROUVABLE » sont une limite d'outillage connue (contrôle 
 défilement sur les listes très longues à 390 px), pas un défaut produit.
 
 
-### Ronde R198 — 2026-12-03T13:08:32Z (API + front live)
+
+### Ronde R198 — 2026-12-03T13:17:40Z (API + 5 fronts live)
 
 | app | écran / route | contrôles inventoriés | activés | OK | morts | cassés | last_check |
 |---|---|---|---|---|---|---|---|
-| patient | `/notifications` (390×844) — **écran NEUF de la ronde (#8818/#8819)** | 91 | 28 | 28 | 0 | 0 | 2026-12-03T13:08:32Z |
-| patient | `/notifications` — mécanique des 5 facettes (390×844) | 5 puces | 5 | 5 | 0 | 0 | 2026-12-03T13:08:32Z |
-| patient | `/profile/dependents` (390×844) | 5 | 5 | 5 | 0 | 0 | 2026-12-03T13:08:32Z |
-| patient | `/implant-passport` (390×844) | 49 | 30 | 30 | 0 | 0 | 2026-12-03T13:08:32Z |
-| patient | `/prescriptions` (390×844) | 104 | 30 | 30 | 0 | 0 | 2026-12-03T13:08:32Z |
-| patient | `/profile/consents` (390×844) | 11 | 10 | 8 | 0 | 0 *(2 désactivés = consentements non révocables, base légale « exécution du contrat de soins », cf. Arbitrage 1 — **légitimes**, la maquette v2 montre le même verrou « Toujours activé » + cadenas)* | 2026-12-03T13:08:32Z |
-| patient | `/financial` (390×844) | 73 | 30 | 30 | 0 | 0 | 2026-12-03T13:08:32Z |
-| patient | `/messaging` (390×844) | 9 | 9 | 9 | 0 | 0 | 2026-12-03T13:08:32Z |
-| patient | `/mes-rdv` (390×844) | 6 | 4 | 4 | 0 *(1 « MORT » **infirmé** : re-cliquer le segment déjà actif « À venir » est un no-op ; prouvé vivant en basculant sur « Historique (20) » puis retour — le contenu change dans les deux sens)* | 0 | 2026-12-03T13:08:32Z |
-| patient | `/documents` (390×844) | 25 | 17 | 17 | 0 *(1 « MORT » **infirmé** : facette « Tous 989 » déjà active, `aria-checked` true→true)* | 0 | 2026-12-03T13:08:32Z |
-| praticien | `/consultation` (1280×800) | 53 | 30 | 30 | 0 | 0 | 2026-12-03T13:08:32Z |
-| praticien | `/consultation?id=…` au fauteuil — mécanique d'ajout d'acte (1366×800) | dent + favori + dialogue | 3 | 3 *(dent 26 → favori `HBLD001` → « Ajouter » → 409 `clinical_risk_warning` rendu en modale « Alerte clinique » + bouton « Compris »)* | 0 | 0 | 2026-12-03T13:08:32Z |
-| praticien | `/patients` (1280×800) | 158 | 30 | 30 | 0 | 0 | 2026-12-03T13:08:32Z |
-| praticien | `/devis` (1280×800) | 72 | 3 | 3 | 0 | 0 | 2026-12-03T13:08:32Z |
-| secretariat | `/devis` (1280×800) | 31 | 23 | 23 | 0 *(1 « MORT » **infirmé** : « Envoyer » fonctionne — `DEV-4083` passe `draft` → `sent`, compteurs « Brouillons 320→319 » / « À signer 270→271 ». Faux positif : le harnais ne journalise que les réponses ≥ 400)* | 0 | 2026-12-03T13:08:32Z |
-| secretariat | `/stock` (1280×800) | 31 | 19 | 19 | 0 *(1 « MORT » **infirmé** : « Voir » ouvre le volet de détail — « Demande du 03/12 · 02:53 », articles, timeline « Suivi » 3 étapes ; aucun appel réseau car le détail est déjà en mémoire)* | 0 | 2026-12-03T13:08:32Z |
-| secretariat | `/team-messages` (1280×800) | 19 | 16 | 15 | 0 *(1 « MORT » **infirmé** : « Équipe » = entrée de rail de la page courante)* | 0 *(1 désactivé)* | 2026-12-03T13:08:32Z |
-| secretariat | `/`, `/agenda`, `/salle-attente`, `/patients`, `/audit-log` (1280×800) | 219 (parcours + inventaire) | — | — | 0 | 0 | 2026-12-03T13:08:32Z |
-| pharmacie | `/`, `/devis`, `/stock`, `/messages`, `/notification-preferences` (1280×800) | 163 | 10+ | 10+ | 0 *(1 « MORT » **infirmé** : facette « En cours 170 » déjà active, `aria-checked` true→true)* | 0 | 2026-12-03T13:08:32Z |
-| pharmacie | `/messages` — ouverture d'un fil (1280 **et** 1440) | 1 conversation | 1 | 1 | 0 | 0 | 2026-12-03T13:08:32Z |
-| infirmiere | `/` 3 onglets Disponibilité / Offres / Ma visite (390×844) | 27 | 12 | 12 | 0 | 0 | 2026-12-03T13:08:32Z |
-| **TOTAL RONDE R198** | **21 écrans/mécaniques, 5 apps sur 5 + tunnel SSR** | **~1120 inventoriés** | **~300 activés** | **~300 OK** | **0 mort** | **0 cassé** | 2026-12-03T13:08:32Z |
+| patient | `/documents` (390×844) | 25 | 17 | 17 | 0 *(1 « MORT » **infirmé(s)**) | 0 | 2026-12-03T13:17:40Z |
+| patient | `/financial` (390×844) | 73 | 30 | 30 | 0 | 0 | 2026-12-03T13:17:40Z |
+| patient | `/implant-passport` (390×844) | 49 | 30 | 30 | 0 | 0 | 2026-12-03T13:17:40Z |
+| patient | `/mes-rdv` (390×844) | 6 | 4 | 4 | 0 *(1 « MORT » **infirmé(s)**) | 0 | 2026-12-03T13:17:40Z |
+| patient | `/messaging` (390×844) | 9 | 9 | 9 | 0 | 0 | 2026-12-03T13:17:40Z |
+| patient | `/notifications` (390×844) | 91 | 28 | 28 | 0 | 0 | 2026-12-03T13:17:40Z |
+| patient | `/prescriptions` (390×844) | 104 | 30 | 30 | 0 | 0 | 2026-12-03T13:17:40Z |
+| patient | `/profile/consents` (390×844) | 11 | 10 | 8 | 0 | 0 | 2026-12-03T13:17:40Z |
+| patient | `/profile/dependents` (390×844) | 5 | 5 | 5 | 0 | 0 | 2026-12-03T13:17:40Z |
+| pharmacie | `/` (1280×800) | 20 | 10 | 10 | 0 *(1 « MORT » **infirmé(s)**) | 0 | 2026-12-03T13:17:40Z |
+| pharmacie | `/devis` (1280×800) | 21 | 14 | 14 | 0 *(3 « MORT » **infirmé(s)**) | 0 | 2026-12-03T13:17:40Z |
+| pharmacie | `/stock` (1280×800) | 9 | 9 | 9 | 0 *(1 « MORT » **infirmé(s)**) | 0 | 2026-12-03T13:17:40Z |
+| praticien | `/consultation` (1280×800) | 53 | 30 | 30 | 0 | 0 | 2026-12-03T13:17:40Z |
+| praticien | `/devis` (1280×800) | 72 | 3 | 3 | 0 | 0 | 2026-12-03T13:17:40Z |
+| praticien | `/lab-work-orders` (1280×800) | 11 | 10 | 10 | 0 | 0 | 2026-12-03T13:17:40Z |
+| praticien | `/patients` (1280×800) | 158 | 30 | 30 | 0 | 0 | 2026-12-03T13:17:40Z |
+| praticien | `/stock` (1280×800) | 4 | 4 | 4 | 0 | 0 | 2026-12-03T13:17:40Z |
+| praticien | `/tasks` (1280×800) | 5 | 5 | 5 | 0 | 0 | 2026-12-03T13:17:40Z |
+| secretariat | `/agenda` (1280×800) | 67 | 28 | 28 | 0 | 0 | 2026-12-03T13:17:40Z |
+| secretariat | `/devis` (1280×800) | 31 | 23 | 23 | 0 *(1 « MORT » **infirmé(s)**) | 0 | 2026-12-03T13:17:40Z |
+| secretariat | `/salle-attente` (1280×800) | 14 | 12 | 11 | 0 | 0 | 2026-12-03T13:17:40Z |
+| secretariat | `/stock` (1280×800) | 31 | 19 | 19 | 0 *(1 « MORT » **infirmé(s)**) | 0 | 2026-12-03T13:17:40Z |
+| secretariat | `/team-messages` (1280×800) | 19 | 16 | 15 | 0 *(1 « MORT » **infirmé(s)**) | 0 | 2026-12-03T13:17:40Z |
+| patient | `/notifications` — mécanique des 5 facettes (390×844) | 5 puces | 5 | 5 | 0 | 0 | 2026-12-03T13:17:40Z |
+| praticien | `/consultation?id=…` au fauteuil — ajout d'acte (**1366**×800) | dent + favori + dialogue | 3 | 3 | 0 | 0 | 2026-12-03T13:17:40Z |
+| pharmacie | `/messages` — ouverture d'un fil (1280 **et** 1440) | 1 conversation | 1 | 1 | 0 | 0 | 2026-12-03T13:17:40Z |
+| infirmiere | `/` 3 onglets Disponibilité / Offres / Ma visite (390×844) | 27 | 12 | 12 | 0 | 0 | 2026-12-03T13:17:40Z |
+| infirmiere | `/notification-preferences` (390×844) | 5 | 5 | 5 | 0 | 0 | 2026-12-03T13:17:40Z |
+| **tunnel SSR** | `/`, `/dentiste/lyon`, `sitemap.xml`, `robots.txt` + **8 facettes exécutées** | 8 liens de facette | 8 | 8 | 0 | 0 | 2026-12-03T13:17:40Z |
+| **TOTAL RONDE R198** | **29 écrans/mécaniques — 5 apps sur 5 + tunnel SSR** | **934** | **410** | **406** | **0 mort** | **0 cassé** | 2026-12-03T13:17:40Z |
 
-> **Aucun contrôle mort ni cassé.** Les **5** verdicts « MORT » rendus par le harnais ont **tous été
-> infirmés à la main** — ils partagent la même signature « [relevé tardif 3700 ms] » et relèvent de
-> deux causes de faux positif, désormais connues : (a) re-cliquer une facette/segment **déjà actif**
-> est un no-op légitime (`aria-checked` true→true) ; (b) le harnais ne journalise que les réponses
-> **≥ 400**, si bien qu'une action réussie (200) apparaît comme « aucune requête ». Deux contrôles
-> ont été re-prouvés vivants par leur **effet métier** (« Envoyer » → `DEV-4083` `draft`→`sent` ;
-> « Voir » → volet de détail ouvert).
+> **Aucun contrôle mort ni cassé.** Les **10** verdicts « MORT » rendus par le harnais ont **tous été
+> infirmés**, et se répartissent en 4 causes de faux positif désormais caractérisées :
+> 1. **facette/segment déjà actif** (5 cas : « Tous 989 », « En cours 170 », « Tous 273 »,
+>    « À répondre (12) », « À venir (51) ») — `aria-checked` true→true, re-cliquer est un no-op
+>    légitime. Prouvé vivant pour « À venir » en basculant sur « Historique (20) » puis retour :
+>    le contenu change dans les deux sens ;
+> 2. **entrée de rail de la page courante** (1 cas : « Équipe ») ;
+> 3. **le harnais ne journalise que les réponses ≥ 400**, donc une action réussie (200) paraît
+>    muette (2 cas, tous deux re-prouvés par leur **effet métier** : « Envoyer » fait passer
+>    `DEV-4083` de `draft` à `sent`, compteurs « Brouillons 320→319 » / « À signer 270→271 » ;
+>    « Voir » ouvre le volet de détail — articles + timeline « Suivi » 3 étapes) ;
+> 4. **ligne de tableau non interactive** (2 cas : `DEV-P-0278`, `DEV-P-0240`) — les lignes de
+>    `pharmacie /devis` sont des `role=group`, l'action vit dans le bouton « Préparer »/« Voir »
+>    de la ligne, qui lui répond.
+>
+> Les **4** contrôles désactivés sont légitimes : 2 consentements **non révocables** (base légale
+> « exécution du contrat de soins », cf. *Arbitrage 1* — la maquette v2 montre le même verrou
+> « Toujours activé » + cadenas), les autres sont des facettes déjà sélectionnées.
 >
 > **Cas adversariaux (Étape 2f) — 5/5 conformes** : double-clic rapide sur « Tout marquer lu » →
-> **un seul** `POST /v1/notifications/read-all` (anti-double-submit correct) ; bouton **Retour** du
-> navigateur au milieu d'un flux → état cohérent (`blank` 0,592, 22 contrôles) ; **coupure réseau**
-> (`route.abort()` sur `*/v1/*`) sur `/financial`, `/documents`, `/mes-rdv` → dégradation digne,
-> icône + « Erreur réseau. Vérifiez votre connexion. » + « Réessayer », **message bien exposé** dans
-> l'arbre Semantics (`role="group" aria-label="Erreur réseau…"`) ; **250 caractères** dans la
-> messagerie → **0** contrôle hors viewport 390 px ; **e-mail malformé** sur `/forgot-password` →
-> bouton grisé **et** message « E-mail invalide. », aucune écriture envoyée, aucun 500.
+> **un seul** `POST /v1/notifications/read-all` ; **Retour** navigateur au milieu d'un flux → état
+> cohérent (`blank` 0,592, 22 contrôles) ; **coupure réseau** (`route.abort()` sur `*/v1/*`) sur
+> `/financial`, `/documents`, `/mes-rdv` → icône + « Erreur réseau. Vérifiez votre connexion. » +
+> « Réessayer », message **bien exposé** dans l'arbre Semantics
+> (`role="group" aria-label="Erreur réseau…"`) ; **250 caractères** dans la messagerie → **0**
+> contrôle hors viewport 390 px ; **e-mail malformé** sur `/forgot-password` → bouton grisé **et**
+> message « E-mail invalide. », aucune écriture, aucun 500.
 >
-> Les 403 répétés sur `GET /v1/cabinet/audit-log` observés sur **toutes** les pages secrétariat sont
-> la sonde de capacité de l'app (comportement connu des rondes précédentes), pas un défaut.
+> ⚠️ **Dette de méthode (à corriger dans le harnais avant R199)** : (a) journaliser **toutes** les
+> réponses, pas seulement les ≥ 400 — c'est la cause de 2 faux « MORT » sur 10 ; (b) `screenText`/
+> `allSem` **ne lisent pas** les nœuds `group` ni les modales : trois conclusions ont failli être
+> fausses cette ronde (dialogue d'ajout d'acte, message d'erreur réseau, grille semaine de
+> l'agenda) et n'ont été redressées que par la **capture d'écran**. La capture reste la source
+> autoritaire pour le contenu d'un canvas CanvasKit.
+>
+> Les 403 répétés sur `GET /v1/cabinet/audit-log` sur **toutes** les pages secrétariat sont la
+> sonde de capacité de l'app (`/cabinet/audit-log` est réservé au rôle `admin` : 403 pour
+> praticien **et** secrétaire, vérifié cette ronde), pas un défaut.
