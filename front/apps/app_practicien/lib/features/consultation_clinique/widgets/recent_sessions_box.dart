@@ -144,6 +144,14 @@ class _RecentSessionRow extends StatelessWidget {
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
+                  )
+                else
+                  Text(
+                    'Séance sans acte',
+                    style: textTheme.bodySmall?.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: onSurfaceVariant,
+                    ),
                   ),
                 if (practitioner != null && practitioner.isNotEmpty)
                   Text(
