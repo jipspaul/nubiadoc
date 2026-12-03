@@ -282,17 +282,25 @@ pub async fn create_appointment(
         // slot_id interne (jamais publié) le réserve directement, contournant
         // la même garde déjà posée sur le funnel hold (claim_and_hold_slot,
         // migration 0142/#3608) et les recherches publiques (marketplace.rs).
+        // #8834 (report de #7695 sur cette branche) : `status = 'open'` ne doit
+        // PAS être dans le WHERE, sinon un slot_id inexistant, supprimé,
+        // retiré de la réservation en ligne, appartenant à un autre praticien,
+        // ET un slot réellement déjà pris retombent tous sur la même absence
+        // de ligne -> `SlotTaken` affirme à tort qu'un créneau est déjà pris
+        // pour les quatre premiers cas. On récupère `status` et on ne renvoie
+        // `SlotTaken` que si la ligne existe bel et bien (même logique que la
+        // branche starts_at ci-dessous, #7695).
         let slot_row = sqlx::query(
-            "SELECT starts_at, ends_at FROM availability_slot \
-             WHERE id = $1 AND cabinet_id = $2 AND practitioner_id = $3 \
-             AND deleted_at IS NULL AND status = 'open' AND online_booking = true \
-             AND NOT EXISTS ( \
+            "SELECT starts_at, ends_at, status, EXISTS ( \
                  SELECT 1 FROM provider_unavailability pu \
                  JOIN provider prov ON prov.id = pu.provider_id \
                  WHERE prov.practitioner_id = $3 \
                    AND pu.starts_at < availability_slot.ends_at \
                    AND pu.ends_at > availability_slot.starts_at \
-             )",
+             ) AS unavailable \
+             FROM availability_slot \
+             WHERE id = $1 AND cabinet_id = $2 AND practitioner_id = $3 \
+             AND deleted_at IS NULL AND online_booking = true",
         )
         .bind(slot_id)
         .bind(cabinet_id)
@@ -300,7 +308,19 @@ pub async fn create_appointment(
         .fetch_optional(&mut *tx)
         .await
         .map_err(|_| AppError::Internal)?
-        .ok_or(AppError::SlotTaken)?;
+        .ok_or(AppError::SlotUnavailable)?;
+
+        let status: String = slot_row.try_get("status").map_err(|_| AppError::Internal)?;
+        if status != "open" {
+            return Err(AppError::SlotTaken);
+        }
+
+        if slot_row
+            .try_get::<bool, _>("unavailable")
+            .map_err(|_| AppError::Internal)?
+        {
+            return Err(AppError::SlotTaken);
+        }
 
         let sa: chrono::DateTime<chrono::Utc> = slot_row
             .try_get("starts_at")

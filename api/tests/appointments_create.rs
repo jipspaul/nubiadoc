@@ -498,7 +498,9 @@ async fn create_appointment_overlap_returns_409_slot_taken() {
     teardown(&db, &f).await;
 }
 
-// ── Test 3bis (#4405) : slot_id d'un créneau non publié → 409 slot_taken ─────
+// ── Test 3bis (#4405, code #8834) : slot_id d'un créneau non publié →
+// 409 slot_unavailable (pas slot_taken — report de #7695 sur la branche
+// slot_id, symétrique du test 3ter ci-dessous).
 
 #[tokio::test]
 async fn create_appointment_unpublished_slot_via_slot_id_returns_409() {
@@ -551,7 +553,68 @@ async fn create_appointment_unpublished_slot_via_slot_id_returns_409() {
         .await
         .unwrap();
     let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(v["code"], "slot_taken");
+    assert_eq!(v["code"], "slot_unavailable");
+
+    teardown(&db, &f).await;
+}
+
+// ── Test 3bis-bis (#8834) : slot_id qui n'existe pas du tout (ou appartenant
+// à un autre praticien) → 409 slot_unavailable, PAS slot_taken — sinon un
+// créneau jamais réservable est annoncé à tort comme « déjà pris ».
+
+#[tokio::test]
+async fn create_appointment_nonexistent_slot_id_returns_409_slot_unavailable() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = setup(&db, "nonexist-id").await;
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/appointments")
+                .header(
+                    "Authorization",
+                    format!(
+                        "Bearer {}",
+                        make_patient_jwt(f.patient_user_id, f.patient_account_id)
+                    ),
+                )
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_string(&json!({
+                        "provider_id": f.provider_id,
+                        "slot_id": Uuid::new_v4(),
+                        "motif": "détartrage"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        response.status(),
+        StatusCode::CONFLICT,
+        "un slot_id inexistant doit être traité comme indisponible, pas réservable"
+    );
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        v["code"], "slot_unavailable",
+        "un créneau qui n'a jamais existé n'est pas 'déjà pris' (slot_taken)"
+    );
 
     teardown(&db, &f).await;
 }
