@@ -15134,7 +15134,7 @@ discrimine rien sur cette app : il faut regarder la capture.
 
 ---
 
-## Ronde R196 — 2026-12-03 — 27 écrans-viewports audités (2 sections), 470 contrôles inventoriés, 184 jugés, **0 mort confirmé, 0 cassé**
+## Ronde R196 — 2026-12-03 — 31 écrans-viewports audités au harnais (2 sections) + 8 écrans sondés en ciblé, **658 contrôles inventoriés, 239 jugés (206 au harnais + 33 en ciblé), 0 mort confirmé, 0 cassé**
 
 | app | écran/route | contrôles inventoriés | activés/jugés | OK | morts | cassés | last_check ISO |
 |---|---|---|---|---|---|---|---|
@@ -15229,3 +15229,8 @@ discrimine rien sur cette app : il faut regarder la capture.
 > croire un instant que le champ « Code de retrait » de l'écran de délivrance était absent (il est
 > bien là, `<input aria-label="Code de retrait">` à `16,510 1256x56`, et il fonctionne).
 > **Filtrer sur `['textbox','input','textarea','searchbox'].includes(role)`.**
+
+**Chiffres de clôture R196 (relevés des 31 `SUMMARY` du harnais + sondes ciblées) :**
+`inventoriés 658 · jugés 239 · OK 192 · MORT 13 (tous infirmés → 0 confirmé) · CASSÉ 0 · DÉSACTIVÉ 1`
+Les 86 verdicts « INTROUVABLE » sont une limite d'outillage connue (contrôle non reconstruit après
+défilement sur les listes très longues à 390 px), pas un défaut produit.

@@ -13619,7 +13619,7 @@ _(relevé 2026-11-30T19:30:00Z — R193)_
 
 ---
 
-## Ronde R196 — 2026-12-03 (00:00–02:4x UTC) — **3 findings (2 × P1, 1 × P2)**, 5/5 apps parcourues **+ le tunnel SSR**, **10 écrans design-v2 comparés à LEUR maquette (9 conformes, 1 divergent)**, **27 écrans-viewports audités contrôle par contrôle / 470 contrôles inventoriés / 184 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **11/12 lignes de la matrice cross-app**
+## Ronde R196 — 2026-12-03 (00:00–02:4x UTC) — **3 findings (2 × P1, 1 × P2)**, 5/5 apps parcourues **+ le tunnel SSR**, **10 écrans design-v2 comparés à LEUR maquette (9 conformes, 1 divergent)**, **31 écrans-viewports audités contrôle par contrôle / 658 contrôles inventoriés / 239 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ** (13 verdicts « MORT » du harnais, tous infirmés un par un), **11/12 lignes de la matrice cross-app**
 
 ### Findings de la ronde — une MÊME famille, deux écrans, deux fichiers
 
