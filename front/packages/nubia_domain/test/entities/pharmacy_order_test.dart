@@ -282,16 +282,26 @@ void main() {
         expect(status.label, "Ouvert jusqu'à 19h00");
       });
 
-      test('avant l\'ouverture du jour → fermé', () {
+      test('avant l\'ouverture du jour → fermé, label informe de l\'heure d\'ouverture', () {
         final status = pharmacy.openingStatusAt(DateTime(2026, 10, 5, 8));
         expect(status!.isOpen, isFalse);
-        expect(status.label, 'Fermé');
+        expect(status.label, 'Ouvre à 09h00');
       });
 
-      test('jour sans plage déclarée → fermé', () {
-        // Mardi 2026-10-06 : aucune clé 'mar' dans openingHours.
+      test('après la fermeture du jour → fermé, label informe de la réouverture du lendemain', () {
+        // Lundi 2026-10-05, 20h — la seule plage connue est 'lun' donc la
+        // prochaine réouverture retombe sur le lundi suivant (#8835).
+        final status = pharmacy.openingStatusAt(DateTime(2026, 10, 5, 20));
+        expect(status!.isOpen, isFalse);
+        expect(status.label, 'Ouvre lundi à 09h00');
+      });
+
+      test('jour sans plage déclarée → fermé, label informe de la prochaine réouverture', () {
+        // Mardi 2026-10-06 : aucune clé 'mar' dans openingHours, la seule
+        // plage connue est 'lun' → prochaine réouverture lundi prochain (#8835).
         final status = pharmacy.openingStatusAt(DateTime(2026, 10, 6, 15));
         expect(status!.isOpen, isFalse);
+        expect(status.label, 'Ouvre lundi à 09h00');
       });
     });
   });
