@@ -333,7 +333,8 @@ class _BillingSummaryCard extends StatelessWidget {
                 ),
               ),
               Text(
-                formatQuoteCents(order.billingPatientShareCents!),
+                formatQuoteCents(order.billingPatientShareCents!,
+                    alwaysShowDecimals: true),
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: cs.onSurface,
                   fontWeight: FontWeight.w700,
@@ -369,7 +370,7 @@ class _BillingRow extends StatelessWidget {
           ),
         ),
         Text(
-          formatQuoteCents(amountCents),
+          formatQuoteCents(amountCents, alwaysShowDecimals: true),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: cs.onSurface,
             fontFeatures: tabularFigures,
