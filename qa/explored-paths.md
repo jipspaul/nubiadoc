@@ -13837,3 +13837,33 @@ Demande de visite résiduelle `713fee53` **annulée** (le garde `visit_request_a
 sinon toute nouvelle demande du patient) · visite `3693b096` menée à `done` · **profil infirmière
 re-vérifié en toute fin : `is_online:true`, `is_listed:true`, `service_radius_m:20000`, et
 `GET /search/nurses` rend bien 1 résultat.**
+
+### Clôture R196 — anti-double-booking + état final des 5 findings
+
+| transition | codes | verdict |
+|---|---|---|
+| **5 × `POST /v1/appointments` sur le MÊME créneau publié** (`2026-12-04T08:00`) | `201 409 409 409 409` | **anti-double-booking TENU** : **un seul** RDV existe réellement sur le créneau après coup (relevé via `GET /appointments?status=upcoming`), **0 × 5xx** — la contrainte d'exclusion DB fait son travail. |
+
+| issue | gravité | état à la clôture |
+|---|---|---|
+| #8804 | P1 | **corrigé, mergé, re-vérifié DÉPLOYÉ** |
+| #8806 | P1 | **corrigé, mergé, re-vérifié DÉPLOYÉ** |
+| #8808 | P2 | **corrigé, mergé, re-vérifié DÉPLOYÉ en fin de ronde** — les 4 montants de la carte rendent `60,00 € / 0,00 € / 0,00 € / 60,00 €`, un format unique |
+| #8810 | P2 | **ouvert** (déposé en fin de ronde) |
+| #8812 | P1 | **ouvert** (déposé en fin de ronde) |
+
+**Trois findings sur cinq ont été corrigés ET re-prouvés sur l'environnement déployé avant la clôture.**
+
+### Ce qui reste à faire en ouverture de R197
+1. **Rejouer X5 en DÉBUT de ronde**, quand un RDV du jour est encore dans la fenêtre
+   `starts_at − 2 h ≤ now ≤ ends_at + 1 h` — c'est le seul maillon cross-app jamais joué cette ronde,
+   et le seul moyen d'ouvrir une consultation (donc de tester l'encart « Actes de la séance » de
+   `Praticien Consultation v2.html`, la dernière mécanique nommée non exécutée).
+2. **Vérifier que #8810 et #8812 ont été corrigés**, et re-jouer leurs deux preuves :
+   `?has_saturday_slot=true` doit rendre 1 résultat (pas 17) ; 5 `cancel` simultanés doivent rendre
+   un seul 200 et **une seule** alerte au cabinet.
+3. **Relever l'état du profil infirmière AVANT tout audit de boutons** et le restaurer après — le
+   piège s'est reproduit **deux fois** cette ronde.
+4. **Reprendre le sweep de concurrence** sur les transitions non couvertes (`checkin`, `start`,
+   `complete`, `call-next`) dès qu'un RDV est dans la bonne fenêtre : le patron read-then-write de
+   #8812 peut exister ailleurs dans `scheduling.rs`.
