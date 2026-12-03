@@ -318,10 +318,8 @@ class _DocumentsLoadedState extends State<_DocumentsLoaded> {
     final textTheme = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
 
-    return Stack(
+    return Column(
       children: [
-        Column(
-          children: [
             // Sous-titre de comptage : volume du coffre-fort et fraîcheur
             // de son contenu, d'un coup d'œil sous le titre « Mes
             // documents » (maquette design-v2, écran 1).
@@ -400,11 +398,11 @@ class _DocumentsLoadedState extends State<_DocumentsLoaded> {
                       child: ListView(
                         controller: _scrollController,
                         physics: const AlwaysScrollableScrollPhysics(),
-                        // Bottom padding 88 : dégage la place sous le
-                        // dernier document pour que le FAB « Ajouter un
-                        // document » (toujours affiché, cf. plus bas) ne le
-                        // recouvre pas — même valeur que `mes_rdv_page.dart`.
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+                        // #8806 : le bouton « Ajouter un document » n'est
+                        // plus un flottant superposé à la liste — cette
+                        // marge basse n'a donc plus qu'un rôle cosmétique,
+                        // pas de recouvrement à éviter.
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                         children: [
                           if (pending != null) ...[
                             _PendingUploadCard(
@@ -451,24 +449,38 @@ class _DocumentsLoadedState extends State<_DocumentsLoaded> {
                       ),
                     ),
             ),
-          ],
-        ),
         // #7427 : action primaire de l'écran (déposer une pièce dans son
         // coffre) — un CTA planqué en fin de `ListView` n'est plus atteignable
         // dès que le coffre grossit (des dizaines de milliers de px de
-        // défilement sur un coffre bien rempli). Flottant, il reste
-        // accessible quel que soit le volume de documents ; masqué sur le
-        // coffre réellement vide où `_buildEmptyState` porte déjà sa propre
-        // action d'ajout.
+        // défilement sur un coffre bien rempli). #8806 : un
+        // `FloatingActionButton` flottant au-dessus de la liste (z-index 16)
+        // recouvrait la ligne qui se trouvait dessous, y compris à l'offset
+        // de scroll 0 (reproductible dès le premier écran sur un coffre bien
+        // rempli), et absorbait le clic de son bouton « Télécharger » — la
+        // marge basse du `ListView` ci-dessus ne protège que la DERNIÈRE
+        // ligne une fois défilé à fond, pas les autres offsets. Même motif
+        // déjà corrigé pour « Mes rendez-vous » (#8804) : ce bouton occupe
+        // désormais un vrai espace de layout, sous la liste, il ne peut donc
+        // plus jamais chevaucher une ligne quel que soit le scroll. Masqué
+        // sur le coffre réellement vide où `_buildEmptyState` porte déjà sa
+        // propre action d'ajout.
         if (state.documents.isNotEmpty)
-          Positioned(
-            right: 16,
-            bottom: 16,
-            child: FloatingActionButton.extended(
-              key: const Key('documents_add_fab'),
-              onPressed: () => _pickAndUpload(context),
-              icon: const Icon(Icons.upload_file_outlined),
-              label: const Text('Ajouter un document'),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const Key('documents_add_fab'),
+                  onPressed: () => _pickAndUpload(context),
+                  icon: const Icon(Icons.upload_file_outlined),
+                  label: const Text('Ajouter un document'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
             ),
           ),
       ],
