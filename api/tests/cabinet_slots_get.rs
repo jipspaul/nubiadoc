@@ -268,3 +268,56 @@ async fn get_cabinet_slots_filters_by_practitioner() {
 
     teardown(&db, &f).await;
 }
+
+// ── Test 3 (#8830) : `per_page`/`perPage`/`pageSize` refusés comme `page` ────
+//
+// #8816/#8822 n'avaient posé la garde 4 branches que sur
+// `/cabinet/appointments` : ici, seul `?page` était rejeté, les trois autres
+// variantes renvoyaient silencieusement la liste entière.
+
+#[tokio::test]
+async fn get_cabinet_slots_per_page_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = setup(&db, "perpage").await;
+    let st = state().await;
+
+    let token = make_pro_jwt(Uuid::new_v4(), f.cabinet_id, "secretary");
+
+    for (query, expected_param) in [
+        ("per_page=2", "per_page"),
+        ("perPage=2", "perPage"),
+        ("pageSize=2", "pageSize"),
+    ] {
+        let resp = app(st.clone())
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(format!("/v1/cabinet/slots?{query}"))
+                    .header("Authorization", format!("Bearer {}", token))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "query: {query}");
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(v["code"], "unsupported_pagination_param", "query: {query}");
+        assert!(
+            v["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            v["message"]
+        );
+    }
+
+    teardown(&db, &f).await;
+}
