@@ -410,16 +410,44 @@ class AppRouter {
               leading: backOrHomeLeading(context),
               title: const Text('Mes rendez-vous'),
             ),
-            floatingActionButton: FloatingActionButton.extended(
-              key: const Key('book_rdv_fab'),
-              onPressed: () => context.go(AppRouter.book),
-              icon: const Icon(Icons.event_available_outlined),
-              // #6737 : libellé métier, pas l'anglicisme « Booker » — même
-              // formulation que le bouton de l'accueil (#6704), pour que le
-              // patient reconnaisse la même action aux deux endroits.
-              label: const Text('Prendre un rendez-vous'),
+            // #8804 : un FloatingActionButton est ancré à une position FIXE
+            // du viewport, alors que la liste défile dessous — quel que soit
+            // le scroll (y compris à l'offset 0), une carte finit par passer
+            // exactement sous lui et perd son « ⋯ »/son action primaire, qui
+            // deviennent inatteignables (le FAB vole le clic). La marge de
+            // fin de liste (#6704, `mes_rdv_page.dart`) ne protégeait que la
+            // DERNIÈRE carte une fois scrollé à fond, pas les autres. Même
+            // pattern déjà corrigé pour « Mes proches » (#6652) : l'action
+            // sort du flottant pour une zone basse qui occupe un vrai espace
+            // de layout, hors de la zone de défilement — elle ne peut donc
+            // plus jamais chevaucher une carte.
+            body: Column(
+              children: [
+                const Expanded(child: MesRdvPage()),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        key: const Key('book_rdv_fab'),
+                        onPressed: () => context.go(AppRouter.book),
+                        icon: const Icon(Icons.event_available_outlined),
+                        // #6737 : libellé métier, pas l'anglicisme « Booker »
+                        // — même formulation que le bouton de l'accueil
+                        // (#6704), pour que le patient reconnaisse la même
+                        // action aux deux endroits.
+                        label: const Text('Prendre un rendez-vous'),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            body: const MesRdvPage(),
             // #8624 : le shell patient pousse désormais sa route sur chaque
             // onglet (au lieu d'un simple index local) — cette barre offre
             // donc la même sortie vers les autres onglets qu'à la racine.
