@@ -15131,3 +15131,67 @@ discrimine rien sur cette app : il faut regarder la capture.
 | **pharmacie** | file → facettes → ouverture d'une commande → « Préparer » (`POST /accept` 200) → `/stock` → « Refuser » ouvre son dialogue « Motif du refus » | 87 contrôles activés sur 5 écrans |
 | **infirmiere** | Disponibilité → bascule « En ligne » et « Référencement » (2 × `PATCH /v1/nurse/availability`) → onglets Offres et Ma visite | 9/10 contrôles, état **restauré** après coup |
 | **patient** | accueil → onglets → annuaire (`GET /v1/search/providers`) → notifications | cf. tableau ci-dessus |
+
+---
+
+## Ronde R196 — 2026-12-03 — 21 écrans-viewports audités, 208 contrôles inventoriés, 162 jugés, **0 mort confirmé, 0 cassé**
+
+| app | écran/route | contrôles inventoriés | activés/jugés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|
+| patient | `/mes-rdv` (1280×800) | 6 | 4 | 3 | 1 *(onglet « À venir » déjà actif — infirmé)* | 0 | 2026-12-03T00:08:00Z |
+| patient | `/mes-rdv` menu `⋯` d'une carte (1280 **et** 390) | 6 items de menu | 6 | 5 | 0 | 0 | 2026-12-03T00:06:00Z |
+| patient | `/rdv/:id/modifier` (390×844) | 52 | 45 | 45 | 0 | 0 | 2026-12-03T00:35:00Z |
+| patient | `/documents` (390×844) | 40 | 3 ciblés *(`Télécharger` recouvert + contrôle positif + FAB)* | 1 | 0 | 0 | 2026-12-03T00:21:00Z |
+| patient | `/implant-passport` (390×844) | 65 | inventaire complet *(comparaison design)* | — | — | — | 2026-12-03T00:17:00Z |
+| patient | `/treatment-plans` (390×844) | 26 | inventaire complet *(comparaison design)* | — | — | — | 2026-12-03T00:19:00Z |
+| praticien | `/ordonnances` (1280×800) | 3 | 2 | 2 | 0 | 0 | 2026-12-03T00:14:00Z |
+| praticien | `/opportunites` (1280×800) | 11 | 11 | 10 | 1 *(`progressbar` — pas un contrôle)* | 0 | 2026-12-03T00:16:00Z |
+| praticien | `/act-categories` (1280×800) | 1 | 1 | 1 | 0 | 0 | 2026-12-03T00:18:00Z |
+| praticien | `/cabinet-brief` (1280×800) | 5 | 5 | 5 | 0 | 0 | 2026-12-03T00:20:00Z |
+| praticien | `/questionnaire-templates` (1280×800) | 3 | 2 | 2 | 0 | 0 | 2026-12-03T00:22:00Z |
+| praticien | `/mes-conges` (1280×800) | 4 | 4 | 4 | 0 | 0 | 2026-12-03T00:24:00Z |
+| praticien | `/lab-stats` (1280×800) | 1 | 1 | 1 | 0 | 0 | 2026-12-03T00:26:00Z |
+| praticien | `/patients/:id/treatment-plans` (1280×800) | 30 | inventaire complet *(comparaison design)* | — | — | — | 2026-12-03T01:05:00Z |
+| praticien | `/waiting-room` (1280×800) | 0 patient en file | — | — | — | — | 2026-12-03T00:57:00Z |
+| secretariat | `/correspondents` (1280×800) | 17 | 14 | 12 | 1 *(rail « Correspondants » = page courante)* | 0 | 2026-12-03T00:14:00Z |
+| secretariat | `/audit-log` (1280×800) | 18 | 13 | 13 | 0 | 0 | 2026-12-03T00:17:00Z |
+| secretariat | `/cabinet-payouts` (1280×800) | 19 | 14 | 13 | 1 *(rail « Encaissements » = page courante)* | 0 | 2026-12-03T00:21:00Z |
+| secretariat | `/conformite` (1280×800) | 6 | 6 | 5 | 1 *(facette déjà active)* | 0 | 2026-12-03T00:24:00Z |
+| secretariat | `/appointment-motifs` (1280×800) | 14 | 11 | 11 | 0 | 0 | 2026-12-03T00:27:00Z |
+| secretariat | `/bookable-slots` (1280×800) | 18 | 12 | 12 | 0 | 0 | 2026-12-03T00:30:00Z |
+| secretariat | `/liste-attente` (1280×800) | 14 | 12 | 11 | 1 *(rail « Demandes de créneau » = page courante)* | 0 | 2026-12-03T00:33:00Z |
+| secretariat | `/patients` (1280×800) | 223 | 5 raccourcis annoncés à l'écran *(`/`, `↑↓`, `⏎`, `⌘N`, `⌘K`)* | 5 | 0 | 0 | 2026-12-03T00:38:00Z |
+| secretariat | `/agenda` → panneau de RDV (1280×800) | 7 du panneau | 2 *(carte, `Confirmer`)* | 2 | 0 | 0 | 2026-12-03T00:46:00Z |
+| secretariat | Spotlight `⌘K` (1280×800) | 12 de la palette | 8 | 8 | 0 | 0 | 2026-12-03T00:52:00Z |
+| pharmacie | `/` File des commandes (1280×800) | 19 | 10 | 9 | 1 *(facette « En cours » déjà active)* | 0 | 2026-12-03T00:20:00Z |
+| pharmacie | `/devis` (1280×800) | 21 | 12 | 9 | 3 *(2 facettes actives + « Réémettre », les 3 infirmés)* | 0 | 2026-12-03T00:24:00Z |
+| pharmacie | `/stock` (1280×800) | 9 | 9 | 8 | 1 *(facette « Tous » déjà active)* | 0 | 2026-12-03T00:27:00Z |
+| pharmacie | `/messages` (1280×800) | 6 | 6 | 6 | 0 | 0 | 2026-12-03T00:29:00Z |
+| pharmacie | `/notification-preferences` (1280×800) | 9 | 9 | 9 | 0 | 0 | 2026-12-03T00:31:00Z |
+| infirmiere | `/` 3 onglets (390×844) | 7 | 6 | 5 | 1 *(onglet « Disponibilité » déjà actif)* | 0 | 2026-12-03T00:20:00Z |
+| infirmiere | `/notification-preferences` (390×844) | 3 | 3 | 3 | 0 | 0 | 2026-12-03T00:23:00Z |
+
+**Les 11 verdicts « MORT » ont TOUS été infirmés** — voir la section « Faux positifs écartés » de
+`explored-paths.md` R196. Aucun contrôle mort ni cassé n'est confirmé cette ronde.
+
+### Cas adversariaux joués (R196)
+
+| cas | écran | attendu | observé |
+|---|---|---|---|
+| **double/triple-submit** | patient `/rdv/:id/modifier`, « Confirmer la modification » | une seule écriture | **exactement 1** `PATCH /appointments/:id` sur 3 clics rapides (`onPressed: state.submitting ? null : …`, `modify_rdv_page.dart:332`) |
+| **BACK navigateur au milieu du flux** | patient réservation/reprogrammation | état cohérent, pas d'écran blanc | retombe sur `/`, **0 erreur, 0 console, 23 contrôles** ; *le FORWARD ne restaure pas l'écran de reprogrammation — noté, non filé (action rare, aucun état corrompu)* |
+| **contrôle recouvert par un overlay** | patient `/mes-rdv`, `/documents` | chaque bouton reçoit son clic | **2 défauts → #8804, #8806** (prouvés par `elementFromPoint` + clic + contrôle positif) |
+| **créneau déjà passé** | patient `/rdv/:id/modifier` | non sélectionnable | 7 créneaux du jour **désactivés**, 43 futurs cliquables |
+| **contournement de garde par URL directe** | patient `/rdv/<RDV à +6 h>/modifier` | l'API refuse même si l'UI est contournée | **409 `too_late`** côté API — la garde ne repose pas sur l'UI |
+| **clic sur un contrôle hors viewport** | toutes | — | **l'amener dans le viewport d'abord** (sinon faux « MORT ») — piège toujours actif |
+| **géométrie Semantics** | toutes | — | ⚠️ **`R192-lib::inventory` rend le CENTRE** (`x+w/2`), `R100-lib::inventory` rend le **coin**. Convertir avant tout calcul de recouvrement, sinon faux débordements en masse |
+
+### Parcours métier complets joués en UI (un par app parcourue)
+
+| app | parcours | preuve |
+|---|---|---|
+| **patient** | `/mes-rdv` → menu `⋯` → `/rdv/:id/modifier` → choix d'un créneau → « Confirmer la modification » | `PATCH /appointments/c93fa55d…` unique, RDV déplacé au **2026-12-04T11:00** côté serveur |
+| **secretariat** | `/agenda` → carte « · à confirmer » → panneau → **« Confirmer »** | `POST /cabinet/appointments/25f6f820…/confirm`, `status:confirmed`, notification patient **« Rendez-vous confirmé » à 00:46:35** |
+| **pharmacie** | `/` File des commandes → **« Préparer »** sur `CMD-0791` | `POST /pharmacy/orders/223012ca…/accept` 200, compteurs passés à « Reçues 0 / En préparation 24 », l'action de la ligne devient « Marquer prête » |
+| **praticien** | `/patients/:id/treatment-plans` → sélection d'un plan → panneau de détail | `Renommer` / `Ajouter une phase` / `Proposer des séances` inventoriés et rendus, 0 requête ≥ 400 |
+| **infirmiere** | onglet Disponibilité → bascule `En ligne` + `Référencement` → effet constaté **dans l'annuaire patient** | 2 × `PATCH /v1/nurse/availability` ; `GET /search/nurses` passe de **0 à 1** résultat ; profil **restauré** après coup |

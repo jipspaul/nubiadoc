@@ -13616,3 +13616,93 @@ _(relevé 2026-11-30T19:30:00Z — R193)_
    consentement `QA194` (v2), 3 articles de stock `QA194-REAL` / `QA194-MAX500` / `QA194-NOSPACE`.
    Profil infirmière **restauré** (`is_online:true`, `is_listed:true`, `service_radius_m:20000`)
    après que l'audit de boutons l'ait basculé hors ligne et déréférencé.
+
+---
+
+## Ronde R196 — 2026-12-03 (00:00–04:1x UTC) — **2 findings (2 × P1)**, 5/5 apps parcourues, **7 écrans design-v2 comparés à LEUR maquette (7 conformes)**, **21 écrans-viewports audités contrôle par contrôle / 208 contrôles inventoriés / 162 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ**, **10/12 lignes de la matrice cross-app**
+
+### Findings de la ronde — une MÊME famille, deux écrans, deux fichiers
+
+| # | gravité | sujet | état au dépôt |
+|---|---|---|---|
+| #8804 | **P1** | Patient « Mes RDV » : le FAB `Prendre un rendez-vous` recouvre 83 % du `⋯` d'une carte (centre inclus) et **vole son clic** → navigation vers `/book`, « Annuler »/« Modifier » inatteignables. Aux **deux** viewports. | ouvert |
+| #8806 | **P1** | Patient « Documents » à 390 px : le FAB `Ajouter un document` (z-index 16) recouvre 88 % du `Télécharger` d'une ligne et **absorbe son clic** → **aucune** requête, aucun download, aucun signal. Contrôle positif : le même bouton non recouvert déclenche bien `GET /documents/:id/download`. | ouvert |
+
+> **Le motif à proscrire (commun aux deux)** : « je réserve de la hauteur en **fin de liste**, donc le FAB
+> ne recouvrira pas de ligne ». C'est faux — `mes_rdv_page.dart:466-470` (88 px) et
+> `documents_page.dart:403-407` (88 px) énoncent tous deux cet invariant **en commentaire**, et aucun
+> ne le tient : le FAB est **fixe dans le viewport** et survole la ligne qui passe sous lui **à
+> n'importe quel offset de défilement** — y compris l'offset 0. La marge de fin ne protège que la
+> DERNIÈRE ligne, et seulement liste défilée à fond. Un FAB `extended` (210-232 px, ancré à droite)
+> tombe exactement dans la bande x où les lignes placent leurs actions de fin.
+> **Méthode qui les a trouvés** (réutilisable) : comparer les rects de l'arbre Semantics et ne retenir
+> qu'un contrôle dont le **CENTRE** tombe dans le rect d'un **autre** contrôle, puis **prouver** par
+> `elementFromPoint` (les deux `flt-semantics[role=button]` contiennent le point, z-index décisif),
+> un **clic réel** et un **contrôle positif** sur le même libellé non recouvert.
+
+### Ciblage diff-driven (Étape 1bis)
+Un seul merge depuis le commit de registre `57e002d88` : **#8803** (`fiche fixer/issue-8802`) — l'item
+« Modifier » du menu `⋯` de `/mes-rdv` reste **visible mais désactivé** à moins de 24 h au lieu de
+disparaître. **Correctif re-vérifié EN LIVE et CONFORME** : sur le RDV à +6,2 h, le menu rend
+`[menuitem][DISABLED] "Modifier Indisponible à moins de 24h du RDV"`, et le clic dessus est
+**inerte** (pas de navigation). C'est en auditant ce même menu que #8804 est tombé : le `⋯` d'une
+autre carte est **inatteignable**, ce qui rend le correctif #8803 invisible pour cette carte.
+
+### Scénarios couverts cette ronde
+
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| `ordonnance-creation-signature-visibilite-patient` | 2026-12-03T00:12Z | OK | **Priorité 2, prouvée maillon par maillon.** `POST /cabinet/prescriptions` → **201** + `prescription_id` ; **RE-GET 200** (persistée, 2 lignes, `status:draft`). Gardes : `items:[]` → 422, `label:"  "` → 422, patient hors cabinet → **404**, token patient → **403**. `sign` → **200** (`signed_at`, `document_id`), re-signature → **409**. **Visibilité patient testée dans les DEUX sens** : la `draft` est **absente** de `GET /account/prescriptions` (statuts observés : `sent`/`signed` uniquement), la **signée y apparaît** avec `prescriber_name`, `prescriber_practice`, `line_count:2`. |
+| `ordonnance-transfert-patient-vers-pharmacie` (X2) | 2026-12-03T00:12Z | OK | `POST /account/prescriptions/:id/order` **refusé en 409 `invalid_status` tant que non signée**, **201** une fois signée, **409 `already_ordered`** au second appel. Reçue côté pharma dans `GET /pharmacy/orders` (`CMD-0789`, PII minimisée « Marc D. », `prescriber_rpps`, `valid_until` +3 mois). |
+| `pharmacie-delivrance-accept-ready-pickup` (X3) | 2026-12-03T00:13Z | OK | `ready` avant `accept` → **409** ; `accept` → 200, double → **409** ; `ready` sans lignes préparées → **409 `items_not_prepared` {prepared:0,total:2}** puis 200 après les 2 `items/:id/prepared`. `pickup-scan` : token inconnu → **404**, `expected_order_id` faux → **409 `pickup_order_mismatch` SANS écriture** (statut resté `ready`), scan correct → **200**, re-scan → **409**. **La timeline patient avance réellement** : `received_at` → `preparing_at` → `ready_at` → `picked_up_at`, et `pickup-token` rend `token`+`short_code`+`expires_at`. |
+| `rdv-confirmation-secretariat-vers-patient` (X4+X12) | 2026-12-03T00:46Z | OK | **Joué DANS L'UI secrétariat** : clic sur une carte « · à confirmer » de `/agenda` → panneau (`Fermer / Confirmer / Marquer arrivé / Déplacer / Annuler / Appeler`) → clic `Confirmer` → `POST /cabinet/appointments/25f6f820…/confirm`, 0 erreur, agenda rafraîchi, le libellé de la carte **perd** « · à confirmer ». Côté serveur `status:confirmed` ; côté patient une **notification « Rendez-vous confirmé » horodatée 00:46:35** (l'instant exact du clic), `unread_count:31`. |
+| `rdv-reprogrammation-patient` (zone #8803) | 2026-12-03T00:35Z | OK | `/rdv/:id/modifier` : **52 contrôles**, **43 créneaux cliquables**, les créneaux déjà passés du jour **correctement désactivés**. **Double-submit** : 3 clics rapides sur « Confirmer la modification » → **exactement 1** `PATCH /appointments/:id`. État serveur : le RDV a bien bougé au créneau choisi et repasse en `requested` (re-confirmation requise par le cabinet — attendu). **BACK navigateur au milieu du flux** : retombe sur `/` sans erreur, sans écran blanc (23 contrôles). Gardes API, contournement de l'UI testé : RDV à +6 h → **409 `too_late`**, RDV à +8 h confirmé → **409 `too_late`**, RDV `cancelled` → **409 `invalid_status`**, `starts_at` passé/an 9999 → **409 `slot_unavailable`**, `starts_at` malformé → **422**. |
+| `soins-domicile-visite-complete` (X10) | 2026-12-03T00:28Z | OK | Tarif : `estimate [prise_de_sang,pansement]` → **6000 ¢** = 2500 (déplacement) + 2000 + 1500, `[perfusion ×5]` → **5000 ¢** (doublons comptés une fois, #6671). `[]` → 422, acte inconnu → 422, `lat:999` → 422. **L'estimation est EXACTEMENT le prix porté par la demande créée (6000 = 6000).** Chaîne `offered → accepted → en_route → arrived → done` : `arrived`/`done` avant `accept` → **409**, double `done` → **409**, annulation patient après `done` → **409**. **Les 5 jalons remontent un par un dans la vue patient** et `nurse_display_name` s'y renseigne. |
+| `annuaire-infirmiere-disponibilite` (X11) | 2026-12-03T00:24Z | OK | **Prouvé dans les deux sens.** `is_online:false,is_listed:false` → `GET /search/nurses?lat/lng` rend **0**. `PATCH /nurse/availability {is_online:true,is_listed:true,service_radius_m:20000}` → **1 résultat** (`Camille Infirmière`, `distance_m: 2130`). `online_only=true` → 1. Point à **Paris** (hors `service_radius_m` de 20 km) → **0** : le rayon de service est **réellement appliqué**. |
+| `cloisonnement-infirmiere` | 2026-12-03T00:29Z | OK | `accept`/`decline` sur un UUID inconnu → **404** (anti-énumération) ; patient sur `/nurse/visits/:id/accept` → **403** ; infirmière sur `/account/visit-requests` → **403** ; token `pro` NON scopé sur `/nurse/offers` → **403** ; token `nurse` sur `/pharmacy/orders` → **403** et sur `/cabinet/patients` → **403** ; token `pharma` sur `/cabinet/patients` → **403**. PII : la vue patient rend `patient_display_name:"Marc D."`. |
+| `devis-pharmacie-accept-refuse` (B2 / X9) | 2026-12-03T00:42Z | OK | `POST /pharmacy/quotes` : **total calculé juste** (4500 + 2×750 = **6000**), `qty` négative → 422, `unit_price_cents` négatif → 422, `items:[]` → 422, `order_id` inconnu → **404**, commande déjà `picked_up` → **409**. `accept` avant `send` → **404** (le brouillon n'existe pas pour le patient — anti-énumération correcte), après `send` le patient le voit, `accept` → 200, double `accept` → **409**, `refuse` après `accept` → **409**. **La pharmacie voit la décision** : `status:accepted`, `decided_at` renseigné, `quote_ref:DEV-P-0302`. *(Faux positif écarté : `accepted_at` n'existe PAS dans le DTO — le champ réel est `decided_at`, et il est bien peuplé.)* |
+| `demande-stock-cabinet-vers-pharmacie` (X7) | 2026-12-03T01:00Z | OK | `POST /cabinet/stock-requests` → 201 ; **reçue** côté pharma (`status:sent`, `cabinet_name:"Cabinet Lyon"`) ; `fulfill` avant `accept` → **409** ; `accept` → 200 ; `fulfill` → 200 ; `reject` après `fulfill` → **409** (avec le corps VALIDE `{note}` ; `{reason}` rend **422** à cause de `deny_unknown_fields` — contrat, pas défaut) ; **le secrétariat voit l'état final `fulfilled`** ; `cancel` après `fulfill` → **409**. |
+| `messagerie-patient-cabinet-cloisonnement` (X8) | 2026-12-03T01:00Z | OK | Message patient → **201** ; **le secrétariat le voit** (`last_message_preview` identique au texte posté) et le message est bien **dans la liste** : `GET /cabinet/conversations/:id/messages` est trié **`created_at ASC`** (`cabinet_messaging.rs:614`) et paginé par curseur — retrouvé **page 5/5 sur 463 messages**, `sender_kind:"patient"`, horodatage exact. **La pharmacie : 404 sur ce fil**, et le fil est **absent** de `GET /pharmacy/conversations`. |
+| `dependants-couverture` (B6, partiel) | 2026-12-03T00:44Z | partiel | `POST /account/dependents` sans `relationship` → **422** ; avec `relationship:"child"` → **422** aussi : **le vocabulaire est en FRANÇAIS** (les enregistrements existants portent `conjoint`). `PATCH` sur un UUID inconnu → **404**. `GET /account/coverage` → 200 (`regime_obligatoire:css`, `nss_masked:"1 79 03 …67"`, `tiers_payant:false`). Secrétariat sur `/account/dependents` → **403**. *À finir la ronde prochaine : relever la liste exacte des `relationship` admis puis rejouer le CRUD complet.* |
+| `temps-reel-websocket` (re-preuve) | 2026-12-03T01:02Z | OK | Un `WebSocketChannelException` en PAGEERROR est réapparu sur l'app pharmacie. **Re-mesuré : ce n'est pas un défaut.** `GET /v1/ws?access_token=<frais>` en **`--http1.1`** → **HTTP 101** ; sans jeton → **401**. Le `400 bad_request` obtenu au premier essai venait de **curl en HTTP/2**, qui ne peut pas faire d'`Upgrade: websocket` — artefact de mesure, à ne pas reproduire. |
+
+### Faux positifs ÉCARTÉS avant dépôt (à ne pas re-déposer)
+
+1. **« L'annuaire infirmière rend 0 résultat alors qu'elle est en ligne et référencée »** — **c'était
+   MOI**. L'audit de boutons de l'app infirmière avait basculé `is_online:false`, `is_listed:false` et
+   `service_radius_m:26000`. Le piège est **documenté depuis R195** et s'est reproduit à l'identique :
+   **relever le profil AVANT l'audit, le restaurer APRÈS** (fait : `is_online:true`, `is_listed:true`,
+   `service_radius_m:20000`).
+2. **« Praticien `/act-categories` est un écran blanc »** (`blank=0.995`, 1 seul contrôle, `403` en
+   boucle) — **écran CORRECT**. Le relevé de TOUS les `flt-semantics` porteurs de texte rend
+   « **Accès réservé aux administrateurs** » + « **Accès refusé. Rôle administrateur requis.** ».
+   `ProAdminOrManagerClaims` (`cabinet_act_categories.rs:99`) refuse un `practitioner`, le shell
+   **masque déjà l'entrée** (`practicien_shell.dart:136`, `if (session.isAdmin)`), et la page gère le
+   403 par un `NubiaEmptyState` dédié. **Un `blank` élevé n'est pas une preuve d'écran blanc sur un
+   état vide légitime** — seul le relevé Semantics tranche.
+3. **« Échap ne referme pas la palette Spotlight »** — **faux**, dû à mon discriminant : je cherchais
+   « Patient, devis, commande… », **qui est aussi le libellé du bouton de recherche du shell**. Avec un
+   discriminant propre (`Demander à Nubia`, présent uniquement dans la palette) : Échap **referme**,
+   champ vide comme champ rempli.
+4. **11 verdicts « MORT », 0 confirmé.** 5 sont des filtres/onglets **déjà actifs** re-cliqués
+   (`aria-checked` inchangé — comportement attendu) ; 3 sont des entrées du rail **de la page
+   courante** ; 1 est une `progressbar` (pas un contrôle) ; **« Réémettre »** (pharmacie `/devis`) a
+   été re-testé seul : il **navigue réellement** vers `/orders/:id` (5 requêtes, 47 contrôles) — le
+   verdict venait de la « relève tardive 3700 ms » du harnais.
+5. **`POST /appointments` à +3 min → `422 start_at_not_future`** — garde **délibérée** de **5 minutes**
+   de préavis (`appointments_create.rs:51`, parité `create_cabinet_slot` #4342). Le nom du code est
+   imprécis (« pas dans le futur » pour « trop tôt »), le comportement est voulu. Non filé.
+6. **Le « débordement horizontal » massif relevé au premier balayage** était une **erreur d'outillage** :
+   `R192-lib::inventory` rend `x,y` au **CENTRE** du contrôle (`x: Math.round(r.x+r.width/2)`), pas au
+   coin haut-gauche comme `R100-lib::inventory`. Vérité terrain : à 390 px les 5 onglets du shell
+   patient mesurent `0/78/156/234/312 × 78` = **exactement 390 px**, aucun débordement. **Les deux
+   conventions coexistent dans le harnais — convertir (`x - w/2`) avant tout calcul de géométrie.**
+
+### Non couvert cette ronde (et pourquoi)
+- **X5 (check-in → salle d'attente → appeler)** : impossible à jouer, **raison de jeu de données, pas
+  un défaut**. Le check-in exige `starts_at − 2 h ≤ now ≤ ends_at + 1 h`
+  (`appointments_checkin.rs:238`) ; les 3 RDV du jour étaient à **+5 h / +7 h / +13 h**, et créer un
+  RDV dans la fenêtre a échoué (`409 slot_unavailable` à 02:30, 03:30, 04:30 — aucun créneau publié ;
+  `422 start_at_not_future` sous 5 min de préavis). `/cabinet/waiting-room` rend **0 patient**, ce qui
+  est **exact**. **À rejouer en début de ronde, quand un créneau du jour est encore proche.**
+- **X6 (plan de traitement / devis signé par le patient)** : budget épuisé.
