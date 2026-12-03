@@ -13619,7 +13619,7 @@ _(relevé 2026-11-30T19:30:00Z — R193)_
 
 ---
 
-## Ronde R196 — 2026-12-03 (00:00–02:4x UTC) — **3 findings (2 × P1, 1 × P2)**, 5/5 apps parcourues **+ le tunnel SSR**, **10 écrans design-v2 comparés à LEUR maquette (9 conformes, 1 divergent)**, **31 écrans-viewports audités contrôle par contrôle / 658 contrôles inventoriés / 239 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ** (13 verdicts « MORT » du harnais, tous infirmés un par un), **11/12 lignes de la matrice cross-app**
+## Ronde R196 — 2026-12-03 (00:00–01:5x UTC) — **4 findings (2 × P1, 2 × P2)**, 5/5 apps parcourues **+ le tunnel SSR**, **12 écrans design-v2 comparés à LEUR maquette (11 conformes, 1 divergent)**, **35 écrans-viewports audités contrôle par contrôle / 746 contrôles inventoriés / 255 jugés → 0 mort CONFIRMÉ, 0 cassé CONFIRMÉ** (13 verdicts « MORT » du harnais, tous infirmés un par un), **11/12 lignes de la matrice cross-app**
 
 ### Findings de la ronde — une MÊME famille, deux écrans, deux fichiers
 
@@ -13755,3 +13755,40 @@ autre carte est **inatteignable**, ce qui rend le correctif #8803 invisible pour
 | `avis-praticien` (B9) | 2026-12-03T01:41Z | OK | `Idempotency-Key` **obligatoire** (sinon **400 `missing_idempotency_key`**). Bornes de note : `0`, `6`, `-3` → **422**. Commentaire de 5 000 caractères → **422** (borne haute en place). RDV inconnu → **404**. RDV **non honoré** (`requested`) → **422 `appointment_not_honored`** — on ne note pas une consultation qui n'a pas eu lieu. **Un seul avis par RDV** : `409 `review_already_exists`` (le RDV portait déjà un avis d'une ronde antérieure). Un **pro** qui tente de poster → **403**. Lecture publique `/providers/:id/reviews` → 20 avis avec `status`. |
 | `messagerie-pharmacie-discriminant` (B9) | 2026-12-03T01:41Z | OK | `GET /pharmacy/conversations` rend `scope`, `order_ref`, `order_status_label`, `patient_name` — le **discriminant pharmacie** demandé est bien là. **Le secrétariat sur `/pharmacy/conversations` → 403.** |
 | `stock-annulation-et-refus` (B5) | 2026-12-03T01:38Z | OK | Chemin **annulation** : `cancel` par le cabinet → 200 ; la pharmacie **ne peut plus accepter** (**409**) ; 2ᵉ `cancel` → **409**. Chemin **refus** : `reject {note}` → 200 ; **le cabinet lit bien le motif** — exposé sous **`response_note`** (`"QA196 rupture fournisseur"`) de part et d'autre ; `cancel` après refus → **409**. Validation : `qty` négative → **422**, pharmacie inconnue → **404**, patient qui tente une demande → **403**. *(Faux positif écarté : j'avais cherché les clés `note`/`rejection_note` — le champ s'appelle `response_note` et il est bien restitué aux DEUX rôles. Pas de champ write-only.)* |
+
+### Quatrième tranche — adversarial, 390 px praticien, balayage large d'endpoints
+
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| `adversarial-coupure-reseau` | 2026-12-03T01:47Z | OK | `route.abort()` sur `**/v1/**` puis chargement de `/documents`, `/financial`, `/mes-rdv` : les trois rendent **le même état digne** — un nœud `[group]` porteur de `aria-label="Erreur réseau. Vérifiez votre connexion."` + un `[button] Réessayer`. **Aucun écran blanc, aucun spinner infini, aucune stacktrace.** Réseau rétabli + clic sur « Réessayer » → l'écran se **repeuple** (1 → 29 nœuds). |
+| `adversarial-texte-tres-long` | 2026-12-03T01:48Z | OK | 250 caractères dans le champ libre de recherche praticien (`/appointments`) : **0 contrôle ne déborde** du viewport 390 px, 0 requête en échec, l'écran reste cohérent (`Carte des praticiens`, facettes intactes). Pas de débordement, pas de 500, pas de submit silencieux. |
+| `praticien-390px` | 2026-12-03T01:45Z | OK | 6 écrans à 390 px (`/`, `/patients`, `/devis`, `/stock`, `/tasks`, `/waiting-room`) : **266 contrôles inventoriés, 0 mort, 0 cassé**, 1 `DÉSACTIVÉ` légitime en salle d'attente (file vide → pas de patient à appeler). |
+| `balayage-large-endpoints-lecture` | 2026-12-03T01:52Z | OK | **35 endpoints de lecture** sondés sur les 5 rôles. Tous 200 avec un corps plausible : `account`, `account/coverage`, `account/referring-doctor`, `account/pharmacy`, `account/dependents`, `account/consents`, `reminders` (28), `treatment-plans` (19), `specialties` (3), `professions` (2), `acts` (5), `search/suggest`, `providers/:id`, `providers/:id/availability` (50) ; côté pro `cabinet/tasks`, `cabinet/opportunities`, `cabinet/lab-work-orders`, `cabinet/stock-items`, `cabinet/compliance-items`, `cabinet/consent-templates`, `cabinet/questionnaire-templates`, `cabinet/prescription-templates`, `cabinet/correspondents` ; côté pharma `pharmacy/orders|quotes|stock-requests` (200 chacun) ; côté infirmière `nurse/profile|offers|visits`. **Cloisonnement du catalogue clinique confirmé** : `ccam/acts` → praticien **200**, secrétariat **403**, patient **403**. *(Les quelques 404/405 rencontrés sont mes propres chemins/méthodes devinés — `cabinet/stats`, `oubliettes`, `devices`, `search/parse`… — pas des défauts : les écrans correspondants chargent sans erreur dans les parcours UI.)* |
+
+### État des correctifs au moment de la clôture
+
+| issue | gravité | correctif | re-vérification live |
+|---|---|---|---|
+| #8804 | P1 | `c2c7ff5d6` (PR #8805) — le FAB sort du flottant | **CONFIRMÉ déployé** : 0 chevauchement à 1280 en 14 pas de défilement ; à 390 la barre pleine largeur est hors de la zone de liste (pixel `rgb(4,120,87)`, fond nu au-dessus) |
+| #8806 | P1 | `f84b3fca3` (PR #8807) — idem + padding de liste ramené à 16 | **CONFIRMÉ déployé** ; le `Télécharger` d'une ligne visible déclenche bien `GET /documents/:id/download` + le download |
+| #8808 | P2 | `f4be949c9` (PR #8809) — `alwaysShowDecimals: true` sur `_AmountRow` (exactement le correctif prescrit) | **mergé, PAS ENCORE DÉPLOYÉ** au dernier contrôle (01:55) : l'env live rend toujours `60 €` / `0 €` / `0 €` vs `60,00 €`. Les deux correctifs précédents ont mis ~20-40 min à arriver — **à re-vérifier en ouverture de R197.** |
+| #8810 | P2 | — | **ouvert**, aucun correctif au moment de la clôture |
+
+> ⚠️ **4ᵉ PIÈGE DE HARNAIS de la ronde.** Le message d'erreur réseau de l'app patient n'est **pas** un
+> nœud-feuille : il est porté par l'**`aria-label` du conteneur** (`[group] aria-label="Erreur réseau.
+> Vérifiez votre connexion."`), le seul nœud-feuille étant le bouton « Réessayer ». Un relevé
+> **limité aux feuilles** conclut donc à tort « message absent, écran quasi vide ». **Toujours lire
+> `aria-label` ET `textContent` sur TOUS les `flt-semantics`, conteneurs inclus** — c'est le même
+> piège que R195 avait noté pour le code de retrait (#8792/#8797).
+
+### État des données laissé par R196
+Ordonnances `QA196` (2, signées) · commandes `CMD-0789` (**picked_up**) et `CMD-0791`
+(**picked_up** via le repli clavier de l'écran de délivrance) · devis officine `DEV-P-0302`
+(**accepté**) · devis cabinet `DEV-4065` (**signé**, acompte de 21 300 ¢ en `pending`) · demandes de
+stock : une **fulfilled**, une **cancelled**, une **rejected** (motif `response_note`) · visite à
+domicile `QA196 B13 X10` (**done**) · RDV `c93fa55d` **reprogrammé** au 2026-12-04T11:00,
+`25f6f820` et `191cbe18` **confirmés** via l'UI, `738f1390` **annulé** · un **verrou de créneau**
+posé sur `584abd45` par le test de réservation (expire seul) · dépendant `QA196` **non créé** (le
+vocabulaire `relationship` est en français — à relever en R197) · **profil infirmière restauré deux
+fois** (`is_online:true`, `is_listed:true`, `service_radius_m:20000`) après que les audits de
+boutons l'aient basculée hors ligne — **vérifier son état en ouverture de R197**.

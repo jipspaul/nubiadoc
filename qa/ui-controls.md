@@ -15134,7 +15134,7 @@ discrimine rien sur cette app : il faut regarder la capture.
 
 ---
 
-## Ronde R196 — 2026-12-03 — 31 écrans-viewports audités au harnais (2 sections) + 8 écrans sondés en ciblé, **658 contrôles inventoriés, 239 jugés (206 au harnais + 33 en ciblé), 0 mort confirmé, 0 cassé**
+## Ronde R196 — 2026-12-03 — 35 écrans-viewports audités au harnais + 10 écrans sondés en ciblé, **746 contrôles inventoriés, 255 jugés (222 au harnais + 33 en ciblé), 0 mort confirmé, 0 cassé**
 
 | app | écran/route | contrôles inventoriés | activés/jugés | OK | morts | cassés | last_check ISO |
 |---|---|---|---|---|---|---|---|
