@@ -435,6 +435,78 @@ async fn accept_and_reject_nul_byte_in_note_returns_422() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
+// ── #8831 : #8825 bornait le NUL mais pas la longueur de `response_note` ──
+
+#[tokio::test]
+async fn accept_and_reject_response_note_too_long_returns_422() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let (cabinet_id, pharmacy_id) = seed(&db).await;
+    let pro = pro_jwt(cabinet_id, "secretary");
+    let pharma = pharma_jwt(pharmacy_id);
+
+    let (_, request) = call(
+        "POST",
+        "/v1/cabinet/stock-requests",
+        &pro,
+        Some(json!({"pharmacy_id": pharmacy_id,
+                    "items": [{"label": "QA R199 response_note borne", "qty": 1}]})),
+    )
+    .await;
+    let id = request["id"].as_str().unwrap().to_string();
+
+    let (status, _) = call(
+        "POST",
+        &format!("/v1/pharmacy/stock-requests/{id}/accept"),
+        &pharma,
+        Some(json!({"note": "N".repeat(100_000)})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (_, request) = call(
+        "POST",
+        "/v1/cabinet/stock-requests",
+        &pro,
+        Some(json!({"pharmacy_id": pharmacy_id,
+                    "items": [{"label": "QA R199 reject borne", "qty": 1}]})),
+    )
+    .await;
+    let id2 = request["id"].as_str().unwrap().to_string();
+
+    let (status, _) = call(
+        "POST",
+        &format!("/v1/pharmacy/stock-requests/{id2}/reject"),
+        &pharma,
+        Some(json!({"note": "R".repeat(100_000)})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Aucune des deux demandes n'a dû changer de statut.
+    let (_, request) = call(
+        "GET",
+        &format!("/v1/cabinet/stock-requests/{id}"),
+        &pro,
+        None,
+    )
+    .await;
+    assert_eq!(request["status"], "sent");
+
+    // Une note à la borne exacte reste acceptée.
+    let (status, request) = call(
+        "POST",
+        &format!("/v1/pharmacy/stock-requests/{id}/accept"),
+        &pharma,
+        Some(json!({"note": "N".repeat(2_000)})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(request["response_note"].as_str().unwrap().len(), 2_000);
+}
+
 #[tokio::test]
 async fn resend_while_sent_then_blocked_after_accept() {
     if !db_available() {
