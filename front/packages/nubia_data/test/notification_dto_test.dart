@@ -279,6 +279,35 @@ void main() {
       expect(bodies, everyElement(isNotEmpty));
     });
 
+    // Régression #8820 : sur la facette Documents, 46 notifications
+    // `lab_work_returned` affichaient le titre réel de l'API ("Votre
+    // prothèse est arrivée au cabinet.") une deuxième fois en sous-titre,
+    // car le corps dérivé reprenait mot pour mot ce même texte. Idem pour
+    // `review_request` (titre = préfixe strict du corps dérivé) et
+    // `message_received` (corps = titre + un point). Le corps dérivé ne
+    // doit jamais contenir le titre réel.
+    final duplicatingKinds = <String, String>{
+      'lab_work_returned': 'Votre prothèse est arrivée au cabinet.',
+      'review_request': "Comment s'est passé votre rendez-vous ?",
+      'message_received': 'Vous avez reçu un nouveau message',
+    };
+
+    duplicatingKinds.forEach((kind, realTitle) {
+      test('body absent + kind=$kind -> corps distinct du titre réel', () {
+        final dto = NotificationDto.fromJson({
+          'id': '1',
+          'kind': kind,
+          'title': realTitle,
+          'is_read': false,
+          'created_at': '2026-01-01T00:00:00Z',
+        });
+
+        final body = dto.toDomain().body;
+        expect(body, isNotEmpty);
+        expect(body, isNot(contains(realTitle)));
+      });
+    });
+
     // Le `default` lui-même ne doit plus jamais rendre '' — sinon ce ticket
     // se reproduit au prochain kind ajouté côté API sans `case` dédié.
     test('body absent + kind totalement inconnu -> corps générique non vide',

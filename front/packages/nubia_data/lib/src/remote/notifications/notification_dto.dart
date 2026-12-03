@@ -136,15 +136,24 @@ class NotificationDto {
         return 'Merci de confirmer votre prochain rendez-vous.';
       case 'rdv_follow_up':
       case 'review_request':
-        return "Comment s'est passé votre rendez-vous ? Donnez votre avis.";
+        // #8820 : ce texte ne doit jamais reprendre le titre réel de l'API
+        // ("Comment s'est passé votre rendez-vous ?") sous peine de rendre
+        // deux fois la même phrase dans la carte (titre gras + sous-titre).
+        return 'Donnez votre avis sur votre dernière consultation, ça ne '
+            'prend qu\'une minute.';
       case 'recall_annual':
         return 'Il est temps de planifier votre bilan annuel.';
       case 'callback_requested':
         return 'Le patient souhaite être rappelé.';
       case 'message_received':
-        return 'Vous avez reçu un nouveau message.';
+        // #8820 : ne pas reprendre le titre réel de l'API ("Vous avez reçu
+        // un nouveau message") mot pour mot.
+        return 'Consultez-le dans votre messagerie pour y répondre.';
       case 'lab_work_returned':
-        return 'Votre prothèse est arrivée au cabinet.';
+        // #8820 : ne pas reprendre le titre réel de l'API ("Votre prothèse
+        // est arrivée au cabinet.") mot pour mot.
+        return 'Vous pouvez venir la récupérer aux horaires d\'ouverture du '
+            'cabinet.';
       case 'quote_relance':
         return 'Un devis est toujours en attente de votre signature.';
       case 'quote_received':
