@@ -591,6 +591,7 @@ pub async fn search_page(
         accepts_new: None,
         accepts_new_patients: filters.accepts_new_patients,
         available: filters.available.clone(),
+        has_saturday_slot: None,
         tiers_payant: filters.tiers_payant,
         sort: Some(
             filters

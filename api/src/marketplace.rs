@@ -277,6 +277,15 @@ pub struct SearchProvidersQuery {
     /// `deny_unknown_fields`) : 200 avec la liste entière, sans aucun signal.
     pub accepts_new_patients: Option<bool>,
     pub available: Option<String>,
+    /// Alias de `available=saturday` (#8810) : le champ de *réponse*
+    /// `has_saturday_slot` (`ProviderItem` ci-dessous, même prédicat
+    /// `EXTRACT(DOW FROM sl.starts_at) = 6`) — sans cet alias, un client qui
+    /// refiltre avec le nom qu'il vient de lire en sortie voit son filtre
+    /// silencieusement jeté par `Query<…>` (pas de `deny_unknown_fields`) :
+    /// 200 avec la liste entière, sans aucun signal, et `=true`/`=false`
+    /// indiscernables. `=false` est la négation du même prédicat. `available`
+    /// reste prioritaire si les deux sont fournis.
+    pub has_saturday_slot: Option<bool>,
     pub tiers_payant: Option<bool>,
     pub sort: Option<String>,
     pub page: Option<i64>,
@@ -473,6 +482,18 @@ fn available_time_clause(available: Option<&str>) -> &'static str {
         Some("saturday") => " AND EXTRACT(DOW FROM sl.starts_at) = 6",
         Some("sunday") => " AND EXTRACT(DOW FROM sl.starts_at) = 0",
         _ => "",
+    }
+}
+
+/// Fragment SQL de `?has_saturday_slot=` (#8810), alias de `available=saturday`
+/// réservé au cas où `available` n'est pas fourni (priorité à `available` —
+/// voir l'appelant). `=true` réutilise exactement le bras `saturday` de
+/// `available_time_clause` ci-dessus ; `=false` en est la négation.
+fn saturday_slot_clause(has_saturday_slot: Option<bool>) -> &'static str {
+    match has_saturday_slot {
+        Some(true) => " AND EXTRACT(DOW FROM sl.starts_at) = 6",
+        Some(false) => " AND EXTRACT(DOW FROM sl.starts_at) != 6",
+        None => "",
     }
 }
 
@@ -986,7 +1007,11 @@ pub async fn search_slots(
         })
         .filter(|v| !v.is_empty());
 
-    let available_clause = available_time_clause(params.available.as_deref());
+    let available_clause = if params.available.is_some() {
+        available_time_clause(params.available.as_deref())
+    } else {
+        saturday_slot_clause(params.has_saturday_slot)
+    };
 
     // provider_id/date (#3885) : acceptés par la query string mais jusque-là
     // jamais appliqués au SQL (aucune colonne de filtre correspondante) —
@@ -1387,7 +1412,11 @@ pub async fn search_providers(
     };
 
     // Available filter — hardcoded constants, never user data
-    let available_time = available_time_clause(params.available.as_deref());
+    let available_time = if params.available.is_some() {
+        available_time_clause(params.available.as_deref())
+    } else {
+        saturday_slot_clause(params.has_saturday_slot)
+    };
     let available_clause = if available_time.is_empty() {
         String::new()
     } else {
