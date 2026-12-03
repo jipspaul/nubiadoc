@@ -61,8 +61,9 @@ class _MesRdvBody extends StatelessWidget {
             // #6737 : PAS de bouton flottant ici — la route `/mes-rdv` en
             // fournit déjà un dans le Scaffold du shell (`book_rdv_fab`,
             // app_router.dart). En ajouter un second (#6704) les superposait
-            // sur la même bande. Seule la marge basse de la liste reste, pour
-            // que le bouton du shell ne recouvre pas la dernière carte.
+            // sur la même bande. #8804 : ce bouton n'est plus flottant
+            // (il occupe désormais un vrai espace de layout, sous la liste),
+            // donc il ne recouvre plus aucune carte quel que soit le scroll.
             return _LoadedView(state: state);
           }
           return const SizedBox.shrink();
@@ -463,9 +464,10 @@ class _UpcomingGroupedList extends StatelessWidget {
         ),
       );
     }
-    // #6704 : réserve la hauteur du bouton flottant « Prendre un rendez-vous »
-    // (56 + marge) — sans cette marge il recouvre la dernière carte de la
-    // liste, qui devient illisible et son action inatteignable.
+    // #6704 : marge de confort en fin de liste. #8804 : le bouton « Prendre
+    // un rendez-vous » n'est plus un flottant superposé à la liste — cette
+    // marge n'a donc plus qu'un rôle cosmétique, pas de recouvrement à
+    // éviter.
     slivers.add(
       const SliverToBoxAdapter(child: SizedBox(height: 88)),
     );
