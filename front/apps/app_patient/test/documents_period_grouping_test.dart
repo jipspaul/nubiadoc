@@ -157,6 +157,18 @@ void main() {
     expect(find.byKey(const Key('document_r1')), findsOneWidget);
     expect(find.byKey(const Key('document_r2')), findsOneWidget);
     expect(find.byKey(const Key('document_m1')), findsOneWidget);
+    // #8806 : le bouton « Ajouter un document » occupe désormais un vrai
+    // espace de layout sous la liste (au lieu de flotter par-dessus), ce qui
+    // réduit la hauteur visible du `ListView` — la dernière carte n'est donc
+    // plus garantie dans le cache de rendu sans défiler.
+    await tester.dragUntilVisible(
+      find.byKey(const Key('document_o1')),
+      find.descendant(
+        of: find.byKey(const ValueKey('documents_refresh')),
+        matching: find.byType(Scrollable),
+      ),
+      const Offset(0, -200),
+    );
     expect(find.byKey(const Key('document_o1')), findsOneWidget);
   });
 }
