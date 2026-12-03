@@ -1495,3 +1495,92 @@ async fn search_providers_postal_code_place_is_accepted() {
         );
     }
 }
+
+// ── Régression #8814 : `has_saturday_slot=false` doit être l'exacte négation
+// du champ de réponse `has_saturday_slot`, pas « a un créneau non-samedi »
+// (ancien bug #8810 : négation poussée SOUS le EXISTS). Un praticien avec un
+// mélange samedi + non-samedi doit être EXCLU (il a un samedi), et un
+// praticien sans AUCUN créneau doit être INCLUS (il n'a pas de samedi).
+#[tokio::test]
+async fn search_providers_has_saturday_slot_false_is_exact_negation() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let suffix = Uuid::new_v4().to_string();
+
+    // Mélange : 1 créneau samedi + 1 créneau non-samedi (ex. "Dr Hugo Marin").
+    let mixed_provider = insert_provider(&db, &format!("mixed-{suffix}")).await;
+    sqlx::query(
+        "INSERT INTO availability_slot \
+         (id, provider_id, starts_at, ends_at, status, online_booking) VALUES \
+         ($1, $2, date_trunc('week', now()) + interval '12 days', \
+                  date_trunc('week', now()) + interval '12 days 30 minutes', 'open', true), \
+         ($3, $2, date_trunc('week', now()) + interval '10 days', \
+                  date_trunc('week', now()) + interval '10 days 30 minutes', 'open', true)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(mixed_provider)
+    .bind(Uuid::new_v4())
+    .execute(&db)
+    .await
+    .unwrap();
+
+    // Aucun créneau du tout (ex. "Dr Annuaire Test").
+    let empty_provider = insert_provider(&db, &format!("empty-{suffix}")).await;
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: "test-secret".into(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .uri("/v1/search/providers?has_saturday_slot=false&per_page=100")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let data = v["data"].as_array().expect("data doit être un tableau");
+
+    assert!(
+        !data
+            .iter()
+            .any(|e| e["provider_id"].as_str() == Some(&mixed_provider.to_string())),
+        "has_saturday_slot=false doit EXCLURE un praticien qui a un créneau \
+         samedi, même s'il en a aussi des non-samedi"
+    );
+    assert!(
+        data.iter()
+            .any(|e| e["provider_id"].as_str() == Some(&empty_provider.to_string())),
+        "has_saturday_slot=false doit INCLURE un praticien sans aucun créneau \
+         (il n'a, a fortiori, pas de créneau samedi)"
+    );
+
+    // Nettoyage
+    sqlx::query("DELETE FROM availability_slot WHERE provider_id = $1")
+        .bind(mixed_provider)
+        .execute(&db)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM provider WHERE id = $1")
+        .bind(mixed_provider)
+        .execute(&db)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM provider WHERE id = $1")
+        .bind(empty_provider)
+        .execute(&db)
+        .await
+        .ok();
+}
