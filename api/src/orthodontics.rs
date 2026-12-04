@@ -204,9 +204,11 @@ const VALID_TREATMENT_STATUSES: [&str; 4] = ["planned", "in_progress", "complete
 /// `VALID_TREATMENT_STATUSES` **et non terminal** (`completed`/
 /// `discontinued` refusés à la création, #4366 — `add_orthodontic_step`
 /// refuse déjà toute étape sur ces statuts, un traitement né terminal est
-/// un cul-de-sac immédiat) → 422 sinon. `treatment_plan_id` (si fourni)
-/// doit exister dans ce cabinet → 404 sinon (FK 23503 remontée en 500
-/// sinon, cf. précédent `prescriptions.rs`).
+/// un cul-de-sac immédiat) → 422 sinon. `started_at` (si fourni) dans le
+/// futur ou antérieur à 120 ans → 422, même doctrine que
+/// `implant_passport::create_implant` (#7743, #8850). `treatment_plan_id`
+/// (si fourni) doit exister dans ce cabinet → 404 sinon (FK 23503 remontée
+/// en 500 sinon, cf. précédent `prescriptions.rs`).
 pub async fn create_orthodontic_treatment(
     State(state): State<AppState>,
     claims: ProPractitionerClaims,
@@ -237,6 +239,18 @@ pub async fn create_orthodontic_treatment(
         .map(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d"))
         .transpose()
         .map_err(|_| AppError::ValidationError)?;
+    if let Some(d) = started_at {
+        let today = chrono::Utc::now().date_naive();
+        // Même doctrine que `implant_passport::create_implant` (#7743) : un
+        // acte déjà effectué n'est jamais daté dans le futur, borne basse
+        // symétrique de 120 ans.
+        let min_started_at = today
+            .checked_sub_months(chrono::Months::new(120 * 12))
+            .ok_or(AppError::ValidationError)?;
+        if d > today || d < min_started_at {
+            return Err(AppError::ValidationError);
+        }
+    }
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
@@ -428,8 +442,10 @@ pub async fn patch_orthodontic_treatment(
 /// §14 sur le patient du traitement. `kind` doit être une valeur de
 /// `VALID_STEP_KINDS`, `step_number > 0` → 422 sinon. `step_number` déjà
 /// utilisé pour ce traitement → 409 (index unique `(treatment_id,
-/// step_number)`, migration 0189). Traitement en statut terminal
-/// (`completed`/`discontinued`) → 409 invalid_status (#4308,
+/// step_number)`, migration 0189). `delivered_at` (si fourni) dans le futur
+/// ou antérieur à 120 ans → 422, même doctrine que
+/// `implant_passport::create_implant` (#7743, #8850). Traitement en statut
+/// terminal (`completed`/`discontinued`) → 409 invalid_status (#4308,
 /// QA-20260722-4) : un traitement terminé ne doit plus muter cliniquement,
 /// même garde que `lab_work_orders::is_forward_transition`.
 pub async fn add_orthodontic_step(
@@ -450,6 +466,18 @@ pub async fn add_orthodontic_step(
         .map(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d"))
         .transpose()
         .map_err(|_| AppError::ValidationError)?;
+    if let Some(d) = delivered_at {
+        let today = chrono::Utc::now().date_naive();
+        // Même doctrine que `implant_passport::create_implant` (#7743) : un
+        // acte déjà effectué n'est jamais daté dans le futur, borne basse
+        // symétrique de 120 ans.
+        let min_delivered_at = today
+            .checked_sub_months(chrono::Months::new(120 * 12))
+            .ok_or(AppError::ValidationError)?;
+        if d > today || d < min_delivered_at {
+            return Err(AppError::ValidationError);
+        }
+    }
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 

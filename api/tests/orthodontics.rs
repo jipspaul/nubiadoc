@@ -579,3 +579,101 @@ async fn add_step_on_discontinued_treatment_returns_409() {
 
     cleanup(&db, &f).await;
 }
+
+// ── Test 6 : `delivered_at` hors bornes (futur / >120 ans) → 422 (#8850) ────
+
+#[tokio::test]
+async fn add_step_with_out_of_bounds_delivered_at_returns_422() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_practitioner_token(f.prac_user_id, f.cabinet_id);
+
+    let (status, created) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/cabinet/patients/{}/orthodontics", f.patient_id),
+        &token,
+        Some(json!({"type": "QA-8850-ortho", "semester_count": 3, "status": "planned"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let treatment_id = created["treatment_id"].as_str().unwrap().to_string();
+
+    for delivered_at in ["2099-12-31", "1900-01-01"] {
+        let (status, resp) = call(
+            state_with(app_pool().await),
+            "POST",
+            &format!("/v1/cabinet/orthodontics/{treatment_id}/steps"),
+            &token,
+            Some(json!({
+                "step_number": 1,
+                "kind": "gouttiere",
+                "delivered_at": delivered_at
+            })),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "delivered_at={delivered_at} doit être refusé (#8850)"
+        );
+        assert_eq!(resp["code"], "validation_error");
+    }
+
+    let count: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM orthodontic_step WHERE treatment_id = $1")
+            .bind(Uuid::parse_str(&treatment_id).unwrap())
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(count, 0, "aucune étape créée");
+
+    cleanup(&db, &f).await;
+}
+
+// ── Test 7 : `started_at` hors bornes (futur / >120 ans) → 422 (#8850) ──────
+
+#[tokio::test]
+async fn create_treatment_with_out_of_bounds_started_at_returns_422() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_practitioner_token(f.prac_user_id, f.cabinet_id);
+
+    for started_at in ["2099-01-01", "1900-01-01"] {
+        let (status, resp) = call(
+            state_with(app_pool().await),
+            "POST",
+            &format!("/v1/cabinet/patients/{}/orthodontics", f.patient_id),
+            &token,
+            Some(json!({
+                "type": "QA-8850-startfut",
+                "semester_count": 2,
+                "started_at": started_at,
+                "status": "planned"
+            })),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "started_at={started_at} doit être refusé (#8850)"
+        );
+        assert_eq!(resp["code"], "validation_error");
+    }
+
+    let count: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM orthodontic_treatment WHERE patient_id = $1")
+            .bind(f.patient_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(count, 0, "aucun traitement créé");
+
+    cleanup(&db, &f).await;
+}
