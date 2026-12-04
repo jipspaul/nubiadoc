@@ -1541,6 +1541,16 @@ pub struct CabinetAppointmentsQuery {
     pub per_page_camel: Option<String>,
     #[serde(rename = "pageSize")]
     pub page_size: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?from` (#8840 : `from`
+    /// est honoré par l'endpoint sœur `GET /v1/cabinet/slots` du même
+    /// domaine scheduling, donc un appelant qui le réutilise ici se
+    /// retrouvait avec la liste entière (les RDV les plus anciens du
+    /// cabinet) jetée en silence plutôt qu'un signal explicite — même
+    /// doctrine que `page`/`per_page` ci-dessus, appliquée à la famille
+    /// fenêtre de dates).
+    pub from: Option<String>,
+    /// Idem pour `?to` (#8840).
+    pub to: Option<String>,
 }
 
 /// Valeurs valides de `appointment.status` (CHECK, migration 0005). Même
@@ -1604,6 +1614,12 @@ pub struct CabinetAppointmentsResponse {
 /// `per_page` est honoré par `/v1/search/providers` dans la même API, donc un
 /// appelant qui le réutilise ici se retrouvait avec la liste entière jetée en
 /// silence plutôt qu'un signal explicite).
+/// `?from`/`?to` sont refusés explicitement de la même façon (`400
+/// unsupported_date_window_param`, #8840 : `from`/`to` sont honorés par
+/// `/v1/cabinet/slots` dans le même domaine scheduling, donc un appelant qui
+/// les réutilise ici se retrouvait avec la liste entière jetée en silence —
+/// les RDV les plus anciens du cabinet plutôt que ceux de la fenêtre
+/// demandée).
 pub async fn get_cabinet_appointments(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -1620,6 +1636,12 @@ pub async fn get_cabinet_appointments(
     }
     if params.page_size.is_some() {
         return Err(AppError::UnsupportedPageParam("pageSize"));
+    }
+    if params.from.is_some() {
+        return Err(AppError::UnsupportedDateWindowParam("from"));
+    }
+    if params.to.is_some() {
+        return Err(AppError::UnsupportedDateWindowParam("to"));
     }
     // #4420 : symétrique à list_cabinet_quotes — un status hors énum doit
     // être refusé (400), pas renvoyer silencieusement une liste vide.

@@ -483,6 +483,16 @@ pub(crate) enum AppError {
     /// le registre RGPD ne soit jamais en contradiction avec un partage qui
     /// a effectivement lieu.
     ConsentRevoked,
+    /// `GET /v1/cabinet/appointments` (#8840) : `?from`/`?to` ne sont pas
+    /// des paramètres supportés par cet endpoint (qui filtre la fenêtre de
+    /// dates via `date`/`from_date`) — avant, ils étaient désérialisés dans
+    /// le néant par `axum::extract::Query` et jetés sans aucun signal,
+    /// renvoyant silencieusement les RDV les plus anciens du cabinet au
+    /// lieu de ceux de la fenêtre demandée. Même doctrine que
+    /// `UnsupportedPageParam` (#7223/#8816/#8822/#8830), appliquée ici à la
+    /// famille fenêtre de dates plutôt qu'à la pagination. Porte le nom du
+    /// paramètre reçu.
+    UnsupportedDateWindowParam(&'static str),
 }
 
 impl IntoResponse for AppError {
@@ -569,6 +579,17 @@ impl IntoResponse for AppError {
             AppError::ConsentRevoked => (
                 StatusCode::CONFLICT,
                 Json(json!({"code": "consent_revoked"})),
+            )
+                .into_response(),
+            AppError::UnsupportedDateWindowParam(param) => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "code": "unsupported_date_window_param",
+                    "message": format!(
+                        "Le paramètre `{param}` n'est pas supporté sur cet endpoint ; \
+                        utilisez `date` ou `from_date` pour filtrer sur la fenêtre de dates."
+                    ),
+                })),
             )
                 .into_response(),
             // #3844 : "hors fenêtre" est un conflit d'état/temps (comme
