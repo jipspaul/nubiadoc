@@ -65,13 +65,16 @@ pub async fn search_medication_references(
     let q = q.expect("longueur >= 2 déjà vérifiée, donc q est bien Some");
     // #4397 (ccam_acts) : NUL byte non filtré → 500 au bind.
     crate::text_validation::reject_nul_byte(&q)?;
+    // #8886 : échappement des métacaractères LIKE (`%`/`_`) — AVANT translate(),
+    // qui ne les touche pas et laisserait sinon passer un motif tel quel.
+    let q = crate::text_validation::escape_like_pattern(&q);
 
     let rows = sqlx::query(
         "SELECT id, dci, galenic_form, therapeutic_class \
          FROM medication_reference \
          WHERE active = true \
            AND translate(lower(dci), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
+                LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
          ORDER BY dci \
          LIMIT 20",
     )

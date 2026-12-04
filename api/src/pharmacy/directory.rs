@@ -82,11 +82,14 @@ pub async fn search_pharmacies(
     let per_page = params.per_page.unwrap_or(20).clamp(1, 50);
     // q normalisée (trim + minuscules) ; la normalisation des accents se fait
     // en SQL via translate(), même pattern que search_ccam_acts (#3226).
+    // #8886 : échappement des métacaractères LIKE (`%`/`_`) — AVANT translate(),
+    // qui ne les touche pas et laisserait sinon passer un motif tel quel.
     let q = params
         .q
         .as_deref()
         .map(|s| s.trim().to_lowercase())
-        .filter(|q| !q.is_empty());
+        .filter(|q| !q.is_empty())
+        .map(|q| crate::text_validation::escape_like_pattern(&q));
     // #8855 : même normalisation que `q` ; comparaison stricte (pas LIKE) une
     // fois pliée casse/accents — `city` est un nom de ville, pas un motif.
     let city = params
@@ -105,10 +108,10 @@ pub async fn search_pharmacies(
          WHERE is_listed AND deleted_at IS NULL \
            AND ($4::text IS NULL \
                 OR translate(lower(raison_sociale), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                     LIKE '%' || translate($4, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
+                     LIKE '%' || translate($4, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
                 OR translate(lower(address->>'city'), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                     LIKE '%' || translate($4, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
-                OR address->>'postal_code' ILIKE '%' || $4 || '%') \
+                     LIKE '%' || translate($4, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
+                OR address->>'postal_code' ILIKE '%' || $4 || '%' ESCAPE '\\') \
            AND ($5::text IS NULL \
                 OR translate(lower(address->>'city'), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
                      = translate($5, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn')) \

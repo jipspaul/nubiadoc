@@ -256,6 +256,58 @@ async fn search_providers_city_filters_providers() {
         .ok();
 }
 
+// ── Régression #8886 : `?q=` n'échappait pas les métacaractères `LIKE`
+// (`%`/`_`) — `?q=%25` (un `%` tapé par mégarde) rendait l'annuaire entier au
+// lieu d'« aucun résultat », comme #8855 l'avait déjà corrigé pour `city`.
+
+#[tokio::test]
+async fn search_providers_q_percent_is_literal_not_wildcard() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let suffix = Uuid::new_v4().to_string();
+    let provider_id = insert_provider_with_city(&db, &suffix, "Ville Percent").await;
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: "test-secret".into(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .uri("/v1/search/providers?per_page=100&q=%25")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let data = v["data"].as_array().expect("data doit être un tableau");
+
+    assert!(
+        !data
+            .iter()
+            .any(|e| e["provider_id"].as_str() == Some(&provider_id.to_string())),
+        "q=% doit être cherché littéralement (aucun praticien ne s'appelle « % ») \
+         et non interprété comme le joker LIKE qui matche tout l'annuaire (#8886)"
+    );
+
+    sqlx::query("DELETE FROM provider WHERE id = $1")
+        .bind(provider_id)
+        .execute(&db)
+        .await
+        .ok();
+}
+
 // ── Test : `q` = nom de profession → retourne les praticiens de cette profession (#3417) ──
 
 #[tokio::test]

@@ -203,7 +203,13 @@ pub async fn search_ccam_acts(
     // q normalisée (trim + minuscules) ; la normalisation des accents se fait
     // en SQL via translate() côté libellé ET côté motif, pour matcher
     // « detartrage » sur « Détartrage ».
-    let q = query.q.as_deref().map(|s| s.trim().to_lowercase());
+    // #8886 : échappement des métacaractères LIKE (`%`/`_`) — AVANT translate(),
+    // qui ne les touche pas et laisserait sinon passer un motif tel quel.
+    let q = query
+        .q
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .map(|s| crate::text_validation::escape_like_pattern(&s));
 
     let limit: i64 = query.limit.unwrap_or(25).clamp(1, 100);
     // `cursor` présent mais indécodable → 422, pas silencieusement ignoré
@@ -396,8 +402,8 @@ pub async fn search_ccam_acts(
                AND NOT (category = ANY($4)) \
                AND ($1::text IS NULL \
                     OR translate(lower(label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                         LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
-                    OR lower(code) LIKE '%' || $1 || '%') \
+                         LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
+                    OR lower(code) LIKE '%' || $1 || '%' ESCAPE '\\') \
                AND ($5::text IS NULL OR label > $5 OR (label = $5 AND code > $6)) \
              ORDER BY label, code \
              LIMIT $3",
@@ -442,8 +448,8 @@ pub async fn search_ccam_acts(
            AND NOT (category = ANY($2)) \
            AND ($1::text IS NULL \
                 OR translate(lower(label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                     LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
-                OR lower(code) LIKE '%' || $1 || '%')",
+                     LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
+                OR lower(code) LIKE '%' || $1 || '%' ESCAPE '\\')",
     )
     .bind(q.as_deref())
     .bind(&disabled_categories)

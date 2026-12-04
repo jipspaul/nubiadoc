@@ -57,7 +57,13 @@ pub async fn search_ngap_acts(
     if let Some(q) = query.q.as_deref() {
         crate::text_validation::reject_nul_byte(q)?;
     }
-    let q = query.q.as_deref().map(|s| s.trim().to_lowercase());
+    // #8886 : échappement des métacaractères LIKE (`%`/`_`) — AVANT translate(),
+    // qui ne les touche pas et laisserait sinon passer un motif tel quel.
+    let q = query
+        .q
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .map(|s| crate::text_validation::escape_like_pattern(&s));
 
     let rows = sqlx::query(
         "SELECT code, lettre_cle, coefficient::double precision AS coefficient, \
@@ -65,8 +71,8 @@ pub async fn search_ngap_acts(
          WHERE active = true \
            AND ($1::text IS NULL \
                 OR translate(lower(label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                     LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
-                OR lower(code) LIKE '%' || $1 || '%') \
+                     LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
+                OR lower(code) LIKE '%' || $1 || '%' ESCAPE '\\') \
          ORDER BY label \
          LIMIT 25",
     )

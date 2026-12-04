@@ -211,6 +211,36 @@ async fn search_city_filters_pharmacies() {
     );
 }
 
+// ── Régression #8886 : `?q=` n'échappait pas les métacaractères `LIKE`
+// (`%`/`_`) — `?q=%25` (un `%` tapé par mégarde) rendait l'annuaire entier au
+// lieu d'« aucun résultat », comme #8855 l'avait déjà corrigé pour `city`.
+
+#[tokio::test]
+async fn search_q_percent_is_literal_not_wildcard() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let marker = Uuid::new_v4().simple().to_string();
+    seed_pharmacy_with_address(
+        &db,
+        &format!("Pharma-{marker}"),
+        &format!("Ville{marker}"),
+        "00003",
+    )
+    .await;
+
+    let (status, v) = get_pharmacies("/v1/pharmacies?q=%25").await;
+    assert_eq!(status, StatusCode::OK);
+    let data = v["data"].as_array().unwrap();
+    assert_eq!(
+        data.len(),
+        0,
+        "q=% doit être cherché littéralement (aucune pharmacie ne s'appelle « % ») \
+         et non interprété comme le joker LIKE qui matche tout l'annuaire (#8886)"
+    );
+}
+
 // ── Test 2 : tri par distance + rayon ─────────────────────────────────────────
 
 #[tokio::test]

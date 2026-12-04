@@ -112,6 +112,20 @@ pub fn reject_nul_byte(s: &str) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Échappe les métacaractères `LIKE`/`ILIKE` (`\`, `%`, `_`) d'un terme de
+/// recherche utilisateur avant de l'insérer dans un motif `'%' || … || '%'`
+/// (#8886 : un `%`/`_` tapé dans une barre de recherche plein texte rendait
+/// l'annuaire entier, ou faisait matcher un terme non tapé — `?city=` avait
+/// déjà ce traitement depuis #8855, mais via une comparaison stricte ;
+/// ici le `LIKE` partiel reste nécessaire, donc on échappe plutôt que
+/// d'interdire le motif). Tout appelant DOIT ajouter `ESCAPE '\'` à la
+/// clause `LIKE`/`ILIKE` correspondante.
+pub fn escape_like_pattern(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
 /// `422 validation_error` si une chaîne quelconque du JSON (clé ou valeur,
 /// à toute profondeur) contient un octet NUL, sinon `Ok(())`. Pour les
 /// champs `payload: Value` libres (JSONB) où `reject_nul_byte` seul ne
@@ -221,6 +235,17 @@ mod tests {
         assert!(reject_nul_byte("").is_ok());
         assert!(reject_nul_byte("détartrage").is_ok());
         assert!(reject_nul_byte("normal text 123").is_ok());
+    }
+
+    /// #8886 : `%`/`_` tapés par l'utilisateur doivent être traités comme du
+    /// texte littéral, pas comme des jokers `LIKE`.
+    #[test]
+    fn escapes_like_metacharacters() {
+        assert_eq!(escape_like_pattern("Mar_n"), "Mar\\_n");
+        assert_eq!(escape_like_pattern("a%b"), "a\\%b");
+        assert_eq!(escape_like_pattern("100%"), "100\\%");
+        assert_eq!(escape_like_pattern("back\\slash"), "back\\\\slash");
+        assert_eq!(escape_like_pattern("dubois"), "dubois");
     }
 
     #[test]

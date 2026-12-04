@@ -143,8 +143,14 @@ pub async fn list_cabinet_patients(
         crate::text_validation::reject_nul_byte(q)?;
     }
 
-    // %q% search — ILIKE wildcards on user input are acceptable (parameterised query).
-    let search_pattern = params.q.as_deref().map(|q| format!("%{}%", q));
+    // %q% search — #8886 : échappement des métacaractères LIKE (`%`/`_`)
+    // AVANT de les envelopper dans le motif — sinon un `%`/`_` tapé dans la
+    // barre de recherche du secrétariat est interprété comme un joker (un
+    // `%` rendait la page entière de patients au lieu d'« aucun résultat »).
+    let search_pattern = params
+        .q
+        .as_deref()
+        .map(|q| format!("%{}%", crate::text_validation::escape_like_pattern(q)));
 
     // `?filter=` (#8749) : valeur hors des 2 valeurs connues → `400
     // invalid_filter`, même convention que `?type=` (notifications.rs,
@@ -281,9 +287,9 @@ pub async fn list_cabinet_patients(
          FROM patient p \
          WHERE p.deleted_at IS NULL\
          {filter_clause}{sec_clause} \
-         AND ($2::text IS NULL OR p.first_name ILIKE $2 OR p.last_name ILIKE $2 \
-              OR (p.first_name || ' ' || p.last_name) ILIKE $2 \
-              OR (p.last_name || ' ' || p.first_name) ILIKE $2) \
+         AND ($2::text IS NULL OR p.first_name ILIKE $2 ESCAPE '\\' OR p.last_name ILIKE $2 ESCAPE '\\' \
+              OR (p.first_name || ' ' || p.last_name) ILIKE $2 ESCAPE '\\' \
+              OR (p.last_name || ' ' || p.first_name) ILIKE $2 ESCAPE '\\') \
          AND ($3::timestamptz IS NULL \
               OR p.created_at < $3 \
               OR (p.created_at = $3 AND p.id < $4)) \
