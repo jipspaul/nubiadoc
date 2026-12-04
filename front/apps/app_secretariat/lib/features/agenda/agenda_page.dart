@@ -2035,6 +2035,15 @@ const _agendaEndHour = 19;
 const _agendaDayCount = 7;
 const _agendaPxPerMinute = _agendaHourHeight / 60;
 
+/// Plages non travaillées (`.pause` de la maquette, #8873) : pause déjeuner
+/// commune aux jours ouvrés, fermeture de l'après-midi le samedi, fermeture
+/// complète le dimanche. Codé en dur comme le reste de l'échelle horaire
+/// ci-dessus — le cabinet n'a pas encore d'horaires configurables côté
+/// back, cf. `agenda_bloc.dart` / #7778.
+const _agendaLunchBreakStartHour = 12.0;
+const _agendaLunchBreakEndHour = 13.5;
+const _agendaSaturdayClosesAtHour = 11.0;
+
 /// Hauteur mini d'un bloc RDV (#8861) : en dessous, nom + motif empilés
 /// (cf. [_AgendaEntryBlock]) sont rognés avant même d'atteindre une seule
 /// ligne lisible. Alignée sur le bloc de 30 min (28 px) déjà cité comme
@@ -2044,6 +2053,42 @@ const _agendaMinBlockHeight = _agendaHourHeight / 2;
 
 double get _agendaGridHeight =>
     (_agendaEndHour - _agendaStartHour) * _agendaHourHeight;
+
+/// Bande non travaillée (`.pause` de la maquette) : position/hauteur en px
+/// sur l'échelle [_agendaHourHeight], mêmes bornes top/height qu'un bloc
+/// RDV mais sans rapport avec [_AgendaBlockGeometry] (pas de RDV derrière).
+class _PauseBand {
+  const _PauseBand({required this.top, required this.height});
+  final double top;
+  final double height;
+}
+
+/// Bandes `.pause` à peindre pour un jour de semaine donné
+/// (`DateTime.weekday`, 1=lundi) — #8873 : dimanche entièrement fermé,
+/// samedi fermé après [_agendaSaturdayClosesAtHour], tous les autres jours
+/// la pause déjeuner.
+List<_PauseBand> _pauseBandsFor(int weekday) {
+  double top(double hour) => (hour - _agendaStartHour) * _agendaHourHeight;
+  double height(double startHour, double endHour) =>
+      (endHour - startHour) * _agendaHourHeight;
+  if (weekday == DateTime.sunday) {
+    return [_PauseBand(top: 0, height: _agendaGridHeight)];
+  }
+  if (weekday == DateTime.saturday) {
+    return [
+      _PauseBand(
+        top: top(_agendaSaturdayClosesAtHour),
+        height: height(_agendaSaturdayClosesAtHour, _agendaEndHour.toDouble()),
+      ),
+    ];
+  }
+  return [
+    _PauseBand(
+      top: top(_agendaLunchBreakStartHour),
+      height: height(_agendaLunchBreakStartHour, _agendaLunchBreakEndHour),
+    ),
+  ];
+}
 
 /// Position verticale (haut/hauteur en px) d'un bloc sur l'échelle horaire
 /// 08:00→19:00, en heure locale (`.toLocal()` — piège UTC #3856, les
@@ -2230,6 +2275,7 @@ class _AgendaWeekGrid extends StatelessWidget {
                   onEntryTap: onEntryTap,
                   onSlotTap: onSlotTap,
                   isToday: _isToday(days[i]),
+                  weekday: days[i].weekday,
                 ),
               ),
           ],
@@ -2490,7 +2536,8 @@ class _HourGutter extends StatelessWidget {
 /// légères (`--n100`) et 1 h plus marquées (`--n200`), même échelle que
 /// [_agendaHourHeight] (maquette : `repeating-linear-gradient … 55px 56px`
 /// pour les heures, `27px 28px` pour les demi-heures). Bordure verticale
-/// `--n200` entre colonnes.
+/// `--n200` entre colonnes, hachure `.pause` (#8873, [_pauseBandsFor]) pour
+/// la pause déjeuner / les jours ou demi-journées fermés.
 class _DayColumn extends StatelessWidget {
   const _DayColumn({
     super.key,
@@ -2502,6 +2549,7 @@ class _DayColumn extends StatelessWidget {
     required this.onEntryTap,
     required this.onSlotTap,
     required this.isToday,
+    required this.weekday,
   });
 
   final bool showRightBorder;
@@ -2512,6 +2560,10 @@ class _DayColumn extends StatelessWidget {
   final void Function(String entryId) onEntryTap;
   final void Function(Slot slot) onSlotTap;
   final bool isToday;
+
+  /// `DateTime.weekday` (1=lundi…7=dimanche) du jour affiché par cette
+  /// colonne — sert uniquement à [_pauseBandsFor].
+  final int weekday;
 
   @override
   Widget build(BuildContext context) {
@@ -2583,6 +2635,7 @@ class _DayColumn extends StatelessWidget {
     ];
 
     final nowLineTop = isToday ? _currentTimeGridTop() : null;
+    final pauseBands = _pauseBandsFor(weekday);
 
     return Container(
       height: _agendaGridHeight,
@@ -2601,6 +2654,17 @@ class _DayColumn extends StatelessWidget {
               painter: _DayColumnGridPainter(),
             ),
           ),
+          for (final band in pauseBands)
+            Positioned(
+              top: band.top,
+              height: band.height,
+              left: 0,
+              right: 0,
+              child: const CustomPaint(
+                size: Size.infinite,
+                painter: _PauseHatchPainter(),
+              ),
+            ),
           ...blocks,
           if (nowLineTop != null) _NowLine(top: nowLineTop),
         ],
@@ -2942,6 +3006,44 @@ class _DayColumnGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DayColumnGridPainter oldDelegate) => false;
+}
+
+/// Hachure `.pause` de la maquette (#8873) : `repeating-linear-gradient(135deg,
+/// var(--n100) 0 5px, transparent 5px 10px)`, encadrée haut/bas par une
+/// bordure `--n200` — rendue en diagonales plutôt qu'en gradient CSS, Flutter
+/// n'ayant pas d'équivalent direct à un gradient répétitif à 135°.
+class _PauseHatchPainter extends CustomPainter {
+  const _PauseHatchPainter();
+
+  static const _stripeSpacing = 10.0;
+  static const _stripeWidth = 5.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    final stripePaint = Paint()
+      ..color = NubiaColors.n100
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stripeWidth;
+    final span = size.width + size.height;
+    for (var x = -size.height; x < span; x += _stripeSpacing) {
+      canvas.drawLine(Offset(x, 0), Offset(x + size.height, size.height), stripePaint);
+    }
+    canvas.restore();
+    final borderPaint = Paint()
+      ..color = NubiaColors.n200
+      ..strokeWidth = 1;
+    canvas.drawLine(const Offset(0, 0), Offset(size.width, 0), borderPaint);
+    canvas.drawLine(
+      Offset(0, size.height - 1),
+      Offset(size.width, size.height - 1),
+      borderPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PauseHatchPainter oldDelegate) => false;
 }
 
 // ---------------------------------------------------------------------------
