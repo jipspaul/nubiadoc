@@ -125,10 +125,13 @@ class PrescriptionItemDto {
         id: json['id'] as String?,
         label: json['label'] as String,
         form: json['form'] as String?,
-        productReference: json['product_reference'] != null
-            ? MedicationReferenceDto.fromJson(
-                json['product_reference'] as Map<String, dynamic>)
-            : null,
+        // #8865 : même défense que `structured_posology` (#6156) — une ligne
+        // historique peut porter un `product_reference` d'une forme
+        // inattendue (pas un objet, ou objet incomplet). On dégrade en `null`
+        // (texte libre) plutôt que de laisser un `TypeError` remonter et faire
+        // échouer le décodage de TOUTE la liste (Journal du patient — #4970).
+        productReference:
+            _tryParseProductReference(json['product_reference']),
         posology: json['posology'] as String,
         duration: json['duration'] as String,
         quantity: json['quantity'] as String? ?? '',
@@ -149,6 +152,15 @@ class PrescriptionItemDto {
     if (raw is! Map<String, dynamic>) return null;
     try {
       return StructuredPosologyDto.fromJson(raw);
+    } on TypeError {
+      return null;
+    }
+  }
+
+  static MedicationReferenceDto? _tryParseProductReference(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    try {
+      return MedicationReferenceDto.fromJson(raw);
     } on TypeError {
       return null;
     }
