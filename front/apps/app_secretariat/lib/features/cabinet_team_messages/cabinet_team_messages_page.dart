@@ -925,10 +925,21 @@ class _MessagesListState extends State<_MessagesList> {
     super.dispose();
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom([int attemptsLeft = 10]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
-      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      final extent = _scrollController.position.maxScrollExtent;
+      if (_scrollController.offset != extent) {
+        _scrollController.jumpTo(extent);
+      }
+      // `ListView.builder` est paresseux : tant que le fil n'a pas été
+      // construit jusqu'au bout, `maxScrollExtent` n'est qu'une estimation
+      // extrapolée des items déjà posés (sous-estimée si des items ont une
+      // hauteur très supérieure à la moyenne). On ré-essaie sur plusieurs
+      // frames, le temps que la construction rattrape le vrai bas du fil.
+      if (attemptsLeft > 0) {
+        _scrollToBottom(attemptsLeft - 1);
+      }
     });
   }
 
