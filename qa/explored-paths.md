@@ -1,3 +1,66 @@
+## Ronde R202 — 2026-12-04 (12:00–14:0x UTC) — **6 findings** (#8858 P2, #8860 **P1**, #8861 **P1**, #8862 P2, #8863 **P1**, #8865 **P1**), **12/12 lignes cross-app**, **5/5 apps parcourues (111 audits d'écran)**, **0 doublon skippé**
+
+> **Étape 1bis (diff-driven) — deux merges depuis le registre R201 (`5a0593e8`), les deux re-testés de droit :**
+> - `8522b2d8` — #8857, `app_patient/features/financial/widgets/quote_detail_view.dart` (format
+>   monétaire de l'en-tête du devis) → **#8858** : le correctif a unifié **dans le mauvais sens**,
+>   l'écran reste à deux formats et l'en-tête diverge maintenant de sa maquette.
+> - `a1b65293` — #8855, `city=` sur `/v1/pharmacies`, `/v1/search/providers`, `/v1/search/slots`
+>   + les 4 pages du tunnel SSR → **CLEAN, vérifié sous 10 angles** (voir ci-dessous).
+
+> ### Le `city=` fraîchement mergé : clean sur toute la ligne
+> | vérification | résultat |
+> |---|---|
+> | `/search/providers?city=Lyon` | `total=2` (vs 17 sans filtre) — 0 violation sur `address.ville` |
+> | casse / espaces | `lyon`, `LYON`, `"  Lyon  "` → **2** à chaque fois |
+> | accents | `Orléans` ≡ `Orleans` → 0 (aucune donnée), pli symétrique OK |
+> | ville inconnue | `Lyonnn`, `Pari` → **0** (et non « l'annuaire entier », le bug d'origine) |
+> | métacaractères `LIKE` | `city=%` → **0** (égalité stricte, pas de motif) |
+> | octet NUL | `city=Lyon%00` → **422** sur les **3** endpoints |
+> | `/v1/pharmacies?city=` | 5 Lyon / 3 Paris / 8 sans filtre — 0 violation sur `address.city` |
+> | `/v1/search/slots?city=` | `total=2` Lyon, `0` Paris — la jointure `establishment` ajoutée tient |
+> | facettes inchangées | **non-régression** : `facets` est documenté « *global counts for listed providers (filter-independent at MVP)* » (`marketplace.rs:1681`) — identique avec `sector`, `teleconsult`, `q`, `city` |
+> | tunnel SSR | `/dentiste/lyon` rend les 2 praticiens lyonnais, facettes et liens intacts |
+
+> ### Balayage exhaustif du routage — 0 cinquième-centaine
+> Les **363 routes** déclarées dans `api/src/routes/*.rs` extraites, puis **les 177 sans paramètre
+> de chemin** appelées avec le jeton de chaque rôle légitime : **221 × 200, 73 × 403, 25 × 401,
+> 11 × 400, 5 × 422, 123 × 405 — et 0 × 5xx**. Seul `503` rencontré :
+> `/v1/interop/hl7v2/health` → `not_ready`, **attendu** (sonde de disponibilité du listener MLLP
+> non démarré sur cet env, `api/src/main.rs:233-241`).
+
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| **1bis** `city=` sur les 3 annuaires + tunnel SSR (#8855 fraîchement mergé) | 2026-12-04T13:40Z | OK | 10 angles ci-dessus, dont NUL → 422 et `%` → 0 |
+| **1bis** devis patient « Plan de soins » vs `Patient Facturation v2` (#8857 fraîchement mergé) | 2026-12-04T12:35Z | bug | **#8858** — l'en-tête passe à « 650,00 € », les 7 autres montants restent « 650 € » ; la maquette prescrit `formatQuoteCents` |
+| X1 ordonnance praticien → visible patient | 2026-12-04T12:31Z | OK | create `201` → re-GET persiste (`draft`) → **brouillon invisible côté patient** ✔ → `sign` → `signed` + `document_id` → **visible côté patient** ✔ |
+| X2 patient commande chez une pharmacie | 2026-12-04T12:31Z | OK | commande d'un brouillon → **409 `invalid_status`** ; après signature `201` ; double commande → **409 `already_ordered`** ; reçue par la bonne officine (`CMD-0821`) ; 2ᵉ pharmacie → `403 no_membership` |
+| X3 pharmacie accept→ready→picked_up, suivi patient | 2026-12-04T12:40Z | OK | `ready` avant préparation des lignes → **409 `items_not_prepared {prepared:0,total:1}`** ; après `prepared` → `ready` ; jeton de retrait `200` (`44X4-F51Y`) ; scan avec un **mauvais `expected_order_id`** → **409 `pickup_order_mismatch`** ; scan correct → `picked_up` des deux côtés ; re-scan → **409** |
+| X4 RDV patient → agenda secrétariat → confirmation | 2026-12-04T12:38Z | OK | `201 requested` ; double-booking du même créneau → **409 `slot_taken`** ; visible à `?date=2026-12-07` ; `confirm` → patient voit `confirmed` |
+| X5 check-in → salle d'attente → call-next → sortie de file | 2026-12-04T12:44Z | OK | check-in trop tôt → **409 `too_early`** (RDV à J+3) ; monté un créneau du jour → check-in `200` → **3 vues cohérentes** (patient `position:1`, secrétariat et praticien `checked_in`) → `call-next` → `start` (`consultation_id`) → `complete` → patient `status:done`, file **vide** |
+| X6 devis praticien → secrétariat → signature patient | 2026-12-04T12:41Z | OK | montant négatif → **422** ; signature avant envoi → **404** ; `send` → patient voit `sent` (146 000 cts, acompte 43 800 = 30 %) → `sign` → **les deux** voient `signed`. *(⚠️ `per_page` sur `/cabinet/quotes` → `400 unsupported_pagination_param` — message explicite, pas un bug)* |
+| X7 demande de stock secrétariat → pharmacie → retour | 2026-12-04T12:37Z | OK | `fulfill` avant `accept` → **409** ; `accept` ; `reject` après `accept` → **409** ; `fulfill` → le secrétariat voit `fulfilled` + `response_note` |
+| X8 messagerie patient ↔ cabinet, cloisonnement pharmacie | 2026-12-04T13:38Z | OK | patient écrit → secrétariat lit via `/cabinet/conversations/:id/messages` et répond → **le patient voit la réponse dans l'UI** (fil à jour, « R202 : reponse du secretariat, bien recu. » à 13:38). Pharmacie sur ce fil → **403** puis **404** par sa propre route |
+| X9 devis d'officine → acceptation patient → retour pharmacie | 2026-12-04T12:39Z | OK | brouillon **invisible** côté patient ✔ ; `send` → visible ; `accept` → `status:accepted` côté pharmacie ; `refuse` après acceptation → **409** |
+| X10 visite à domicile : demande patient → offre → accept → done | 2026-12-04T12:34Z | OK | estimation `5 800 cts` = tarif **réellement appliqué** à la création ; doublon d'acte compté 1× (`4 300`) ; acte inconnu et `lat=999` → **422** ; `arrived`/`done`/`en-route` hors ordre → **409** ; cycle complet suivi par le patient ; après `done`, les 4 transitions → **409** (pas de cul-de-sac) |
+| X11 disponibilité infirmière → annuaire + attribution d'offres | 2026-12-04T12:36Z | OK | `is_online:false` → **plus aucune offre** (nouvelle demande reste `requested`) ✔ ; `online_only=true` → 0, `=false` → 1 — **conforme au contrat** (`nurse/directory.rs:28-29`, le filtre est opt-in). *Nuance : aucun écran patient n'appelle `/v1/search/nurses` (0 occurrence dans `front/`)* |
+| X12 annulation cabinet → notification + vue patient | 2026-12-04T13:38Z | OK | `cancel` secrétariat `200` → patient voit `cancelled` ; notification `appointment_cancelled` « Rendez-vous annulé » **non lue**, deep-link `/mes-rdv?id=…` ; compteur non lues **2 → 3** |
+| B1 garde « relation de soin » §14 sur les écritures cabinet | 2026-12-04T13:20Z | bug | **#8860** — `treatment-plans` **403**, `prescriptions` **403**, **`quotes` 201 puis `/send` 200** sur le même patient sans relation de soin |
+| B3 documents / coffre-fort + accès croisés | 2026-12-04T13:14Z | OK | patient `200` + `download 200` ; praticien et secrétariat **403** ; pharmacie et infirmière **401** ; inexistant **404** ; id non-UUID **400** |
+| B6 dépendants + couverture | 2026-12-04T13:16Z | OK | `first_name`/`last_name` vides **et** blancs → **422** à la création **et** au `PATCH` ; `relationship` absent ou inconnu → 422 ; date de naissance future → 422 ; update re-GETé et persistant |
+| B7 annuaire : les filtres sont-ils RÉELLEMENT appliqués ? | 2026-12-04T13:18Z | OK | 9 filtres croisés avec la valeur rendue : **0 violation**. Valeurs invalides **refusées** avec message (`invalid_sector_filter`, `invalid_available_filter`, `invalid_sort_filter`) ; `per_page=-1/99999`, `page=0/-5` **bornés** |
+| B8 notifications + compteur de non-lues | 2026-12-04T13:17Z | OK | `POST /:id/read` → `is_read:true` persistant, sort de `unread_only` ; `read-all` → `{"updated":14}` puis 0 non-lue ; notification d'un autre compte → **404** |
+| B10 sécurité / auth | 2026-12-04T13:12Z | OK | compte inexistant **≡** mauvais mot de passe (`401 unauthenticated`) ; `forgot` → **204** dans les deux cas ; 5 corps malformés → 422/400, **aucun 500** ; `refresh` **rotatif** et rejeu du jeton → **401** |
+| B13 infirmier : cloisonnement des jetons | 2026-12-04T12:33Z | OK | jeton `pro` **non scopé** sur `/nurse/{profile,offers,visits}` → **403** ×3 ; jeton `nurse` sur `/pharmacy/orders`, `/cabinet/patients`, `/cabinet/quotes` → **403** ×3 ; jetons `pharma` et `patient` sur `/nurse/*` → **403** |
+| Balayage exhaustif des 177 routes sans paramètre × rôles | 2026-12-04T13:45Z | OK | 221 × 200, 0 × 5xx (détail ci-dessus) |
+| Adversarial UI patient (réseau coupé, texte long, double-submit) | 2026-12-04T13:50Z | OK | `/mes-rdv` hors-ligne → « Erreur réseau. Vérifiez votre connexion. » + « Réessayer » ; envoi de message hors-ligne → snackbar « **Pas de connexion Internet.** » **et texte conservé** (#8210 tient) ; 250 car. dans l'annuaire → aucun débordement + « Aucun praticien trouvé » |
+| Messagerie interne praticien — focus du composeur | 2026-12-04T13:45Z | bug | **#8863** — après « Épingler », `activeElement = BODY` et la frappe est perdue ; `requestFocus` présent sur « Mentionner » (#6995) et absent sur le toggle voisin |
+| Journal clinique du dossier patient | 2026-12-04T13:48Z | bug | **#8865** — « Erreur de décodage de la réponse. » alors que **les 5 sources répondent 200** ; fail-fast du use case ; même échec muet sur la carte « 3 dernières ordonnances » |
+| File des commandes pharmacie — identité patient | 2026-12-04T13:30Z | bug | **#8862** — `patient_display_name: ""` → cellule vide (le cabinet affiche « Patient inconnu » pour la MÊME fiche) |
+| Agenda secrétariat — lisibilité des RDV courts | 2026-12-04T13:28Z | bug | **#8861** — 10 min → carte de 9 px, nom rogné ; mesuré à 1280/1440/1920 |
+
+
+---
+
 ## Ronde R201 — 2026-12-04 (06:00–07:4x UTC) — **5 findings** (#8848 P1 *corrigé+déployé+re-vérifié*, #8850, #8852, #8854, #8855 — tous P2), **10 endpoints jamais exercés en 200 rondes enfin couverts**, **12/12 lignes cross-app**, 5/5 apps parcourues
 
 > **Étape 1bis (diff-driven) — rien de neuf à cibler.** `git log -1 --format=%H -- qa/explored-paths.md`

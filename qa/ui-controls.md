@@ -1,3 +1,152 @@
+## Ronde R202 — 2026-12-04 (12:00–14:0x UTC) — **111 audits d'écran, 1 987 contrôles inventoriés, 741 activés + 783 re-constatés** ; **5/5 apps parcourues**, **34 routes aux DEUX viewports**
+
+> **La leçon de la ronde : un verdict MORT/CASSÉ non re-vérifié à la main est faux une fois sur deux.**
+> Sur les 57 MORT et 55 CASSÉ bruts du harnais, **chaque** cas inspecté individuellement s'est
+> révélé légitime, SAUF ceux qui ont donné les findings #8861/#8863/#8865. Les cinq familles de
+> faux positifs mesurées cette ronde, avec leur contre-preuve :
+>
+> | verdict brut | cas | contre-preuve | vrai verdict |
+> |---|---|---|---|
+> | MORT ×5 `/devis` secrétariat (« Envoyer », « PDF ×2 », « Exporter (CSV) ») | le harnais ne voyait ni téléchargement ni POST | re-clic instrumenté : `POST /v1/cabinet/quotes/5e68c4df-…/send → 200`, `download: suivi_devis.csv`, `download: 0410a4af-….pdf` | **OK** |
+> | MORT ×4 filtres `/messages` pharmacie + champ de recherche | filtrage **client**, aucune requête | « ZZZZnexistepas » → compteurs « Toutes 0 / Non lues 0 / Urgentes 0 » + « Effacer la recherche » | **OK** |
+> | MORT ×4 facettes `/appointments` patient à 1280 (« Tiers payant 12 », « Accès PMR 13 »…) | filtrage **client** sur les 17 déjà chargés | clic « Tiers payant » → case cochée + en-tête « **12 praticiens** » (= le compteur annoncé) | **OK** |
+> | CASSÉ ×21 fiches patient praticien (403 ×4 par fiche) | 403 = garde §14 relation de soin | l'écran rend « *Vous n'avez pas encore suivi ce patient — l'historique clinique n'est pas accessible.* » | **OK (état vide digne)** |
+> | CASSÉ ×12 `/conges` secrétariat (« Approuver »/« Refuser » → 403) | affordance non filtrée par rôle | **décision documentée** : `conges_page.dart:15-17` « *un 403 (secrétaire simple) s'affiche en snackbar plutôt que de masquer l'écran* » — snackbar « Validation réservée aux administrateurs/managers. » observée | **OK (intentionnel)** |
+>
+> **Corollaire de méthode** : les colonnes `morts`/`cassés` ci-dessous sont les verdicts **bruts** du
+> harnais. Elles servent de file de tri pour la ronde suivante, **pas** de compte de bugs.
+
+> ### Trois angles morts du harnais, mesurés et à corriger
+> 1. **Les snackbars ne sont pas dans l'arbre Semantics.** L'envoi d'un message patient hors-ligne
+>    affiche bien « **Pas de connexion Internet.** » (capture `patient/R202-adv-msg-horsligne-1200ms-390.png`)
+>    — invisible pour une détection d'erreur basée sur les Semantics. Toute conclusion « aucun
+>    retour utilisateur » doit être confirmée **sur la capture**.
+> 2. **`textContent` remonte le texte des ANCÊTRES.** Sur `/profile` patient, un nœud
+>    `role=button` de **390×708 px** sort libellé « Modifier la photo de profil / Marc Dubois /
+>    marc.dubois@patient.test » : c'est le conteneur de page, pas l'avatar. Le vrai contrôle
+>    fonctionne (clic sur l'avatar → `filechooser` ouvert, vérifié).
+> 3. **Un clic hors viewport atterrit sur la barre d'onglets du bas.** À 390 px, les tuiles
+>    d'accueil patient sont à `y=902` (viewport 844) : le clic tombait sur l'onglet au même `x` et
+>    produisait de fausses « mauvaises navigations » (« Mes ordonnances » → `/mes-rdv`). *Correctif* :
+>    `clickCtrl` défile puis **vérifie par `elementFromPoint`** que le point vise bien ce contrôle,
+>    et rend `NON-ATTEIGNABLE` sinon (24 cas cette ronde).
+
+| app | écran/route | viewport | contrôles inventoriés | activés | nav re-constatée | morts (bruts) | cassés (bruts) | hors budget | last_check |
+|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 390 | 9 | 8 | 0 | 1 | 0 | 0 | 2026-12-04 |
+| infirmiere | `/notification-preferences` | 390 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/` | 1280 | 16 | 14 | 0 | 1 | 0 | 2 | 2026-12-04 |
+| patient | `/` | 390 | 17 | 12 | 0 | 0 | 0 | 3 | 2026-12-04 |
+| patient | `/appointments` | 1280 | 18 | 14 | 0 | 4 | 0 | 4 | 2026-12-04 |
+| patient | `/appointments` | 390 | 11 | 8 | 0 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/documents` | 1280 | 29 | 12 | 6 | 1 | 0 | 11 | 2026-12-04 |
+| patient | `/documents` | 390 | 28 | 12 | 1 | 1 | 0 | 15 | 2026-12-04 |
+| patient | `/financial` | 1280 | 8 | 7 | 1 | 0 | 2 | 0 | 2026-12-04 |
+| patient | `/financial` | 390 | 8 | 5 | 1 | 0 | 1 | 0 | 2026-12-04 |
+| patient | `/home-care` | 390 | 18 | 7 | 1 | 0 | 0 | 5 | 2026-12-04 |
+| patient | `/home-care/new` | 390 | 13 | 11 | 1 | 9 | 0 | 0 | 2026-12-04 |
+| patient | `/implant-passport` | 1280 | 7 | 6 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/implant-passport` | 390 | 7 | 5 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/mes-rdv` | 1280 | 14 | 9 | 4 | 1 | 0 | 0 | 2026-12-04 |
+| patient | `/mes-rdv` | 390 | 16 | 6 | 2 | 1 | 0 | 0 | 2026-12-04 |
+| patient | `/messaging` | 390 | 14 | 1 | 2 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/notifications` | 390 | 20 | 11 | 1 | 0 | 1 | 7 | 2026-12-04 |
+| patient | `/oubliettes` | 390 | 11 | 10 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/pharmacy` | 390 | 7 | 5 | 2 | 1 | 0 | 0 | 2026-12-04 |
+| patient | `/pharmacy/orders` | 390 | 17 | 10 | 1 | 0 | 0 | 6 | 2026-12-04 |
+| patient | `/pharmacy/quotes` | 390 | 1 | 0 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/pharmacy/search` | 390 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/pharmacy/send` | 390 | 87 | 10 | 2 | 9 | 0 | 75 | 2026-12-04 |
+| patient | `/prescriptions` | 1280 | 15 | 12 | 1 | 0 | 0 | 2 | 2026-12-04 |
+| patient | `/prescriptions` | 390 | 12 | 11 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/profile` | 1280 | 16 | 7 | 6 | 1 | 0 | 0 | 2026-12-04 |
+| patient | `/profile` | 390 | 17 | 9 | 1 | 1 | 0 | 0 | 2026-12-04 |
+| patient | `/profile/consents` | 1280 | 12 | 8 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/profile/consents` | 390 | 9 | 4 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/profile/dependents` | 1280 | 19 | 9 | 5 | 0 | 0 | 2 | 2026-12-04 |
+| patient | `/profile/dependents` | 390 | 19 | 11 | 1 | 0 | 0 | 6 | 2026-12-04 |
+| patient | `/profile/notifications` | 1280 | 13 | 6 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/profile/notifications` | 390 | 12 | 6 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/profile/referring-doctor` | 1280 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/profile/referring-doctor` | 390 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/reviews` | 390 | 1 | 0 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/treatment-plans` | 1280 | 8 | 7 | 1 | 0 | 1 | 0 | 2026-12-04 |
+| patient | `/treatment-plans` | 390 | 9 | 6 | 1 | 0 | 2 | 0 | 2026-12-04 |
+| pharmacie | `/` | 1280 | 27 | 16 | 0 | 0 | 0 | 10 | 2026-12-04 |
+| pharmacie | `/devis` | 1280 | 26 | 9 | 16 | 1 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/messages` | 1280 | 12 | 5 | 6 | 4 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/notification-preferences` | 1280 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/stock` | 1280 | 38 | 12 | 6 | 1 | 0 | 19 | 2026-12-04 |
+| praticien | `/` | 1280 | 29 | 14 | 0 | 1 | 0 | 14 | 2026-12-04 |
+| praticien | `/` | 390 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/act-categories` | 1280 | 1 | 0 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/act-categories` | 390 | 1 | 0 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/agenda` | 1280 | 27 | 12 | 14 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/agenda` | 390 | 10 | 8 | 2 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/cabinet-brief` | 1280 | 6 | 4 | 2 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/cabinet-brief` | 390 | 6 | 4 | 2 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/consent-templates` | 1280 | 12 | 10 | 1 | 0 | 0 | 1 | 2026-12-04 |
+| praticien | `/consent-templates` | 390 | 12 | 10 | 1 | 0 | 0 | 1 | 2026-12-04 |
+| praticien | `/consultation` | 1280 | 35 | 14 | 16 | 0 | 0 | 4 | 2026-12-04 |
+| praticien | `/consultation` | 390 | 21 | 14 | 2 | 0 | 0 | 5 | 2026-12-04 |
+| praticien | `/devis` | 1280 | 26 | 7 | 18 | 0 | 7 | 0 | 2026-12-04 |
+| praticien | `/devis` | 390 | 10 | 8 | 2 | 0 | 8 | 0 | 2026-12-04 |
+| praticien | `/lab-stats` | 1280 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/lab-stats` | 390 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/lab-work-orders` | 1280 | 31 | 10 | 19 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/lab-work-orders` | 390 | 13 | 2 | 3 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/mes-conges` | 1280 | 21 | 1 | 19 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/mes-conges` | 390 | 4 | 1 | 3 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/messages` | 1280 | 27 | 8 | 18 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/messages` | 390 | 10 | 8 | 2 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/notification-preferences` | 1280 | 12 | 11 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/notification-preferences` | 390 | 12 | 11 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/opportunites` | 1280 | 29 | 10 | 18 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/opportunites` | 390 | 12 | 0 | 12 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/ordonnances` | 1280 | 20 | 1 | 18 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/ordonnances` | 390 | 3 | 1 | 2 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/patients` | 1280 | 35 | 12 | 18 | 1 | 10 | 4 | 2026-12-04 |
+| praticien | `/patients` | 390 | 19 | 12 | 2 | 1 | 10 | 5 | 2026-12-04 |
+| praticien | `/questionnaire-templates` | 1280 | 3 | 2 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/questionnaire-templates` | 390 | 3 | 2 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/stock` | 1280 | 21 | 1 | 19 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/stock` | 390 | 4 | 1 | 3 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/stock-inventory` | 1280 | 33 | 10 | 19 | 0 | 0 | 3 | 2026-12-04 |
+| praticien | `/stock-inventory` | 390 | 16 | 10 | 3 | 0 | 0 | 3 | 2026-12-04 |
+| praticien | `/tasks` | 1280 | 5 | 4 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/tasks` | 390 | 5 | 4 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/team-messages` | 1280 | 25 | 5 | 18 | 1 | 0 | 0 | 2026-12-04 |
+| praticien | `/team-messages` | 390 | 8 | 5 | 2 | 1 | 0 | 0 | 2026-12-04 |
+| praticien | `/waiting-room` | 1280 | 21 | 1 | 18 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/waiting-room` | 390 | 4 | 1 | 2 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/` | 1280 | 34 | 16 | 0 | 1 | 0 | 17 | 2026-12-04 |
+| secretariat | `/admin-membres` | 1280 | 21 | 0 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/admin-secretariats` | 1280 | 21 | 0 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/agenda` | 1280 | 78 | 16 | 15 | 0 | 0 | 46 | 2026-12-04 |
+| secretariat | `/appointment-motifs` | 1280 | 22 | 0 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/appointments` | 1280 | 27 | 5 | 21 | 1 | 0 | 0 | 2026-12-04 |
+| secretariat | `/audit-log` | 1280 | 26 | 3 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/bookable-slots` | 1280 | 25 | 3 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/cabinet-brief` | 1280 | 6 | 5 | 1 | 0 | 1 | 0 | 2026-12-04 |
+| secretariat | `/cabinet-payouts` | 1280 | 26 | 2 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/cabinet-stats` | 1280 | 22 | 0 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/conformite` | 1280 | 34 | 10 | 0 | 1 | 1 | 24 | 2026-12-04 |
+| secretariat | `/conges` | 1280 | 35 | 10 | 21 | 0 | 9 | 3 | 2026-12-04 |
+| secretariat | `/correspondents` | 1280 | 45 | 10 | 21 | 0 | 0 | 13 | 2026-12-04 |
+| secretariat | `/devis` | 1280 | 41 | 14 | 21 | 5 | 0 | 5 | 2026-12-04 |
+| secretariat | `/liste-attente` | 1280 | 22 | 0 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/maintenance` | 1280 | 25 | 3 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/messages` | 1280 | 36 | 12 | 21 | 1 | 0 | 2 | 2026-12-04 |
+| secretariat | `/notification-preferences` | 1280 | 12 | 12 | 0 | 0 | 1 | 0 | 2026-12-04 |
+| secretariat | `/patients` | 1280 | 40 | 5 | 22 | 0 | 0 | 3 | 2026-12-04 |
+| secretariat | `/reprise-donnees` | 1280 | 25 | 2 | 21 | 2 | 0 | 0 | 2026-12-04 |
+| secretariat | `/salle-attente` | 1280 | 23 | 1 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/stock` | 1280 | 41 | 12 | 22 | 3 | 0 | 6 | 2026-12-04 |
+| secretariat | `/tasks` | 1280 | 6 | 6 | 0 | 0 | 1 | 0 | 2026-12-04 |
+| secretariat | `/team-messages` | 1280 | 27 | 5 | 21 | 1 | 0 | 0 | 2026-12-04 |
+
+---
+
 ## Ronde R201 — 2026-12-04 (06:00–07:4x UTC) — **20 audits d'écran, 646 contrôles inventoriés, 193 activés** ; **5/5 apps réellement parcourues** (secrétariat 5 écrans · praticien 5 · pharmacie 4 · patient 4 · infirmière 2)
 
 > **Ronde d'OUTILLAGE autant que de couverture.** Le harnais rendait des verdicts **faux** sur deux

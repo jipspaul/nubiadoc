@@ -1,3 +1,42 @@
+## Ronde R202 — 2026-12-04 (12:00–14:0x UTC) — **8 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **5 conformes, 3 divergents** (#8858, #8861, #8865)
+
+> **Sélection.** L'Étape 1bis désigne **deux** zones : le merge `8522b2d8` (#8857, *format monétaire
+> de l'en-tête du devis patient*) → `Patient Facturation v2.html`, et le merge `a1b65293` (#8855,
+> `city=` sur les annuaires, qui touche `api/src/web_tunnel/{search,provider,confirm,sitemap}_page.rs`)
+> → `Patient Web Tunnel reservation.html`. Les six autres viennent de la rotation par `last_check`
+> le plus ancien (`Secretariat Messagerie interne v2` sur praticien : 2026-10-20 ;
+> `Ecrans PC - Praticien et Pharmacie` : 2026-10-30).
+
+> ### La leçon de la ronde : ouvrir la maquette, pas seulement la regarder
+> `Patient Facturation v2.html` ne se contente pas de **rendre** « 725 € » : son encadré
+> « LOGIQUE MÉTIER PRÉSERVÉE À L'IDENTIQUE » **prescrit le helper**, noir sur blanc —
+> « ✅ `formatQuoteCents` et `tabularFigures` réutilisés — espace fine insécable et « − »
+> typographique compris. » C'est exactement le helper que #8857 vient de retirer de l'en-tête
+> (→ #8858). **Les annotations des maquettes sont normatives ; les lire change le verdict.**
+>
+> Symétriquement, deux « divergences » évidentes à l'œil se sont révélées **conformes** une fois la
+> donnée montée :
+> - `Praticien Travaux labo v2` — pas de **pastille FDI** sur les cartes live, alors que la maquette
+>   en fait son point ① (« la dent une pastille FDI »). Le composant **existe**
+>   (`lab_work_orders_page.dart:969-971`, `_ToothFdiBadge`) et ne rend que si `order.toothFdi != null` :
+>   ce sont **nos** bons de QA qui n'ont pas de dent, pas l'écran qui l'oublie.
+> - `Ecrans PC` — colonne de contexte de l'ordonnance **vide** sur un patient neuf. Ouverte sur
+>   Marc Dubois (dossier rempli), elle rend « Allergies au dossier · pénicilline · QA-R91-VERIF-ALLERGIE »
+>   et « Traitements en cours (4) ». La **troisième** carte, elle, ne rend jamais → #8865.
+
+| app | écran/route | maquette | verdict | divergences / mécaniques prouvées | last_check |
+|---|---|---|---|---|---|
+| patient | `/financial?id=4c90d71d-…` (Plan de soins, devis signé) | `Patient Facturation v2.html` | **DIVERGENT (format)** | en-tête + sous-titre rendent « 650,00 € » (NubiaMoney, #8857 d'il y a 4 h) là où la maquette rend « 725 € » / « 2 060 € » **et prescrit `formatQuoteCents`** ; les 7 autres montants du même écran sont restés sans décimales → **#8858**. Mécanique OK : « Payer l'acompte » → 2 requêtes ; « Télécharger le devis signé » → `200 /documents/:id/download` + popup | 2026-12-04 |
+| secretariat | `/agenda` (grille semaine) | `Secretariat Agenda v2.html` | **DIVERGENT (lisibilité)** | structure conforme (grille **semaine**, dates en en-tête de colonne, légende par praticien, bandeau « Aucune donnée clinique côté secrétariat »). **Mais** tout RDV < ~20 min est dessiné à `durée × 56/60` **sans plancher** : 10 min → **carte de 9 px**, nom du patient rogné et illisible — mesuré identique à 1280×800, 1440×900 et 1920×1080 → **#8861** | 2026-12-04 |
+| praticien | `/patients/:id` (journal clinique unifié) | `Praticien Dossier patient v2.html` | **DIVERGENT (mécanique)** | « un journal, pas cinq sections » (#4970) : sur le patient le plus documenté du cabinet, le journal rend « **Erreur de décodage de la réponse.** » et perd ses 6 onglets, alors que **les 5 sources répondent 200** → **#8865**. Conforme sur un patient à faible historique (témoin `79c4dd6e`) | 2026-12-04 |
+| patient | tunnel SSR `/`, `/dentiste/lyon`, `/reservation/confirmer` | `Patient Web Tunnel reservation.html` | **conforme (rendu + mécanique)** | « 3 jours de créneaux » **prouvé** : `Lun. 7 déc / Mar. 8 déc / Mer. 9 déc`, créneaux **cliquables** → `/reservation/confirmer?providerId=…&slotId=…`. Créneau déjà réservé → **410** + « Ce créneau n'est plus disponible » + 2 liens de rattrapage. Adversarial : requis vides bloqués, e-mail malformé → 422 + « Revenir au formulaire », motif 300 car. sans débordement (`docW == winW == 390`), double-submit → **une seule** confirmation | 2026-12-04 |
+| praticien | `/team-messages` (messagerie interne) | `Secretariat Messagerie interne v2.html` | **conforme (rendu + mécanique)** — 1 défaut de focus à part | « ÉPINGLÉ » prouvé de bout en bout : `201 POST /cabinet/messages` + `200 POST /cabinet/messages/:id/pin` → panneau droit « **ÉPINGLÉ · R202 ordre A epingle · Par Dr Hugo Marin · 4 décembre** » + « Désépingler », persistant après rechargement. Panneau « Équipe » avec présences conforme. Le défaut de focus du toggle est traité à part → **#8863** | 2026-12-04 |
+| praticien | `/lab-work-orders` (travaux de laboratoire) | `Praticien Travaux labo v2.html` | **conforme (rendu + mécanique)** | 4 colonnes de pipeline ✔ ; point ④ de la maquette (libellés de transition explicites) **prouvé** : « Passer à l'essayage », « Marquer retourné », « Programmer la pose », « En fabrication », « Expédié » — 10/10 activés, 0 mort, 0 cassé. Écart mineur non retenu : les 4 compteurs sont rendus en **cartes** (≈160 px) au lieu de la ligne d'en-tête compacte de la maquette | 2026-12-04 |
+| praticien | `/ordonnances/new?patientId=` (colonne de contexte PC) | `Ecrans PC - Praticien et Pharmacie.html` | **conforme (rendu) — 1 carte sur 3 manquante** | seuil et layout conformes (`_kOrdonnanceContextBreakpoint` franchi, aperçu rétréci 458 → **392 px** comme l'annotation ②) ; « Allergies au dossier » et « Traitements en cours (4) » rendus. « 3 dernières ordonnances » **jamais** rendue malgré `200` + 100 ordonnances → couvert par **#8865** | 2026-12-04 |
+| infirmiere | `/` (Disponibilité / Offres / Ma visite) | _(aucune maquette v2 dédiée — INDEX.md ; évalué contre `03-design-system/01-tokens.md` + patterns mobile de « Patient Accueil v2 »)_ | **conforme (tokens + mécanique)** | pixels relevés sur la capture : interrupteur et curseur actifs `#047857` = `brand/700` (primaire thème clair) ✔, fond de page `#fafaf9` = `bg/page` ✔, surface d'en-tête `#ffffff` = `bg/surface` ✔. 8/9 contrôles OK (le 9ᵉ est l'onglet courant). Écart mineur non retenu : la pastille d'onglet actif est en `#059669` = `brand/600` (identité) et non `brand/700` | 2026-12-04 |
+
+---
+
 ## Ronde R201 — 2026-12-04 (06:00–07:4x UTC) — **6 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **5 conformes, 1 divergent** (#8852), **+ 1 divergence de format trouvée sur un 7ᵉ écran** (#8854)
 
 > **Sélection.** L'Étape 1bis ne désigne aucun écran (`git log -1 -- qa/explored-paths.md` **est**
