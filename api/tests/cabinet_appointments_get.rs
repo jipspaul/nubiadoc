@@ -380,6 +380,78 @@ async fn list_appointments_per_page_variants_return_400() {
     .await;
 }
 
+// ── Test (#8840) : `from`/`to` sont refusés explicitement, pas jetés ─────────
+//
+// Avant #8840, `from`/`to` n'existaient pas dans `CabinetAppointmentsQuery` :
+// `axum::extract::Query` (serde) les désérialisait dans le néant sans erreur,
+// et l'appelant recevait silencieusement la liste par défaut (les 200 RDV
+// les plus anciens du cabinet) en croyant avoir filtré sur une fenêtre de
+// dates — `from`/`to` sont pourtant honorés par l'endpoint sœur
+// `GET /v1/cabinet/slots` du même domaine scheduling.
+
+#[tokio::test]
+async fn list_appointments_from_to_return_400() {
+    if !db_available() {
+        return;
+    }
+    let seed_db = seed_pool().await;
+    let (cabinet_id, prac_id, prac_user_id, sec_user_id, appt_id) =
+        insert_fixture(&seed_db, "confirmed").await;
+
+    for (query, expected_param) in [
+        ("from=2026-12-04", "from"),
+        ("to=2026-12-05", "to"),
+        ("from=2026-12-04&to=2026-12-05", "from"),
+    ] {
+        let state = AppState {
+            db: app_pool().await,
+            jwt_secret: JWT_SECRET.to_string(),
+            mailer: std::sync::Arc::new(StubMailer),
+        };
+
+        let response = app(state)
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(format!("/v1/cabinet/appointments?{query}"))
+                    .header(
+                        "Authorization",
+                        format!("Bearer {}", make_secretary_token(sec_user_id, cabinet_id)),
+                    )
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "query: {query}");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["code"], "unsupported_date_window_param", "query: {query}");
+        assert!(
+            v["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            v["message"]
+        );
+    }
+
+    cleanup_fixture(
+        &seed_pool().await,
+        &app_pool().await,
+        cabinet_id,
+        prac_id,
+        prac_user_id,
+        sec_user_id,
+        appt_id,
+    )
+    .await;
+}
+
 // ── Test (#8180) : `from_date` exclut l'historique, inclut l'actionnable ──────
 //
 // Avant #8180, l'écran secrétariat n'envoyait ni `date` ni `limit`/`offset`
