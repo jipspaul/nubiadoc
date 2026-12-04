@@ -249,6 +249,8 @@ void registerPatient(GetIt gi) {
     () => NotificationPrefsCubit(
       get: gi<GetNotificationPreferencesUseCase>(),
       update: gi<UpdateNotificationPreferencesUseCase>(),
+      getPro: gi<GetProNotificationPreferencesUseCase>(),
+      updatePro: gi<UpdateProNotificationPreferencesUseCase>(),
     ),
   );
 

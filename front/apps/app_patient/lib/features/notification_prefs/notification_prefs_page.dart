@@ -50,6 +50,7 @@ class _PrefsBody extends StatelessWidget {
           );
         }
         if (state is NotificationPrefsLoaded) {
+          final legacy = state.legacyPrefs;
           final p = state.prefs;
           final cubit = context.read<NotificationPrefsCubit>();
           final locked = state.saving;
@@ -63,9 +64,9 @@ class _PrefsBody extends StatelessWidget {
                 title: 'Comment vous prévenir',
                 rows: [
                   _ChannelButtonsRow(
-                    prefs: p,
+                    prefs: legacy,
                     locked: locked,
-                    onChanged: cubit.save,
+                    onChanged: cubit.saveLegacy,
                   ),
                 ],
               ),
@@ -77,9 +78,10 @@ class _PrefsBody extends StatelessWidget {
                   icon: Icons.bedtime,
                   title: 'Pas avant 8h ni après 21h',
                   subtitle: 'Sauf urgence de votre cabinet',
-                  value: p.quietHours,
+                  value: legacy.quietHours,
                   locked: locked,
-                  onChanged: (v) => cubit.save(p.copyWith(quietHours: v)),
+                  onChanged: (v) =>
+                      cubit.saveLegacy(legacy.copyWith(quietHours: v)),
                 ),
               ),
               const SizedBox(height: 16),
@@ -114,23 +116,41 @@ class _PrefsBody extends StatelessWidget {
                     rowKey: const Key('notif_messages'),
                     title: 'Messages du cabinet',
                     subtitle: 'Réponses de votre praticien ou du secrétariat',
-                    value: p.messages,
+                    value: p.inappMessagerie,
                     locked: locked,
-                    onChanged: (v) => cubit.save(p.copyWith(messages: v)),
+                    onChanged: (v) => cubit.save(p.copyWith(
+                      inappMessagerie: v,
+                      pushMessagerie: v,
+                      emailMessagerie: v,
+                    )),
                   ),
+                  // #8890 : catégorie réelle `labo` (comptes-rendus/travaux
+                  // de labo renvoyés) — aucun kind `document_*` n'existe,
+                  // `lab_work_returned` est ce qui s'en approche le plus.
                   _PrefRow(
                     rowKey: const Key('notif_documents'),
                     title: 'Nouveaux documents',
                     subtitle: 'Ordonnances, comptes-rendus, factures',
-                    value: p.documents,
+                    value: p.inappLabo,
                     locked: locked,
-                    onChanged: (v) => cubit.save(p.copyWith(documents: v)),
+                    onChanged: (v) => cubit.save(p.copyWith(
+                      inappLabo: v,
+                      pushLabo: v,
+                    )),
                   ),
-                  _LockedPrefRow(
+                  // #8890 : `stock` est une porte réelle (`order_status_changed`,
+                  // 17 notifications dans le repro) — n'était affiché qu'en
+                  // "Toujours activé" faute de vocabulaire côté app patient.
+                  _PrefRow(
                     rowKey: const Key('notif_pharmacy_order'),
-                    badgeKey: const Key('notif_pharmacy_order_locked_badge'),
                     title: 'Suivi de commande pharmacie',
                     subtitle: 'Préparation, commande prête à retirer',
+                    value: p.inappStock,
+                    locked: locked,
+                    onChanged: (v) => cubit.save(p.copyWith(
+                      inappStock: v,
+                      pushStock: v,
+                    )),
                   ),
                 ],
               ),
@@ -140,12 +160,19 @@ class _PrefsBody extends StatelessWidget {
                 icon: Icons.home_filled,
                 title: 'Soins à domicile',
                 rows: [
-                  _LockedPrefRow(
+                  // #8890 : catégorie réelle `visites` (`visit_status_changed`,
+                  // `visit_request_expired`, cf. #8887 pour le mapping côté porte).
+                  _PrefRow(
                     rowKey: const Key('notif_home_care'),
-                    badgeKey: const Key('notif_home_care_locked_badge'),
                     title: 'Suivi de visite à domicile',
                     subtitle:
                         "Mise à jour d'une visite, disponibilité infirmière",
+                    value: p.inappVisites,
+                    locked: locked,
+                    onChanged: (v) => cubit.save(p.copyWith(
+                      inappVisites: v,
+                      pushVisites: v,
+                    )),
                   ),
                 ],
               ),
@@ -155,19 +182,34 @@ class _PrefsBody extends StatelessWidget {
                 icon: Icons.payments,
                 title: 'Devis et paiements',
                 rows: [
-                  _LockedPrefRow(
+                  // #8890 : catégorie réelle `devis` — `quote_received`,
+                  // `quote_relance`, `pharmacy_quote_sent`. Les deux bascules
+                  // de ce bloc commandent la même catégorie (aucune porte
+                  // dédiée "paiement" n'existe ; `quote_relance` est la
+                  // relance de paiement d'un devis).
+                  _PrefRow(
                     rowKey: const Key('notif_quote'),
-                    badgeKey: const Key('notif_quote_locked_badge'),
                     title: 'Nouveau devis à signer',
                     subtitle: 'Un devis vous a été envoyé ou vous attend',
+                    value: p.inappDevis,
+                    locked: locked,
+                    onChanged: (v) => cubit.save(p.copyWith(
+                      inappDevis: v,
+                      pushDevis: v,
+                      emailDevis: v,
+                    )),
                   ),
                   _PrefRow(
                     rowKey: const Key('notif_payments'),
                     title: 'Rappel de paiement',
                     subtitle: 'Solde impayé au cabinet',
-                    value: p.payments,
+                    value: p.inappDevis,
                     locked: locked,
-                    onChanged: (v) => cubit.save(p.copyWith(payments: v)),
+                    onChanged: (v) => cubit.save(p.copyWith(
+                      inappDevis: v,
+                      pushDevis: v,
+                      emailDevis: v,
+                    )),
                   ),
                 ],
               ),
@@ -181,9 +223,10 @@ class _PrefsBody extends StatelessWidget {
                     rowKey: const Key('notif_prevention'),
                     title: 'Actualités et prévention',
                     subtitle: 'Dépend de votre consentement marketing',
-                    value: p.prevention,
+                    value: legacy.prevention,
                     locked: locked,
-                    onChanged: (v) => cubit.save(p.copyWith(prevention: v)),
+                    onChanged: (v) =>
+                        cubit.saveLegacy(legacy.copyWith(prevention: v)),
                   ),
                 ],
               ),
