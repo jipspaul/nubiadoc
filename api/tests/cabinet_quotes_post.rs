@@ -153,6 +153,21 @@ async fn cabinet_quotes_post_happy_path() {
         .await
         .unwrap();
 
+        // Relation de soin (#8860) : le praticien doit avoir eu un
+        // appointment avec ce patient pour pouvoir lui créer un devis.
+        sqlx::query(
+            "INSERT INTO appointment \
+             (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, motif) \
+             VALUES ($1, $2, $3, $4, now() - interval '1 hour', now(), 'done', 'contrôle')",
+        )
+        .bind(Uuid::new_v4())
+        .bind(cabinet_id)
+        .bind(patient_id)
+        .bind(prac_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
         tx.commit().await.unwrap();
     }
 
@@ -433,6 +448,143 @@ async fn cabinet_quotes_post_secretary_returns_201() {
         .await
         .ok();
     tx.commit().await.ok();
+}
+
+// ── Test : praticien sans relation de soin avec le patient → 403 (#8860) ────
+// Repro exacte de l'issue : un praticien du cabinet, sans aucun `appointment`
+// avec le patient, se voit refuser la lecture clinique (medical-record,
+// notes, treatment-plans, prescriptions → 403) mais pouvait tout de même
+// créer (et envoyer) un devis — seul frère clinique à ne pas imposer la
+// garde §14.
+
+#[tokio::test]
+async fn cabinet_quotes_post_no_care_relationship_returns_403() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+
+    let user_id = Uuid::new_v4();
+    let cabinet_id = Uuid::new_v4();
+    let prac_id = Uuid::new_v4();
+    let patient_id = Uuid::new_v4();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'pro')",
+    )
+    .bind(user_id)
+    .bind(format!("cq-norel+{}@nubia.test", user_id))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+
+        sqlx::query(
+            "INSERT INTO cabinet (id, raison_sociale, specialite) VALUES ($1, $2, 'dentaire')",
+        )
+        .bind(cabinet_id)
+        .bind(format!("Cabinet CQ NoRel {}", cabinet_id))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+        sqlx::query("INSERT INTO practitioner (id, cabinet_id, user_id) VALUES ($1, $2, $3)")
+            .bind(prac_id)
+            .bind(cabinet_id)
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+
+        // Patient du cabinet, mais AUCUN appointment avec ce praticien.
+        sqlx::query(
+            "INSERT INTO patient (id, cabinet_id, first_name, last_name) \
+             VALUES ($1, $2, 'Test', 'NoRel')",
+        )
+        .bind(patient_id)
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+        tx.commit().await.unwrap();
+    }
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let body = json!({
+        "patient_id": patient_id,
+        "items": [{ "label": "Soin", "amount_cents": 1000 }]
+    });
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/cabinet/quotes")
+                .header("Content-Type", "application/json")
+                .header(
+                    "Authorization",
+                    format!(
+                        "Bearer {}",
+                        make_pro_jwt(user_id, cabinet_id, "practitioner")
+                    ),
+                )
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    // Rien ne doit avoir été inséré.
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM quote WHERE patient_id = $1")
+        .bind(patient_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(count, 0, "aucun devis ne doit avoir été créé sans relation de soin");
+
+    // Cleanup
+    let mut tx = db.begin().await.unwrap();
+    sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+        .bind(cabinet_id.to_string())
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM patient WHERE id = $1")
+        .bind(patient_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM practitioner WHERE id = $1")
+        .bind(prac_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM cabinet WHERE id = $1")
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    tx.commit().await.ok();
+    sqlx::query("DELETE FROM app_user WHERE id = $1")
+        .bind(user_id)
+        .execute(&db)
+        .await
+        .ok();
 }
 
 // ── Test 5 : items vide → 422 ────────────────────────────────────────────────
@@ -870,6 +1022,21 @@ async fn cabinet_quotes_post_persists_ccam_fields_and_get_returns_them() {
         )
         .bind(patient_id)
         .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+        // Relation de soin (#8860) : le praticien doit avoir eu un
+        // appointment avec ce patient pour pouvoir lui créer un devis.
+        sqlx::query(
+            "INSERT INTO appointment \
+             (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, motif) \
+             VALUES ($1, $2, $3, $4, now() - interval '1 hour', now(), 'done', 'contrôle')",
+        )
+        .bind(Uuid::new_v4())
+        .bind(cabinet_id)
+        .bind(patient_id)
+        .bind(prac_id)
         .execute(&mut *tx)
         .await
         .unwrap();
