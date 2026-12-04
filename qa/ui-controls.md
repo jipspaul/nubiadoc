@@ -84,11 +84,13 @@
 > (`orders_table.dart:443-450`), noté ici, non rapporté.
 
 > ### Le ratio de blanc sur-déclenche en mobile
-> **Cinq** écrans ont dépassé le seuil de 0,92 sans être vides : `infirmiere /` (0,95 — 12 contrôles
+> **Six** écrans ont dépassé le seuil de 0,92 sans être vides : `infirmiere /` (0,95 — 12 contrôles
 > actifs), `infirmiere /notification-preferences` (0,97), `pharmacie /messages @390` (0,95),
 > `patient /pharmacy/orders/:id` (0,94 — alors qu'il rend une timeline complète, cf. `design-v2.md`)
-> et `patient /reviews @1280` (**0,9974** — un état vide parfaitement formé : titre « Avis », icône,
-> « Aucun avis pour ce prestataire. », bouton Retour).
+> `patient /reviews @1280` (**0,9974** — un état vide parfaitement formé : titre « Avis », icône,
+> « Aucun avis pour ce prestataire. », bouton Retour) et `praticien /act-categories @1280` (**0,9957**
+> — un **refus de rôle** parfaitement rendu : cadenas, « Accès réservé aux administrateurs »,
+> « Accès refusé. Rôle administrateur requis. », même patron que `/cabinet-stats`).
 > **Un écran mobile légitimement aéré dépasse le seuil.** La confirmation doit rester le couple
 > *inventaire Semantics non vide* + *capture* — le ratio seul n'est pas un signal suffisant à 390 px.
 
@@ -112,6 +114,12 @@
 > → `GET /me/notification-preferences` **200** ; `/rdv/:id/modifier` → `PATCH /appointments/:id`
 > (**404** sur un id inconnu, et **200** sur un RDV réel, cf. B12).
 > Ces six écrans sont la **cible prioritaire de la ronde suivante**, avant toute rotation par `last_check`.
+>
+> *Cas à ne pas confondre avec un écran mort* : `praticien /opportunites` redirige vers `/` à l'ouverture
+> directe — c'est **voulu**, le routeur l'exige (`app_router.dart:202-205`,
+> `redirect: (_, state) => state.extra is OpportunityCategory ? null : home`). L'écran n'est atteignable
+> qu'en navigation interne porteuse de l'objet ; l'URL nue retombe proprement sur le tableau de bord,
+> sans écran blanc ni erreur.
 
 | app | écran/route | viewport | contrôles inventoriés | activés | OK | morts (bruts) | cassés (bruts) | désactivés | last_check |
 |---|---|---|---|---|---|---|---|---|---|
