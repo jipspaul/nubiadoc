@@ -28,7 +28,17 @@ pub struct ListNotificationsQuery {
     /// convention que `VALID_CATEGORIES` (`documents.rs`).
     #[serde(rename = "type")]
     pub r#type: Option<String>,
+    /// `?status=` (#8884) : alias patient-friendly de `?unread_only=` (même
+    /// rôle que la puce lu/non lu du centre de notifications) — valeur hors
+    /// de `VALID_STATUSES` → 422 (#8884) ; avant ce fix, `status` n'existait
+    /// pas sur `ListNotificationsQuery` et toute valeur passait inaperçue,
+    /// sans jamais filtrer `data`.
+    pub status: Option<String>,
 }
+
+/// Vocabulaire fermé de `?status=` (#8884) — mêmes deux états que la puce
+/// lu/non lu du centre de notifications.
+const VALID_STATUSES: [&str; 2] = ["read", "unread"];
 
 /// Vocabulaire fermé de `?type=` (#8342/#8724/#8818) — mêmes 4 familles
 /// exposées par les puces de facette de l'écran Notifications patient.
@@ -315,7 +325,16 @@ pub async fn list_notifications(
         Some(s) => Some(decode_cursor(s).ok_or(AppError::ValidationError)?),
         None => None,
     };
-    let unread_only = params.unread_only.unwrap_or(false);
+    // `?status=` (#8884) : valeur hors de `VALID_STATUSES` → 422 — même
+    // lacune que `?type=`/`?category=` (#8724/#8635) : le champ n'existait
+    // pas, donc toute valeur passait inaperçue sans jamais filtrer `data`.
+    if let Some(ref status) = params.status {
+        if !VALID_STATUSES.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
+    let unread_only =
+        params.unread_only.unwrap_or(false) || params.status.as_deref() == Some("unread");
 
     // `?type=` (#8342) : valeur hors des 4 familles connues → `400
     // invalid_type_filter` (#8724), même convention que `?category=`

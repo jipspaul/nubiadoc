@@ -41,6 +41,20 @@ pub(crate) const ALLOWED_ACTS: &[&str] = &[
 /// Nombre max d'infirmières sollicitées par demande (fan-out).
 const MAX_OFFER_NURSES: i64 = 10;
 
+/// Vocabulaire fermé de `?status=` sur `GET /v1/account/visit-requests` —
+/// même énumération que le `CHECK` de `visit_request.status` (migration
+/// 0234). Toute valeur hors liste → 422 (#8884).
+const VALID_STATUSES: [&str; 8] = [
+    "requested",
+    "offered",
+    "accepted",
+    "en_route",
+    "arrived",
+    "done",
+    "cancelled",
+    "expired",
+];
+
 /// Borne de `notes` (#7663) : même doctrine que les autres champs libres
 /// patient→pro (`MAX_MOTIF_LEN` de `appointments_create.rs`, `bookings.rs`…) —
 /// un mot de contexte pour l'infirmière, pas un roman.
@@ -367,6 +381,7 @@ pub struct AccountVisitRequestsResponse {
 pub struct ListAccountVisitRequestsQuery {
     pub limit: Option<i64>,
     pub cursor: Option<String>,
+    pub status: Option<String>,
 }
 
 fn encode_visit_requests_cursor(requested_at: chrono::DateTime<chrono::Utc>, id: Uuid) -> String {
@@ -399,6 +414,14 @@ pub async fn list_account_visit_requests(
         Some(s) => Some(decode_visit_requests_cursor(s).ok_or(AppError::ValidationError)?),
         None => None,
     };
+    // `?status=` (#8884) : valeur hors de `VALID_STATUSES` → 422, pas
+    // silencieusement ignorée — avant ce fix, le champ n'existait même pas
+    // sur `ListAccountVisitRequestsQuery` et toute valeur passait inaperçue.
+    if let Some(ref status) = params.status {
+        if !VALID_STATUSES.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
     let fetch_limit = limit + 1;
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
@@ -409,14 +432,15 @@ pub async fn list_account_visit_requests(
         .map_err(|_| AppError::Internal)?;
 
     let cursor_clause = if cursor.is_some() {
-        " AND (requested_at < $3 OR (requested_at = $3 AND id < $4))"
+        " AND (requested_at < $4 OR (requested_at = $4 AND id < $5))"
     } else {
         ""
     };
 
     let sql = format!(
         "SELECT {VISIT_COLUMNS_FOR_PATIENT} FROM visit_request \
-         WHERE patient_account_id = $1{cursor_clause} \
+         WHERE patient_account_id = $1 AND ($3::text IS NULL OR status = $3)\
+         {cursor_clause} \
          ORDER BY requested_at DESC, id DESC LIMIT $2",
     );
 
@@ -424,6 +448,7 @@ pub async fn list_account_visit_requests(
         Some((cursor_at, cursor_id)) => sqlx::query(&sql)
             .bind(claims.account_id)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .bind(cursor_at)
             .bind(cursor_id)
             .fetch_all(&mut *tx)
@@ -432,6 +457,7 @@ pub async fn list_account_visit_requests(
         None => sqlx::query(&sql)
             .bind(claims.account_id)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .fetch_all(&mut *tx)
             .await
             .map_err(|_| AppError::Internal)?,

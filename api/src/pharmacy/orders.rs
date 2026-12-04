@@ -241,6 +241,7 @@ pub struct OrdersResponse {
 pub struct ListAccountOrdersQuery {
     pub limit: Option<i64>,
     pub cursor: Option<String>,
+    pub status: Option<String>,
 }
 
 /// Métadonnées de pagination.
@@ -1001,16 +1002,25 @@ pub async fn list_account_orders(
         Some(s) => Some(decode_order_cursor(s).ok_or(AppError::ValidationError)?),
         None => None,
     };
+    // `?status=` (#8884) : valeur hors de `VALID_STATUSES` → 422, même
+    // convention que `list_pharmacy_orders` ci-dessus — avant ce fix, le
+    // champ n'existait même pas sur `ListAccountOrdersQuery` et toute valeur
+    // passait inaperçue.
+    if let Some(ref status) = params.status {
+        if !VALID_STATUSES.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
 
     let cursor_clause = if cursor.is_some() {
-        " AND (received_at < $2 OR (received_at = $2 AND id < $3))"
+        " AND (received_at < $3 OR (received_at = $3 AND id < $4))"
     } else {
         ""
     };
 
     let sql = format!(
         "SELECT {ORDER_COLUMNS} FROM pharmacy_order \
-         WHERE true\
+         WHERE ($2::text IS NULL OR status = $2)\
          {cursor_clause} \
          ORDER BY received_at DESC, id DESC \
          LIMIT $1"
@@ -1038,6 +1048,7 @@ pub async fn list_account_orders(
     let rows = match cursor {
         Some((cursor_ts, cursor_id)) => sqlx::query(&sql)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .bind(cursor_ts)
             .bind(cursor_id)
             .fetch_all(&mut *tx)
@@ -1045,6 +1056,7 @@ pub async fn list_account_orders(
             .map_err(|_| AppError::Internal)?,
         None => sqlx::query(&sql)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .fetch_all(&mut *tx)
             .await
             .map_err(|_| AppError::Internal)?,

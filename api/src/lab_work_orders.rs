@@ -10,7 +10,7 @@
 //! l'essayage/pose), même pattern que `prescriptions.rs`.
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     Json,
 };
@@ -136,12 +136,28 @@ pub struct LabWorkOrderDto {
     pub relaunched_at: Option<String>,
 }
 
-/// `GET /v1/cabinet/lab-work-orders` — liste les bons du cabinet, du plus
-/// récent au plus ancien.
+/// Paramètres de `GET /v1/cabinet/lab-work-orders`.
+#[derive(Deserialize)]
+pub struct ListLabWorkOrdersQuery {
+    /// `?status=` (#8884) : valeur hors de [`STATUS_ORDER`] → 422, pas
+    /// silencieusement ignorée — avant ce fix, le handler n'avait même pas
+    /// d'extracteur `Query` et toute valeur passait inaperçue.
+    pub status: Option<String>,
+}
+
+/// `GET /v1/cabinet/lab-work-orders[?status=]` — liste les bons du cabinet,
+/// du plus récent au plus ancien.
 pub async fn list_lab_work_orders(
     State(state): State<AppState>,
     claims: ProPractitionerClaims,
+    Query(params): Query<ListLabWorkOrdersQuery>,
 ) -> Result<Json<Vec<LabWorkOrderDto>>, AppError> {
+    if let Some(ref status) = params.status {
+        if !STATUS_ORDER.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
@@ -164,6 +180,7 @@ pub async fn list_lab_work_orders(
          JOIN patient p ON p.id = lwo.patient_id \
          LEFT JOIN quote_item qi ON qi.id = lwo.quote_item_id \
          WHERE lwo.cabinet_id = $1 \
+           AND ($3::text IS NULL OR lwo.status = $3) \
            AND EXISTS ( \
              SELECT 1 FROM appointment a \
              JOIN practitioner pr ON pr.id = a.practitioner_id \
@@ -174,6 +191,7 @@ pub async fn list_lab_work_orders(
     )
     .bind(claims.cabinet_id)
     .bind(claims.sub)
+    .bind(params.status.as_deref())
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
