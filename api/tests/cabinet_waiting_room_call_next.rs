@@ -319,10 +319,13 @@ async fn call_next_practitioner_already_in_progress_returns_409() {
         .execute(&mut *tx)
         .await
         .unwrap();
+        // Créneau SANS chevauchement avec appt_a (contrainte appointment_no_overlap,
+        // cf. 0005_scheduling.sql) : patient B arrivé en avance pour son créneau
+        // suivant, pendant que A est encore en consultation.
         sqlx::query(
             "INSERT INTO appointment \
              (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, motif, checkin_at) \
-             VALUES ($1, $2, $3, $4, now() - interval '15 minutes', now() + interval '45 minutes', \
+             VALUES ($1, $2, $3, $4, now() + interval '35 minutes', now() + interval '95 minutes', \
                      'checked_in', 'détartrage', now() - interval '5 minutes')",
         )
         .bind(appt_b_id)
