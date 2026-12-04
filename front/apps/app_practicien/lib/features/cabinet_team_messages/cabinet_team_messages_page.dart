@@ -1249,6 +1249,14 @@ class _ComposerState extends State<_Composer> {
     _composerFocusNode.requestFocus();
   }
 
+  /// Affordance « Épingler » (#8863) : même défaut que « Mentionner »
+  /// (#6995), jamais propagé ici — sans `requestFocus`, le focus reste sur
+  /// le bouton et la frappe qui suit est perdue.
+  void _handleTogglePin() {
+    widget.onTogglePin();
+    _composerFocusNode.requestFocus();
+  }
+
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.enter) {
@@ -1306,7 +1314,7 @@ class _ComposerState extends State<_Composer> {
                             ? NubiaButtonVariant.primary
                             : NubiaButtonVariant.secondary,
                         size: NubiaButtonSize.sm,
-                        onPressed: widget.enabled ? widget.onTogglePin : null,
+                        onPressed: widget.enabled ? _handleTogglePin : null,
                       ),
                     ),
                     const SizedBox(width: 8),
