@@ -2054,9 +2054,19 @@ double get _agendaGridHeight =>
 /// `_countFor`, et signalé par [_AgendaOffGridBanner] plutôt que
 /// silencieusement omis, #8146).
 class _AgendaBlockGeometry {
-  const _AgendaBlockGeometry({required this.top, required this.height});
+  const _AgendaBlockGeometry({
+    required this.top,
+    required this.height,
+    required this.rawHeight,
+  });
   final double top;
   final double height;
+
+  /// Hauteur réelle (avant plancher #8861), en px — sert uniquement à
+  /// [_layoutLanes] pour détecter un vrai chevauchement temporel : le
+  /// plancher est un correctif de dessin, il ne doit pas faire apparaître
+  /// de faux conflits entre RDV disjoints mais courts (#8870).
+  final double rawHeight;
 }
 
 _AgendaBlockGeometry? _agendaBlockGeometry(DateTime startsAt, DateTime endsAt) {
@@ -2073,6 +2083,7 @@ _AgendaBlockGeometry? _agendaBlockGeometry(DateTime startsAt, DateTime endsAt) {
   return _AgendaBlockGeometry(
     top: (clampedStart - gridStartMin) * _agendaPxPerMinute,
     height: rawHeight < _agendaMinBlockHeight ? _agendaMinBlockHeight : rawHeight,
+    rawHeight: rawHeight,
   );
 }
 
@@ -2512,6 +2523,7 @@ class _DayColumn extends StatelessWidget {
       items.add(_LaneItem(
         top: geometry.top,
         height: geometry.height,
+        rawHeight: geometry.rawHeight,
         rank: _practitionerRank(entry.practitionerId, practitionerOrder),
         order: items.length,
         child: _AgendaEntryBlock(
@@ -2530,6 +2542,7 @@ class _DayColumn extends StatelessWidget {
       items.add(_LaneItem(
         top: geometry.top,
         height: geometry.height,
+        rawHeight: geometry.rawHeight,
         rank: _practitionerRank(slot.practitionerId, practitionerOrder),
         order: items.length,
         child: _AgendaFreeSlotPill(
@@ -2663,6 +2676,7 @@ class _LaneItem {
   const _LaneItem({
     required this.top,
     required this.height,
+    required this.rawHeight,
     required this.rank,
     required this.order,
     required this.child,
@@ -2670,6 +2684,9 @@ class _LaneItem {
 
   final double top;
   final double height;
+
+  /// Hauteur réelle avant plancher (#8861) — cf. [_AgendaBlockGeometry.rawHeight].
+  final double rawHeight;
   final int rank;
   final int order;
   final Widget child;
@@ -2696,6 +2713,11 @@ class _LaidOutLaneItem {
 /// balayage trié sur `top` (les intervalles ne se recoupant pas partitionnent
 /// exactement en composantes connexes), puis tri par [_practitionerRank]
 /// dans chaque groupe pour un couloir stable par praticien.
+///
+/// Le chevauchement est jugé sur [_LaneItem.rawHeight] (durée réelle), pas
+/// sur `height` (dessin, rehaussé par le plancher #8861) : sinon des RDV
+/// courts et disjoints dans le temps se retrouvaient à tort en couloirs
+/// (#8870) dès que le plancher faisait recouper leurs rectangles peints.
 List<_LaidOutLaneItem> _layoutLanes(List<_LaneItem> items) {
   if (items.isEmpty) return const [];
   final sorted = [...items]..sort((a, b) {
@@ -2705,16 +2727,16 @@ List<_LaidOutLaneItem> _layoutLanes(List<_LaneItem> items) {
 
   final result = <_LaidOutLaneItem>[];
   var clusterStart = 0;
-  var clusterEnd = sorted.first.top + sorted.first.height;
+  var clusterEnd = sorted.first.top + sorted.first.rawHeight;
   for (var i = 1; i <= sorted.length; i++) {
     if (i == sorted.length || sorted[i].top >= clusterEnd) {
       result.addAll(_assignLanes(sorted.sublist(clusterStart, i)));
       if (i < sorted.length) {
         clusterStart = i;
-        clusterEnd = sorted[i].top + sorted[i].height;
+        clusterEnd = sorted[i].top + sorted[i].rawHeight;
       }
     } else {
-      final end = sorted[i].top + sorted[i].height;
+      final end = sorted[i].top + sorted[i].rawHeight;
       if (end > clusterEnd) clusterEnd = end;
     }
   }

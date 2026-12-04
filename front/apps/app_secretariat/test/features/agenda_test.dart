@@ -1226,6 +1226,94 @@ void main() {
     });
 
     testWidgets(
+        '#8870 : trois RDV courts et disjoints du même praticien gardent '
+        "chacun la pleine largeur (le plancher de hauteur #8861 ne doit pas "
+        "fabriquer de faux couloirs)", (tester) async {
+      final day = _thisWeekMonday().add(const Duration(days: 1));
+      DateTime at(int hour, int minute) =>
+          DateTime(day.year, day.month, day.day, hour, minute);
+
+      final entries = [
+        AgendaEntry(
+          id: 'g-short-1',
+          cabinetId: 'cab-1',
+          practitionerId: 'prac-1',
+          practitionerName: 'Dr Martin',
+          startsAt: at(8, 0),
+          endsAt: at(8, 10),
+          patientName: 'Patient Un',
+          isFree: false,
+          status: 'done',
+        ),
+        AgendaEntry(
+          id: 'g-short-2',
+          cabinetId: 'cab-1',
+          practitionerId: 'prac-1',
+          practitionerName: 'Dr Martin',
+          startsAt: at(8, 12),
+          endsAt: at(8, 22),
+          patientName: 'Patient Deux',
+          isFree: false,
+          status: 'done',
+        ),
+        AgendaEntry(
+          id: 'g-short-3',
+          cabinetId: 'cab-1',
+          practitionerId: 'prac-1',
+          practitionerName: 'Dr Martin',
+          startsAt: at(8, 35),
+          endsAt: at(8, 45),
+          patientName: 'Patient Trois',
+          isFree: false,
+          status: 'done',
+        ),
+      ];
+
+      when(() => mockGetAgenda(any())).thenAnswer((_) async => Right(entries));
+      when(() => mockListSlots(from: any(named: 'from'), to: any(named: 'to')))
+          .thenAnswer((_) async => const Right([]));
+
+      final gi = GetIt.instance;
+      await gi.reset();
+      gi.registerFactory<AgendaBloc>(() => AgendaBloc(
+            getAgenda: mockGetAgenda,
+            createAppointment: mockCreate,
+            confirmAppointment: mockConfirm,
+            checkinAppointment: mockCheckin,
+            cancelAppointment: mockCancel,
+            rescheduleAppointment: mockReschedule,
+            listSlots: mockListSlots,
+            listPractitioners: mockListPractitioners,
+            createAppointmentTask: mockCreateTask,
+          ));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NubiaTheme.light,
+          home: const Scaffold(body: AgendaPage()),
+        ),
+      );
+      await tester.pump();
+
+      final block1 = find.byKey(const Key('entry_g-short-1'));
+      final block2 = find.byKey(const Key('entry_g-short-2'));
+      final block3 = find.byKey(const Key('entry_g-short-3'));
+      expect(block1, findsOneWidget);
+      expect(block2, findsOneWidget);
+      expect(block3, findsOneWidget);
+
+      // Aucun recouvrement réel entre ces trois RDV (même praticien) : ils
+      // doivent garder la même largeur pleine, pas être tassés en couloirs.
+      final width1 = tester.getRect(block1).width;
+      final width2 = tester.getRect(block2).width;
+      final width3 = tester.getRect(block3).width;
+      expect(width2, width1);
+      expect(width3, width1);
+
+      await GetIt.instance.reset();
+    });
+
+    testWidgets(
         '#6393 : un RDV annulé au même créneau qu\'un RDV confirmé ne '
         "s'affiche pas dans la grille et ne masque plus le RDV confirmé",
         (tester) async {
