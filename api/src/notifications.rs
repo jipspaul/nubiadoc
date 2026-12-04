@@ -208,6 +208,11 @@ pub(crate) fn derive_deep_link(kind: &str, data: &serde_json::Value) -> Option<S
 /// bien les `kind` patient (table 0024 dédiée) que les catégories pro pas
 /// encore émises (`messagerie`, `labo`), sans risquer de masquer par erreur
 /// une notification hors périmètre de ce mapping.
+///
+/// #8887 : `visit_cancelled`/`visit_status_changed`/`visit_request_expired`
+/// sont des jumeaux de `visit_offer` (même cycle de visite, émis par
+/// `nurse/visits.rs`/`visit_offer_expiry.rs`) — absents d'ici, ils restaient
+/// visibles même avec `inapp_visites=false`.
 const PREFERENCE_FILTER_SQL: &str = "(CASE n.kind \
      WHEN 'quote_signed' THEN COALESCE(unp.inapp_devis, true) \
      WHEN 'pharmacy_quote_decided' THEN COALESCE(unp.inapp_devis, true) \
@@ -230,6 +235,9 @@ const PREFERENCE_FILTER_SQL: &str = "(CASE n.kind \
      WHEN 'waiting_list_slot_offered' THEN COALESCE(unp.inapp_rdv, true) \
      WHEN 'patient_checked_in' THEN COALESCE(unp.inapp_rdv, true) \
      WHEN 'visit_offer' THEN COALESCE(unp.inapp_visites, true) \
+     WHEN 'visit_cancelled' THEN COALESCE(unp.inapp_visites, true) \
+     WHEN 'visit_status_changed' THEN COALESCE(unp.inapp_visites, true) \
+     WHEN 'visit_request_expired' THEN COALESCE(unp.inapp_visites, true) \
      ELSE true \
      END)";
 
