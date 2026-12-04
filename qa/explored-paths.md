@@ -107,6 +107,20 @@
 | #8789 (ouvert) — re-confirmé | 2026-12-04T01:35Z | bug | **Toujours reproductible.** File peuplée, puis `route.abort()` sur `*/v1/cabinet/waiting-room*` **sans aucune action utilisateur** : à t+18 s la file est remplacée par « Impossible de charger la salle d'attente. » plein écran et « Marc Dubois » disparaît (idem t+34 s, t+50 s). **Indice neuf ajouté en commentaire sur l'issue** : la barre latérale affiche encore le badge « Salle d'attente · **1** » — l'app sait qu'un patient attend pendant que le panneau dit ne rien pouvoir charger — et « Appeler suivant » est **grisé** (le patient présent devient inappelable). Pas de nouvelle issue (même écran, même symptôme) |
 | cas adversariaux UI | 2026-12-04T01:04Z | OK | **double-submit** : 3 clics sur « Créer le dossier » → **1 seul `POST /v1/cabinet/patients/quick` (201)** ; **saisie invalide** : téléphone en lettres → `422`, **message rouge affiché** (« Certaines informations sont manquantes ou invalides. ») — pas de 500, pas de submit silencieux ; **texte très long** : 240 caractères retenus intégralement, **aucun débordement** (rect du champ inchangé) ; **BACK en plein tunnel de réservation** → retour propre, canvas non blanc, 0 erreur console ; **coupure réseau** (`route.abort()` sur `*/v1/*`) testée sur la création de dossier |
 
+### Point de départ pour R201 (rotation déjà calculée)
+
+- **49 routes simples restent à couvrir à leur SECOND viewport** — c'est le passage au 2ᵉ viewport qui a
+  sorti le 4ᵉ finding de cette ronde (#8846), c'est donc la veine la plus rentable :
+  **secrétariat 20** (`/`, `/bookable-slots`, `/cabinet-stats`, `/cabinet-payouts`, `/audit-log`,
+  `/patients/new`, `/appointments`, `/stock`, …) · **praticien 15** (`/`, `/waiting-room`, `/messages`,
+  `/team-messages`, `/stock`, `/stock-inventory`, `/lab-stats`, `/act-categories`, …) ·
+  **patient 14** (`/`, `/cgu`, `/coverage-setup`, `/profile/*`, `/implant-passport`, …).
+- **Re-sonder le créneau `8f6330b2`** (cf. observation ci-dessous).
+- **Re-vérifier #8846 / PR #8847** (`_compactAppBarBreakpoint` propagé à `/devis` et `/salle-attente`).
+- **#8789** reste ouvert : la correction attendue est un champ `actionError` sur l'état chargé.
+- Dette de harnais à corriger côté infra QA : `$PHARMACY_ID` périmé, `qa/route-manifest.md` en retard,
+  **Matrix injoignable** (`maubot.maubot.svc.cluster.local` ne résout pas).
+
 ### Observations non transformées en issue (traçage)
 
 - **Sonde `GET /v1/quotes/:id/attestation` → 404 systématique** (6/6 devis patient, 6/6 devis
