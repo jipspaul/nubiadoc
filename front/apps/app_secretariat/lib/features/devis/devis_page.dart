@@ -20,6 +20,13 @@ import 'widgets/invoice_reminder_section.dart';
 import 'widgets/new_quote_dialog.dart';
 import 'widgets/quote_timeline.dart';
 
+/// Largeur sous laquelle la barre de l'écran « Devis » bascule en mode
+/// compact (#8846, suite de #8692/#8786 jamais propagés ici) : les boutons
+/// « Nouveau devis » et « Exporter (CSV) » se réduisent à leur icône, pour
+/// laisser de la place au titre. Même seuil et même patron que
+/// `stock_page.dart:26` (`_compactAppBarBreakpoint`, #8692/#8693).
+const _compactAppBarBreakpoint = 600.0;
+
 /// Ouvre le dialogue « Nouveau devis » (#6757) et, si confirmé, émet
 /// [DevisCreateRequested] — même pattern que `_requestNewQuote` côté
 /// praticien (`app_practicien/.../patients_page.dart`).
@@ -178,6 +185,14 @@ class _DevisPageState extends State<DevisPage> {
 
   @override
   Widget build(BuildContext context) {
+    // #8846 : à 390 px, les deux boutons à libellé texte de la barre (en
+    // plus du rafraîchissement) ne laissent plus assez de place au titre
+    // « Devis », qui se rabat sur l'ellipse. Sous le seuil
+    // `_compactAppBarBreakpoint`, les boutons passent en icône seule — même
+    // correctif que `stock_page.dart` (#8692) et
+    // `lab_work_orders_page.dart` (#8786).
+    final isCompact =
+        MediaQuery.of(context).size.width < _compactAppBarBreakpoint;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -191,14 +206,21 @@ class _DevisPageState extends State<DevisPage> {
           // PDF) sans jamais permettre d'en créer un.
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: NubiaButton(
-              key: const Key('devis_new_quote'),
-              label: 'Nouveau devis',
-              icon: Icons.add,
-              variant: NubiaButtonVariant.primary,
-              size: NubiaButtonSize.sm,
-              onPressed: () => _requestNewQuote(context),
-            ),
+            child: isCompact
+                ? NubiaButton.icon(
+                    key: const Key('devis_new_quote'),
+                    icon: Icons.add,
+                    semanticLabel: 'Nouveau devis',
+                    onPressed: () => _requestNewQuote(context),
+                  )
+                : NubiaButton(
+                    key: const Key('devis_new_quote'),
+                    label: 'Nouveau devis',
+                    icon: Icons.add,
+                    variant: NubiaButtonVariant.primary,
+                    size: NubiaButtonSize.sm,
+                    onPressed: () => _requestNewQuote(context),
+                  ),
           ),
           // Export CSV (#7175) : mêmes tri/filtres que la liste affichée
           // (`_visibleQuotes`), même pattern que `cabinet_payouts_page.dart`
@@ -208,17 +230,26 @@ class _DevisPageState extends State<DevisPage> {
               final quotes = state is DevisLoaded ? state.quotes : null;
               final visible =
                   quotes == null ? const <CabinetQuote>[] : _visibleQuotes(quotes);
+              final onExport =
+                  visible.isEmpty ? null : () => _exportDevisCsv(context, visible);
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: NubiaButton(
-                  key: const Key('devis_export_csv'),
-                  label: 'Exporter (CSV)',
-                  icon: Icons.download,
-                  variant: NubiaButtonVariant.secondary,
-                  size: NubiaButtonSize.sm,
-                  onPressed:
-                      visible.isEmpty ? null : () => _exportDevisCsv(context, visible),
-                ),
+                child: isCompact
+                    ? NubiaButton.icon(
+                        key: const Key('devis_export_csv'),
+                        icon: Icons.download,
+                        semanticLabel: 'Exporter (CSV)',
+                        variant: NubiaButtonVariant.secondary,
+                        onPressed: onExport,
+                      )
+                    : NubiaButton(
+                        key: const Key('devis_export_csv'),
+                        label: 'Exporter (CSV)',
+                        icon: Icons.download,
+                        variant: NubiaButtonVariant.secondary,
+                        size: NubiaButtonSize.sm,
+                        onPressed: onExport,
+                      ),
               );
             },
           ),
