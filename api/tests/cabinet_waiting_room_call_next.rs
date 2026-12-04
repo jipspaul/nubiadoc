@@ -238,6 +238,193 @@ async fn call_next_practitioner_happy_path() {
     cleanup_fixture(&owner_db, cabinet_id, prac_user_id, patient_id, appt_id).await;
 }
 
+// ── Test 1b : #8881 — un praticien avec une consultation déjà in_progress ────
+// ne peut pas en appeler une deuxième : 409 invalid_status, pas un second
+// `called:true` qui basculerait un deuxième patient en in_progress.
+
+#[tokio::test]
+async fn call_next_practitioner_already_in_progress_returns_409() {
+    if !db_available() {
+        return;
+    }
+
+    let owner_db = owner_pool().await;
+    let app_db = app_pool().await;
+
+    let cabinet_id = Uuid::new_v4();
+    let prac_user_id = Uuid::new_v4();
+    let prac_id = Uuid::new_v4();
+    let patient_a_id = Uuid::new_v4();
+    let patient_b_id = Uuid::new_v4();
+    let appt_a_id = Uuid::new_v4();
+    let appt_b_id = Uuid::new_v4();
+
+    {
+        let mut tx = owner_db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'pro')",
+        )
+        .bind(prac_user_id)
+        .bind(format!("callnext-busy+{}@nubia.test", prac_user_id))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO cabinet (id, raison_sociale, specialite) VALUES ($1, 'Cabinet Busy', 'dentaire')",
+        )
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO practitioner (id, cabinet_id, user_id) VALUES ($1, $2, $3)")
+            .bind(prac_id)
+            .bind(cabinet_id)
+            .bind(prac_user_id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO patient (id, cabinet_id, first_name, last_name) \
+             VALUES ($1, $2, 'Hugo', 'Premier')",
+        )
+        .bind(patient_a_id)
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO patient (id, cabinet_id, first_name, last_name) \
+             VALUES ($1, $2, 'Lea', 'Deuxieme')",
+        )
+        .bind(patient_b_id)
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO appointment \
+             (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, motif, checkin_at) \
+             VALUES ($1, $2, $3, $4, now() - interval '30 minutes', now() + interval '30 minutes', \
+                     'checked_in', 'détartrage', now() - interval '20 minutes')",
+        )
+        .bind(appt_a_id)
+        .bind(cabinet_id)
+        .bind(patient_a_id)
+        .bind(prac_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        // Créneau SANS chevauchement avec appt_a (contrainte appointment_no_overlap,
+        // cf. 0005_scheduling.sql) : patient B arrivé en avance pour son créneau
+        // suivant, pendant que A est encore en consultation.
+        sqlx::query(
+            "INSERT INTO appointment \
+             (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, motif, checkin_at) \
+             VALUES ($1, $2, $3, $4, now() + interval '35 minutes', now() + interval '95 minutes', \
+                     'checked_in', 'détartrage', now() - interval '5 minutes')",
+        )
+        .bind(appt_b_id)
+        .bind(cabinet_id)
+        .bind(patient_b_id)
+        .bind(prac_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    let state = AppState {
+        db: app_db,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+    let token = make_practitioner_token(prac_user_id, cabinet_id);
+
+    // Premier appel : accepté, patient A passe in_progress.
+    let first = app(state.clone())
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/cabinet/waiting-room/call-next")
+                .header("Authorization", format!("Bearer {}", token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(first.status(), StatusCode::OK);
+    let first_bytes = axum::body::to_bytes(first.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let first_body: serde_json::Value = serde_json::from_slice(&first_bytes).unwrap();
+    assert_eq!(first_body["called"], true);
+    assert_eq!(first_body["appointment_id"], appt_a_id.to_string());
+
+    // Deuxième appel, consultation A toujours in_progress : doit être refusé,
+    // le patient B ne doit PAS basculer in_progress à son tour (#8881).
+    let second = app(state.clone())
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/cabinet/waiting-room/call-next")
+                .header("Authorization", format!("Bearer {}", token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second.status(), StatusCode::CONFLICT);
+
+    let status_b: String = sqlx::query_scalar("SELECT status FROM appointment WHERE id = $1")
+        .bind(appt_b_id)
+        .fetch_one(&owner_db)
+        .await
+        .unwrap();
+    assert_eq!(
+        status_b, "checked_in",
+        "le patient B ne doit pas être basculé in_progress tant que A est encore en consultation"
+    );
+
+    // Cleanup.
+    let mut tx = owner_db.begin().await.unwrap();
+    sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+        .bind(cabinet_id.to_string())
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM appointment WHERE cabinet_id = $1")
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM patient WHERE cabinet_id = $1")
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM practitioner WHERE cabinet_id = $1")
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM cabinet WHERE id = $1")
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM app_user WHERE id = $1")
+        .bind(prac_user_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    tx.commit().await.ok();
+}
+
 // ── Test 2 : file vide → 200 + called:false ───────────────────────────────────
 
 #[tokio::test]
