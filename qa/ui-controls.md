@@ -1,4 +1,4 @@
-## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — **121 audits d'écran (93 routes distinctes  dont 28 aux DEUX viewports)  2 332 contrôles inventoriés  1 979 activés**  5/5 apps (patient 41 · secrétariat 32 · praticien 32 · pharmacie 12 · infirmière 4)
+## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — **121 audits d'écran (93 routes distinctes, dont 28 aux DEUX viewports), 2 332 contrôles inventoriés, 1 979 activés**, 5/5 apps (patient 41 · secrétariat 32 · praticien 32 · pharmacie 12 · infirmière 4)
 
 > **Confirmation de la leçon R199 : les verdicts « MORT »/« CASSÉ » du harnais restent des FAUX
 > POSITIFS.** 133 MORT et 37 CASSÉ sont sortis du lot cette ronde. **Les ~20 rejoués un par un
