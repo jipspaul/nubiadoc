@@ -143,13 +143,15 @@ pub async fn suggest_search(
     // même schéma que search_ccam_acts (consultations.rs) et la recherche
     // pharmacie — normalisation Rust (minuscules) + translate() SQL des deux
     // côtés de la comparaison.
-    let q = params.q.trim().to_lowercase();
+    // #8886 : échappement des métacaractères LIKE (`%`/`_`) — AVANT translate(),
+    // qui ne touche pas à ces caractères et laisserait sinon passer un motif tel quel.
+    let q = crate::text_validation::escape_like_pattern(&params.q.trim().to_lowercase());
 
     let specialty_rows = sqlx::query_as!(
         SuggestRow,
         "SELECT id, label FROM specialty \
          WHERE translate(lower(label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
+                LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
          ORDER BY label LIMIT 5",
         q
     )
@@ -161,10 +163,10 @@ pub async fn suggest_search(
         SuggestRow,
         "SELECT id, label FROM medical_act \
          WHERE translate(lower(label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
+                LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
             OR EXISTS (SELECT 1 FROM unnest(motifs) AS m \
                        WHERE translate(lower(m), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                              LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%') \
+                              LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\') \
          ORDER BY label LIMIT 5",
         q
     )
@@ -180,7 +182,7 @@ pub async fn suggest_search(
         SuggestRow,
         "SELECT id, label FROM profession \
          WHERE translate(lower(label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
+                LIKE '%' || translate($1, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
          ORDER BY label LIMIT 5",
         q
     )
@@ -767,6 +769,15 @@ fn tokenize_search_q(q: Option<&str>) -> Option<Vec<String>> {
                 filtered
             }
         })
+        // #8886 : échappement des métacaractères LIKE (`%`/`_`) — en dernier,
+        // une fois le mot stabilisé (stopwords/singularize opèrent sur le mot
+        // « propre », pas sur sa forme échappée).
+        .map(|tokens| {
+            tokens
+                .iter()
+                .map(|w| crate::text_validation::escape_like_pattern(w))
+                .collect()
+        })
 }
 
 #[cfg(test)]
@@ -1148,11 +1159,11 @@ pub async fn search_slots(
                       SELECT 1 FROM unnest($4::text[]) AS tok \
                       WHERE NOT COALESCE( \
                           translate(lower(p.display_name), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
+                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
                           OR translate(lower(s.label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
+                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
                           OR translate(lower(pr.label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%', \
+                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\', \
                           false \
                       ) \
                   )) \
@@ -1532,11 +1543,11 @@ pub async fn search_providers(
                       SELECT 1 FROM unnest($4::text[]) AS tok \
                       WHERE NOT COALESCE( \
                           translate(lower(p.display_name), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
+                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
                           OR translate(lower(s.label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
+                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
                           OR translate(lower(pr.label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
-                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%', \
+                               LIKE '%' || translate(tok, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\', \
                           false \
                       ) \
                   )) \
@@ -2486,10 +2497,16 @@ async fn resolve_specialty(
                 (None, false) => Some(other_words.clone()),
                 (None, true) => None,
             };
+            // #8886 : échappement des métacaractères LIKE (`%`/`_`) — `bind_term`
+            // est un mot issu du texte libre tapé par l'utilisateur (`raw`), pas
+            // un motif ; seuls les caractères en bord de mot sont filtrés par le
+            // `trim_matches` ci-dessus, pas ceux au milieu (ex. « Mar_n »).
+            let bind_term = crate::text_validation::escape_like_pattern(bind_term);
+
             // 1) Spécialité par label.
             let sql = "SELECT id, label FROM specialty \
-                       WHERE label ILIKE '%' || $1 || '%' ORDER BY label LIMIT 1";
-            if let Ok(Some(row)) = sqlx::query(sql).bind(bind_term).fetch_optional(db).await {
+                       WHERE label ILIKE '%' || $1 || '%' ESCAPE '\\' ORDER BY label LIMIT 1";
+            if let Ok(Some(row)) = sqlx::query(sql).bind(&bind_term).fetch_optional(db).await {
                 if let Ok(id) = row.try_get::<Uuid, _>("id") {
                     let label = row.try_get::<String, _>("label").unwrap_or_default();
                     return (Some(id), Some(label), clean_q);
@@ -2499,10 +2516,10 @@ async fn resolve_specialty(
             // 2) Acte médical (label ou motif) → sa spécialité.
             let sql = "SELECT s.id AS id, s.label AS label \
                        FROM medical_act m JOIN specialty s ON s.id = m.specialty_id \
-                       WHERE m.label ILIKE '%' || $1 || '%' \
-                          OR EXISTS (SELECT 1 FROM unnest(m.motifs) AS mo WHERE mo ILIKE '%' || $1 || '%') \
+                       WHERE m.label ILIKE '%' || $1 || '%' ESCAPE '\\' \
+                          OR EXISTS (SELECT 1 FROM unnest(m.motifs) AS mo WHERE mo ILIKE '%' || $1 || '%' ESCAPE '\\') \
                        ORDER BY s.label LIMIT 1";
-            if let Ok(Some(row)) = sqlx::query(sql).bind(bind_term).fetch_optional(db).await {
+            if let Ok(Some(row)) = sqlx::query(sql).bind(&bind_term).fetch_optional(db).await {
                 if let Ok(id) = row.try_get::<Uuid, _>("id") {
                     let label = row.try_get::<String, _>("label").unwrap_or_default();
                     return (Some(id), Some(label), clean_q);
@@ -2517,8 +2534,8 @@ async fn resolve_specialty(
             let sql = "SELECT pr.label AS profession_label, s.id AS specialty_id, \
                               s.label AS specialty_label \
                        FROM profession pr JOIN specialty s ON s.profession_id = pr.id \
-                       WHERE pr.label ILIKE '%' || $1 || '%' ORDER BY s.label";
-            if let Ok(rows) = sqlx::query(sql).bind(bind_term).fetch_all(db).await {
+                       WHERE pr.label ILIKE '%' || $1 || '%' ESCAPE '\\' ORDER BY s.label";
+            if let Ok(rows) = sqlx::query(sql).bind(&bind_term).fetch_all(db).await {
                 if rows.len() == 1 {
                     if let Ok(id) = rows[0].try_get::<Uuid, _>("specialty_id") {
                         let label = rows[0]

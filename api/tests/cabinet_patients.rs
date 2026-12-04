@@ -1542,3 +1542,62 @@ async fn list_cabinet_patients_nul_byte_in_q_returns_422() {
         .await
         .ok();
 }
+
+/// Régression #8886 : `?q=` n'échappait pas les métacaractères `LIKE`
+/// (`%`/`_`) — `?q=%25` (un `%` tapé par mégarde dans la barre de recherche du
+/// secrétariat) rendait la page entière de fiches patients au lieu d'« aucun
+/// résultat ».
+#[tokio::test]
+async fn list_cabinet_patients_q_percent_is_literal_not_wildcard() {
+    if !db_available() {
+        return;
+    }
+    let pro_email = format!("q_percent_pro_{}@test.local", Uuid::new_v4());
+    let patient_email = format!("q_percent_patient_{}@test.local", Uuid::new_v4());
+    let db = app_pool().await;
+    let owner = owner_pool().await;
+    let (token, user_id, cabinet_id) = register_pro(db.clone(), &pro_email).await;
+    let practitioner_id = create_practitioner_for_cabinet(&owner, cabinet_id, user_id).await;
+    // Relation légitime requise depuis #3872 : historique de RDV dans ce cabinet
+    // (même flow que `create_cabinet_patient_returns_201`).
+    let account_id = create_patient_account_with_appointment(
+        &owner,
+        cabinet_id,
+        practitioner_id,
+        &patient_email,
+    )
+    .await;
+    let (status, _) = attach_patient(db.clone(), &token, account_id).await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    let resp = app(make_state(db))
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/v1/cabinet/patients?q=%25")
+                .header("Authorization", format!("Bearer {}", token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        v["data"].as_array().unwrap().len(),
+        0,
+        "q=% doit être cherché littéralement (aucun patient ne s'appelle « % ») \
+         et non interprété comme le joker LIKE qui matche tous les patients (#8886)"
+    );
+
+    sqlx::query("DELETE FROM app_user WHERE email = $1 OR email = $2")
+        .bind(&pro_email)
+        .bind(&patient_email)
+        .execute(&owner)
+        .await
+        .ok();
+}
