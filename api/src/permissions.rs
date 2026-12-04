@@ -49,7 +49,6 @@ struct KindClaims {
 pub(crate) struct ProBillingClaims {
     pub(crate) sub: Uuid,
     pub(crate) cabinet_id: Uuid,
-    #[allow(dead_code)] // exposé pour un usage futur (cloisonnement clinique éventuel)
     pub(crate) role: String,
 }
 

@@ -179,6 +179,20 @@ async fn insert_fixture(db: &PgPool, tag: &str) -> Fixture {
     .execute(&mut *tx)
     .await
     .unwrap();
+    // Relation de soin (#8860) : le praticien doit avoir eu un appointment
+    // avec ce patient pour pouvoir lui créer un devis.
+    sqlx::query(
+        "INSERT INTO appointment \
+         (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, motif) \
+         VALUES ($1, $2, $3, $4, now() - interval '1 hour', now(), 'done', 'contrôle')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(cabinet_id)
+    .bind(cabinet_patient_id)
+    .bind(practitioner_id)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
     tx.commit().await.unwrap();
 
     Fixture {

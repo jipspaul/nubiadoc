@@ -35,6 +35,40 @@ fn is_valid_fdi_tooth(code: &str) -> bool {
     }
 }
 
+/// Vérifie que le praticien appelant a eu au moins un `appointment` avec le
+/// patient dans ce cabinet (403 sinon). Même garde §14 que
+/// `treatment_plans.rs`/`prescriptions.rs`/`lab_work_orders.rs` (#8860 :
+/// absente jusqu'ici sur la création de devis, seul frère clinique à ne pas
+/// l'imposer). N'a de sens que pour un appelant `practitioner` — `secretary`/
+/// `admin` n'ont pas de relation de soin possible et restent autorisés, même
+/// pattern que `clinical.rs::list_patient_documents`. Appelant responsable du
+/// 404 patient-inexistant en amont.
+async fn ensure_care_relationship(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    patient_id: Uuid,
+    cabinet_id: Uuid,
+    user_id: Uuid,
+) -> Result<(), AppError> {
+    let has_appointment = sqlx::query(
+        "SELECT 1 FROM appointment a \
+         JOIN practitioner p ON p.id = a.practitioner_id \
+         WHERE a.patient_id = $1 AND a.cabinet_id = $2 \
+           AND p.user_id = $3 AND a.deleted_at IS NULL",
+    )
+    .bind(patient_id)
+    .bind(cabinet_id)
+    .bind(user_id)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(|_| AppError::Internal)?;
+
+    if has_appointment.is_none() {
+        return Err(AppError::Forbidden);
+    }
+
+    Ok(())
+}
+
 // ── POST /v1/cabinet/quotes ──────────────────────────────────────────────────
 
 /// Un item du devis dans le body de création.
@@ -233,6 +267,15 @@ pub async fn create_cabinet_quote(
     let patient_account_id: Option<Uuid> = patient_row
         .try_get("patient_account_id")
         .map_err(|_| AppError::Internal)?;
+
+    // #8860 : garde §14 (relation de soin), absente jusqu'ici sur la création
+    // de devis alors que ses frères cliniques (treatment-plans,
+    // prescriptions, lab-work-orders, …) l'exigent tous. Ne s'applique qu'au
+    // praticien appelant — `secretary`/`admin` n'ont pas de relation de soin
+    // possible et peuvent créer un devis sans en avoir eu une.
+    if claims.role == "practitioner" {
+        ensure_care_relationship(&mut tx, body.patient_id, claims.cabinet_id, claims.sub).await?;
+    }
 
     // Responsable légal (#4098) : si le bénéficiaire des soins a un compte
     // plateforme lié et qu'un tuteur actif lui est rattaché
