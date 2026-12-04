@@ -77,6 +77,34 @@ void main() {
       expect(item.structuredPosology, isNull);
     });
 
+    test(
+        '#8865 : ligne historique avec product_reference malformé (pas un '
+        'objet) → null, pas de TypeError', () {
+      final item = PrescriptionItemDto.fromJson({
+        'label': 'Amoxicilline 1g',
+        'posology': '1 cp matin et soir',
+        'duration': '7 jours',
+        'quantity': '1 boîte',
+        'product_reference': 'not-an-object',
+      }).toDomain();
+
+      expect(item.productReference, isNull);
+    });
+
+    test(
+        '#8865 : product_reference objet mais incomplet (id/dci manquants) '
+        '→ null, pas de TypeError', () {
+      final item = PrescriptionItemDto.fromJson({
+        'label': 'Amoxicilline 1g',
+        'posology': '1 cp matin et soir',
+        'duration': '7 jours',
+        'quantity': '1 boîte',
+        'product_reference': {'galenic_form': 'comprimé'},
+      }).toDomain();
+
+      expect(item.productReference, isNull);
+    });
+
     test('fromDomain sans posologie structurée → clé absente du JSON', () {
       const item = PrescriptionItem(
         label: 'Doliprane',
