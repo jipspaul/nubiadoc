@@ -10,6 +10,7 @@ import 'package:nubia_design_system/nubia_design_system.dart';
 import 'package:nubia_domain/nubia_domain.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../router/back_or_home_leading.dart';
 import 'cabinet_brief_bloc.dart';
 import 'cabinet_brief_event.dart';
 import 'cabinet_brief_state.dart';
@@ -30,6 +31,7 @@ class CabinetBriefPage extends StatelessWidget {
     return Scaffold(
       key: const Key('cabinet_brief_scaffold'),
       appBar: AppBar(
+        leading: backOrHomeLeading(context),
         title: const Text('Brief du cabinet'),
         actions: [
           BlocBuilder<CabinetBriefBloc, CabinetBriefState>(
