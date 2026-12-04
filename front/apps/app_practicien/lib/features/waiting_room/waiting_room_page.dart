@@ -578,22 +578,20 @@ class _NextPatientHeroCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('next_patient_hero_open_file'),
-                  // #6241 : ouvre la fiche de CE patient au lieu de
-                  // l'annuaire complet du cabinet.
-                  onPressed: () =>
-                      context.go('${AppRouter.patients}/${entry.patientId}'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white),
-                  ),
-                  icon: const Icon(Icons.folder_open),
-                  label: const Text(
-                    'Ouvrir le dossier',
-                    overflow: TextOverflow.ellipsis,
-                  ),
+              OutlinedButton.icon(
+                key: const Key('next_patient_hero_open_file'),
+                // #6241 : ouvre la fiche de CE patient au lieu de
+                // l'annuaire complet du cabinet.
+                onPressed: () =>
+                    context.go('${AppRouter.patients}/${entry.patientId}'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white),
+                ),
+                icon: const Icon(Icons.folder_open),
+                label: const Text(
+                  'Ouvrir le dossier',
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
