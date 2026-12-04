@@ -1,4 +1,4 @@
-## Ronde R201 — 2026-12-04 (06:00–09:45 UTC) — **11 audits d'écran, 138 contrôles inventoriés, 47 activés** ; 5/5 apps atteintes (praticien 5 écrans audités · infirmière 2 audités · secrétariat 5 parcourus+capturés · pharmacie et patient : session ouverte, capture partielle à la coupure du budget)
+## Ronde R201 — 2026-12-04 (06:00–09:45 UTC) — **14 audits d'écran, 269 contrôles inventoriés, 67 activés** ; **5/5 apps réellement parcourues** (praticien 5 écrans · pharmacie 4 · infirmière 2 · secrétariat 5 · patient 4 ; audit de contrôles sur praticien/infirmière/pharmacie, capture+inventaire Semantics sur secrétariat/patient)
 
 > **Ronde courte sur l'UI, assumée.** Le budget est allé d'abord au diff routage⟷registre (10
 > endpoints jamais exercés, 2 findings) et à la remise en état du harnais, qui était **faux** sur
@@ -40,6 +40,14 @@
 | praticien | `/patients` | 1280x800 | 37 | 22 | 18 | 0 | 4 | 2026-12-04T08:50Z |
 | praticien | `/waiting-room` | 1280x800 | 23 | 3 | 3 | 0 | 0 | 2026-12-04T09:10Z |
 | praticien | `/ordonnances` | 1280x800 | — | — | — | — | — | capturé, audit coupé par le budget |
+| pharmacie | `/` file des commandes | 1280x800 | 40 | 18 | 14 | 1 | 3 | 2026-12-04T09:45Z |
+| pharmacie | `/stock` | 1280x800 | 51 | 1 | 1 | 0 | 0 | 2026-12-04T09:50Z |
+| pharmacie | `/devis` | 1280x800 | 40 | 1 | 1 | 0 | 0 | 2026-12-04T09:52Z |
+| pharmacie | `/messages` | 1280x800 | 13 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:53Z |
+| patient | `/` accueil | 390x844 | 23 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:54Z |
+| patient | `/profile/dependents` | 390x844 | 21 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:54Z |
+| patient | `/financial` | 390x844 | 9 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:55Z |
+| patient | `/mes-rdv` | 390x844 | 21 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:55Z |
 | secretariat | `/` tableau de bord | 1280x800 | 36 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:35Z |
 | secretariat | `/patients` | 1280x800 | 44 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:36Z |
 | secretariat | `/agenda` | 1280x800 | 79 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:37Z |
@@ -62,8 +70,9 @@
 > ### Point de départ R202
 > 1. Rejouer individuellement les 4 CASSÉ de `praticien /patients` (confirmer la classe 403).
 > 2. Auditer les contrôles (pas seulement capturer) des 5 écrans secrétariat déjà capturés ici.
-> 3. `pharmacie` et `patient` : parcours de contrôles complet, non fait cette ronde.
-> 4. Relancer le **diff routage⟷registre** : c'est lui qui a sorti les 2 findings.
+> 3. `patient` (4 écrans) et `pharmacie /messages` : capturés et inventoriés ici, contrôles non activés.
+> 4. Rejouer les **3 CASSÉ de `pharmacie /`** (non confirmés, aucune issue ouverte dessus).
+> 5. Relancer le **diff routage⟷registre** : c'est lui qui a sorti les 2 findings.
 
 ## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — **137 audits d'écran (93 routes distinctes, dont 44 aux DEUX viewports), 2 485 contrôles inventoriés, 2 081 activés**, 5/5 apps (patient 45 · secrétariat 39 · praticien 37 · pharmacie 12 · infirmière 4)
 
