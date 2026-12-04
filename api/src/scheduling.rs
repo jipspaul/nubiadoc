@@ -426,6 +426,11 @@ pub struct CallNextResponse {
 /// secrétariat, au même périmètre R10 que `get_waiting_room` (scope secretariat_id).
 /// RLS scopé via `app.current_cabinet_id`. Passe le statut `checked_in` → `in_progress`.
 /// Aucun patient en file (ou secrétaire sans secretariat_id actif) → `{ called: false }`.
+/// Un praticien n'a jamais plus d'un rendez-vous `in_progress` à la fois (#8881) :
+/// le praticien qui a déjà un patient en consultation reçoit `409 invalid_status` ;
+/// côté secrétariat/admin, qui appellent à travers plusieurs praticiens, les
+/// praticiens déjà occupés sont simplement sautés au profit du prochain patient
+/// d'un praticien libre.
 /// Notification stub (NUB-T3).
 pub async fn call_next_patient(
     State(state): State<AppState>,
@@ -455,6 +460,27 @@ pub async fn call_next_patient(
     } else {
         None
     };
+
+    // Garde #8881 : un praticien ne reçoit qu'un patient à la fois. Sans
+    // cette vérification, plusieurs `call-next` d'affilée faisaient toutes
+    // passer `checked_in` → `in_progress`, basculant plusieurs patients du
+    // MÊME praticien « en consultation » simultanément (chacun recevait
+    // « C'est votre tour » et perdait sa position/estimation d'attente).
+    if let Some(practitioner_id) = practitioner_filter {
+        let already_in_progress = sqlx::query(
+            "SELECT 1 FROM appointment \
+             WHERE practitioner_id = $1 AND status = 'in_progress' AND deleted_at IS NULL \
+             LIMIT 1",
+        )
+        .bind(practitioner_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| AppError::Internal)?
+        .is_some();
+        if already_in_progress {
+            return Err(AppError::InvalidStatus);
+        }
+    }
 
     // Prochain rendez-vous checked_in (FIFO sur checkin_at).
     // FOR UPDATE SKIP LOCKED évite les doubles appels concurrents.
@@ -499,6 +525,11 @@ pub async fn call_next_patient(
                      AND ps.secretariat_id = $1 \
                      AND ps.active = true \
                ) \
+               AND NOT EXISTS ( \
+                   SELECT 1 FROM appointment ip \
+                   WHERE ip.practitioner_id = a.practitioner_id \
+                     AND ip.status = 'in_progress' AND ip.deleted_at IS NULL \
+               ) \
              ORDER BY a.checkin_at ASC NULLS LAST, a.starts_at ASC \
              LIMIT 1 \
              FOR UPDATE SKIP LOCKED",
@@ -509,11 +540,16 @@ pub async fn call_next_patient(
         .map_err(|_| AppError::Internal)?
     } else {
         sqlx::query(
-            "SELECT id, patient_id FROM appointment \
-             WHERE status = 'checked_in' AND deleted_at IS NULL \
-               AND starts_at >= now() - interval '1 day' \
-               AND starts_at < now() + interval '1 day' \
-             ORDER BY checkin_at ASC NULLS LAST, starts_at ASC \
+            "SELECT a.id, a.patient_id FROM appointment a \
+             WHERE a.status = 'checked_in' AND a.deleted_at IS NULL \
+               AND a.starts_at >= now() - interval '1 day' \
+               AND a.starts_at < now() + interval '1 day' \
+               AND NOT EXISTS ( \
+                   SELECT 1 FROM appointment ip \
+                   WHERE ip.practitioner_id = a.practitioner_id \
+                     AND ip.status = 'in_progress' AND ip.deleted_at IS NULL \
+               ) \
+             ORDER BY a.checkin_at ASC NULLS LAST, a.starts_at ASC \
              LIMIT 1 \
              FOR UPDATE SKIP LOCKED",
         )
