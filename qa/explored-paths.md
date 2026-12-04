@@ -1,4 +1,4 @@
-## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — 4 findings (#8840 #8841 #8842 **corrigés+déployés+re-vérifiés**, #8846 ouvert), 5/5 apps parcourues, **12/12 lignes cross-app couvertes**, 137 audits d'écran
+## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — 4 findings (#8840 #8841 #8842 **corrigés+déployés+re-vérifiés**, #8846 **corrigé et mergé** — PR #8847, déploiement en attente à la clôture), 5/5 apps parcourues, **12/12 lignes cross-app couvertes**, 137 audits d'écran
 
 > **Étape 1bis (diff-driven).** `git log -1 --format=%H -- qa/explored-paths.md` rend `0c571b49`,
 > qui **est `HEAD`** : aucun commit mergé depuis le registre R199, donc **aucun écran neuf à
