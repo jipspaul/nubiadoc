@@ -15,6 +15,14 @@ import 'widgets/waiting_room_kpis.dart';
 /// Seuil critique d'attente (cf. KPI « au-delà de 30 min », #5170/#5173).
 const int _criticalWaitThresholdMinutes = 30;
 
+/// Largeur sous laquelle la barre de l'écran « Salle d'attente » bascule en
+/// mode compact (#8846, suite de #8692/#8786 jamais propagés ici) : le
+/// bouton « Appeler … » se réduit à son icône et la pastille ⌘⏎ — sans
+/// objet sur un viewport sans clavier — est masquée, pour laisser de la
+/// place au titre. Même seuil et même patron que `stock_page.dart:26`
+/// (`_compactAppBarBreakpoint`, #8692/#8693).
+const _compactAppBarBreakpoint = 600.0;
+
 /// Prochain patient réellement appelable (#7570) : le premier de la liste
 /// dont `isWaiting` est vrai — jamais le premier de la liste brute, qui peut
 /// être `in_consultation` (déjà au fauteuil, donc pas « suivant »). Même
@@ -441,6 +449,14 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
 
   @override
   Widget build(BuildContext context) {
+    // #8846 : à 390 px, le bouton « Appeler … » en toutes lettres et la
+    // pastille ⌘⏎ ne laissent plus assez de place au titre « Salle
+    // d'attente », qui se rabat sur l'ellipse. Sous le seuil
+    // `_compactAppBarBreakpoint`, le bouton passe en icône seule et la
+    // pastille est masquée — même correctif que `stock_page.dart` (#8692)
+    // et `lab_work_orders_page.dart` (#8786).
+    final isCompact =
+        MediaQuery.of(context).size.width < _compactAppBarBreakpoint;
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): () =>
@@ -481,23 +497,31 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
                         state.entries.firstWhere((e) => e.isWaiting).patientName,
                       )
                     : NubiaL10n.callNext;
+                final onCall =
+                    canCall ? () => WaitingRoomPage._callNext(context) : null;
                 return Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  child: NubiaButton(
-                    key: const Key('waiting_room_call_next_button'),
-                    label: label,
-                    icon: Icons.skip_next,
-                    onPressed: canCall
-                        ? () => WaitingRoomPage._callNext(context)
-                        : null,
-                  ),
+                  child: isCompact
+                      ? NubiaButton.icon(
+                          key: const Key('waiting_room_call_next_button'),
+                          icon: Icons.skip_next,
+                          semanticLabel: label,
+                          onPressed: onCall,
+                        )
+                      : NubiaButton(
+                          key: const Key('waiting_room_call_next_button'),
+                          label: label,
+                          icon: Icons.skip_next,
+                          onPressed: onCall,
+                        ),
                 );
               },
             ),
-            const Padding(
-              padding: EdgeInsets.only(left: 8, right: 16),
-              child: NubiaBadge.label(label: '⌘⏎'),
-            ),
+            if (!isCompact)
+              const Padding(
+                padding: EdgeInsets.only(left: 8, right: 16),
+                child: NubiaBadge.label(label: '⌘⏎'),
+              ),
           ],
         ),
         body: Focus(
