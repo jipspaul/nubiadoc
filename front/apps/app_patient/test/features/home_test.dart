@@ -328,6 +328,32 @@ void main() {
       expect(find.byKey(const Key('card_messages')), findsOneWidget);
     });
 
+    testWidgets(
+        'à 390 px, un gros montant de reste à charge ne rogne pas le titre '
+        'de la ligne (#8879)', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      const bigSummary = DashboardSummary(
+        upcomingAppointments: 0,
+        documentsToSign: 0,
+        pendingPaymentsCents: 8604922294,
+        unreadMessages: 0,
+      );
+      when(() => mockGetSummary())
+          .thenAnswer((_) async => const Right(bigSummary));
+
+      final bloc = _makeBloc(mockGetSummary, mockListPlans, mockGetUpcoming);
+      bloc.add(const HomeLoadRequested());
+
+      await tester.pumpWidget(_wrap(bloc));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Reste à charge'), findsOneWidget);
+      expect(find.textContaining('Reste à char…'), findsNothing);
+    });
+
     testWidgets('formate un gros montant avec séparateur de milliers (#6166)',
         (tester) async {
       const bigSummary = DashboardSummary(

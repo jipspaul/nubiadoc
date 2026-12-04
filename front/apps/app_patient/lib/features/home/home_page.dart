@@ -286,14 +286,22 @@ class _TodoSection extends StatelessWidget {
           subtitle: 'Factures en attente de règlement.',
           showDivider: false,
           onTap: () => context.go('/financial'),
+          // Montant potentiellement large (#8879) : sans borne, le trailing
+          // prenait toute la largeur dont il a besoin et c'est le titre,
+          // non borné lui, qui se rognait en « Reste à char… ».
+          trailingMaxWidthFraction: 0.45,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                NubiaMoney.formatCents(s.pendingPaymentsCents),
-                style: textTheme.titleSmall?.copyWith(
-                  color: tokens.dangerFg,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  NubiaMoney.formatCents(s.pendingPaymentsCents),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleSmall?.copyWith(
+                    color: tokens.dangerFg,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

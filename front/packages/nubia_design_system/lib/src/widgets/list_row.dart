@@ -19,6 +19,14 @@ import 'package:nubia_design_system/src/theme/nubia_tokens.dart';
 ///   suffit pas. Ignoré si [subtitle] est fourni.
 /// - [leading] : widget de gauche optionnel (avatar / icône).
 /// - [trailing] : widget de droite optionnel (badge / valeur / chevron).
+/// - [trailingMaxWidthFraction] : borne la largeur du [trailing] à cette
+///   fraction (0–1) de la largeur disponible de la ligne, pour garder un
+///   plancher lisible au titre quand le trailing est une valeur
+///   potentiellement longue (montant, date, référence — #8879). `null`
+///   (défaut) laisse le trailing à sa largeur intrinsèque, comportement
+///   historique inchangé — nécessaire pour les lignes volontairement
+///   larges (ex. volet file d'attente) où le trailing porte plusieurs
+///   colonnes et où la ligne elle-même dispose de la place.
 /// - [unread] : variante non-lu (point `primary` + titre renforcé).
 /// - [showDivider] : affiche le séparateur bas (défaut `true`).
 /// - [selected] : état de sélection sémantique pour une liste à choix.
@@ -40,6 +48,7 @@ class ListRow extends StatelessWidget {
     this.subtitleWidget,
     this.leading,
     this.trailing,
+    this.trailingMaxWidthFraction,
     this.unread = false,
     this.showDivider = true,
     this.selected,
@@ -54,6 +63,7 @@ class ListRow extends StatelessWidget {
   final Widget? subtitleWidget;
   final Widget? leading;
   final Widget? trailing;
+  final double? trailingMaxWidthFraction;
   final bool unread;
   final bool showDivider;
   final bool? selected;
@@ -65,6 +75,18 @@ class ListRow extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tokens = Theme.of(context).extension<NubiaTokens>()!;
     final textTheme = Theme.of(context).textTheme;
+
+    Widget? boundedTrailing = trailing;
+    if (trailing != null && trailingMaxWidthFraction != null) {
+      boundedTrailing = LayoutBuilder(
+        builder: (context, constraints) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: constraints.maxWidth * trailingMaxWidthFraction!,
+          ),
+          child: trailing!,
+        ),
+      );
+    }
 
     final Widget row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
@@ -133,7 +155,10 @@ class ListRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+            if (boundedTrailing != null) ...[
+              const SizedBox(width: 12),
+              boundedTrailing,
+            ],
           ],
         ),
       ),
