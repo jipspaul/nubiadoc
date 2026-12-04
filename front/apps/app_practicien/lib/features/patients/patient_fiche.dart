@@ -382,7 +382,9 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                                 icon: Icons.description_outlined,
                                 variant: NubiaButtonVariant.secondary,
                                 size: NubiaButtonSize.sm,
-                                onPressed: widget.onNewQuote,
+                                onPressed: _medicalRecordAccessDenied
+                                    ? null
+                                    : widget.onNewQuote,
                               ),
                               const SizedBox(width: 8),
                               NubiaButton(
@@ -392,7 +394,9 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                                 icon: Icons.medication_outlined,
                                 variant: NubiaButtonVariant.secondary,
                                 size: NubiaButtonSize.sm,
-                                onPressed: widget.onCreatePrescription,
+                                onPressed: _medicalRecordAccessDenied
+                                    ? null
+                                    : widget.onCreatePrescription,
                               ),
                               const SizedBox(width: 8),
                               NubiaButton(
