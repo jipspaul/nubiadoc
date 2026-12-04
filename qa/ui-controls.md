@@ -104,8 +104,14 @@
 > | secretariat | 25 / 27 | `/notification-preferences`, `/patients/new` |
 > | patient | 22 / 26 | `/appointments/slots`, `/questionnaire-medical/:cabinetId`, `/rdv/:id/modifier`, `/rdv/:id/prepare` |
 >
-> Les six restants sont des écrans à paramètre ou de second niveau atteints par un flux : ils sont la
-> **cible prioritaire de la ronde suivante**, avant toute rotation par `last_check`.
+> Les six restants sont des écrans à paramètre ou de second niveau atteints par un flux. **Leur API
+> sous-jacente a été exercée malgré tout**, pour ne pas laisser de trou au niveau de la donnée :
+> `/rdv/:id/prepare` → `GET /appointments/:id/preparation` **200** ; `/questionnaire-medical/:cabinetId`
+> → `…/active-template?cabinet_id=` **200** ; `/appointments/slots` → `GET /search/slots` **200** ;
+> `/patients/new` → `POST /cabinet/patients/quick` **201** ; `/notification-preferences` (secrétariat)
+> → `GET /me/notification-preferences` **200** ; `/rdv/:id/modifier` → `PATCH /appointments/:id`
+> (**404** sur un id inconnu, et **200** sur un RDV réel, cf. B12).
+> Ces six écrans sont la **cible prioritaire de la ronde suivante**, avant toute rotation par `last_check`.
 
 | app | écran/route | viewport | contrôles inventoriés | activés | OK | morts (bruts) | cassés (bruts) | désactivés | last_check |
 |---|---|---|---|---|---|---|---|---|---|
