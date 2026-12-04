@@ -773,12 +773,24 @@ class _TemplateSection extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final template in templates)
-                      SizedBox(
+                // #8878 : une rangée verticale (`Wrap` en colonne unique dès
+                // que la composition se resserre, ex. layout 3 colonnes ou
+                // mobile) grandit avec le nombre de modèles du cabinet et
+                // repousse la SEULE affordance d'ajout de médicament
+                // (`_AddItemSearchField`) hors du viewport. Une bande
+                // horizontale défilante, bornée en hauteur, garde cette
+                // section compacte quel que soit le nombre de modèles —
+                // comme la maquette design-v2 la dessine.
+                SizedBox(
+                  height: 80,
+                  child: ListView.separated(
+                    key: const Key('template_section_list'),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: templates.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) {
+                      final template = templates[i];
+                      return SizedBox(
                         width: 150,
                         child: _TemplateCard(
                           key: Key('template_card_${template.id}'),
@@ -786,8 +798,9 @@ class _TemplateSection extends StatelessWidget {
                           selected: template.id == selectedTemplateId,
                           onTap: () => onSelected(template),
                         ),
-                      ),
-                  ],
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
