@@ -555,7 +555,10 @@ async fn cabinet_quotes_post_no_care_relationship_returns_403() {
         .fetch_one(&db)
         .await
         .unwrap();
-    assert_eq!(count, 0, "aucun devis ne doit avoir été créé sans relation de soin");
+    assert_eq!(
+        count, 0,
+        "aucun devis ne doit avoir été créé sans relation de soin"
+    );
 
     // Cleanup
     let mut tx = db.begin().await.unwrap();
