@@ -59,7 +59,14 @@ fn preference_category(kind: &str) -> Option<&'static str> {
         }
         "message_received" => Some("messagerie"),
         "lab_work_returned" => Some("labo"),
-        "visit_offer" | "visit_cancelled" => Some("visites"),
+        // #8887 : le cycle de visite réel n'émet jamais `visit_offer`/
+        // `visit_cancelled` seuls — il émet `visit_status_changed` (une par
+        // transition accept/en_route/arrived/done, `nurse/visits.rs`) et
+        // `visit_request_expired` (`visit_offer_expiry.rs`), tombés dans le
+        // `_ => None` fail-open documenté ci-dessus (#7021).
+        "visit_offer" | "visit_cancelled" | "visit_status_changed" | "visit_request_expired" => {
+            Some("visites")
+        }
         _ => None,
     }
 }

@@ -1081,3 +1081,89 @@ async fn notifications_excludes_all_devis_kinds_when_opted_out() {
         .await
         .ok();
 }
+
+// ── Test : opt-out visites (#8887) — inapp_visites=false doit couvrir TOUTE
+// la catégorie, pas seulement `visit_offer`. Repro exacte de #8887 :
+// `visit_status_changed` (les 4 transitions accept/en_route/arrived/done du
+// cycle de visite) et `visit_request_expired` restaient visibles, seul
+// `visit_offer` étant couvert par `PREFERENCE_FILTER_SQL`.
+#[tokio::test]
+async fn notifications_excludes_all_visites_kinds_when_opted_out() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let app_db = app_pool().await;
+    let user_id = Uuid::new_v4();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'patient')",
+    )
+    .bind(user_id)
+    .bind(format!("notif-optout-visites+{}@nubia.test", user_id))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO user_notification_preference (app_user_id, inapp_visites) VALUES ($1, false)",
+    )
+    .bind(user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    for kind in [
+        "visit_offer",
+        "visit_cancelled",
+        "visit_status_changed",
+        "visit_request_expired",
+    ] {
+        insert_notification(&app_db, user_id, kind, "Visite à domicile", false).await;
+    }
+    insert_notification(
+        &app_db,
+        user_id,
+        "message_received",
+        "Nouveau message",
+        false,
+    )
+    .await;
+
+    let state = AppState {
+        db: app_db,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/v1/notifications")
+                .header("Authorization", format!("Bearer {}", make_jwt(user_id)))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let items = v["data"].as_array().unwrap();
+    // Seule la notification "message_received" (catégorie non opt-out) reste.
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["kind"], "message_received");
+    // Le badge non-lus ne compte plus aucun des 4 kinds visites opt-out.
+    assert_eq!(v["page"]["unread_count"], 1);
+
+    sqlx::query("DELETE FROM app_user WHERE id = $1")
+        .bind(user_id)
+        .execute(&db)
+        .await
+        .ok();
+}
