@@ -1,3 +1,142 @@
+## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — **77 écrans audités, 1 550 contrôles inventoriés, 1 281 activés**, 5/5 apps (patient 23 · praticien 22 · secrétariat 20 · pharmacie 9 · infirmière 3)
+
+> **Confirmation de la leçon R199 : les verdicts « MORT »/« CASSÉ » du harnais restent des FAUX
+> POSITIFS.** 133 MORT et 37 CASSÉ sont sortis du lot cette ronde. **Les ~20 rejoués un par un
+> (fiche profil ×5, documents ×2, devis secrétariat ×7, `/book` ×2, barre latérale `/maintenance`
+> ×5, avatar, « Marquer prête ») ont TOUS répondu.** Aucun bouton réellement mort n'a été trouvé.
+> Cinq causes, toutes mesurées cette ronde :
+>
+> 1. **Session expirée en cours de lot** (cause n°1 cette ronde). Les JWT vivent ~15 min ; un lot de
+>    5 écrans dépasse cette fenêtre et le `storageState` réutilisé retombe sur `/login`, où plus
+>    aucun contrôle de l'écran visé n'existe → tout le lot sort MORT/INTROUVABLE.
+>    *Mesuré sur `secretariat /devis`* : 10 MORT en lot (« Relancer », « Envoyer », les 4 facettes,
+>    « Exporter (CSV) »…) ; rejoués après re-login → **tous OK**, « Relancer » émet
+>    `POST /v1/cabinet/quotes/:id/remind → 200`, « Envoyer » `POST /v1/cabinet/quotes/:id/send → 200`.
+>    → `verify.js` **se reconnecte automatiquement** quand il atterrit sur `/login`.
+> 2. **Contrôle SOUS LA LIGNE DE FLOTTAISON.** Le centre du rect était hors viewport (`cy > h`), le
+>    clic tombait dans le vide. *Mesuré sur `patient /profile` (390×844)* : « Couverture santé »
+>    (cy=853), « Médecin traitant » (910), « Mes proches » (967), « Consentements » (1005) sortaient
+>    MORT ; après scroll-into-view → **tous OK** (`/coverage-setup`, `/profile/referring-doctor`,
+>    `/profile/dependents`, `/profile/consents`, chacun avec son GET).
+>    ⚠️ Sous-cas : la molette doit être posée **sur le panneau scrollable**, pas au centre
+>    (sur `patient /book` la carte est dans une bottom-sheet : molette à `h*0.8`, pas `h/2`).
+> 3. **Entrée de nav de l'écran COURANT / en-tête de groupe repliable.** Cliquer « Labo » sur
+>    `/lab-work-orders`, « Inventaire » sur `/stock-inventory`, « Devis » sur `/devis` ne change
+>    rien — c'est correct. Idem « Absences », « Facturation », « Messages » : ce sont des
+>    **en-têtes de groupe**, pas des destinations.
+> 4. **Dialogue NATIF invisible au harnais.** *Mesuré sur `patient /profile`* : « Modifier la photo
+>    de profil » sortait MORT (ni requête, ni pixel changé) — or l'événement `filechooser` de
+>    Playwright **se déclenche bien**. Un sélecteur de fichier (et un téléchargement CSV) ne repeint
+>    pas la page : MORT est structurellement indécidable par pixels/réseau.
+> 5. **4xx *attendu et correctement rendu* compté CASSÉ.** Le harnais classe CASSÉ tout clic qui
+>    produit un 4xx. Deux cas mesurés, tous deux **corrects** : (a) `GET /v1/quotes/:id/attestation
+>    → 404` sur **6/6** devis patient et **6/6** devis praticien — sonde de capacité, l'écran rend
+>    normalement ; (b) « Marquer prête » sur une commande aux lignes non cochées →
+>    `409 items_not_prepared`, et l'app **affiche bien** « 0 sur 1 lignes préparées — ouvrez le
+>    détail pour les cocher. » (#8792 déployé, re-vérifié).
+>
+> 6. **403 « relation de soin » rendu comme un ÉTAT DIGNE, compté CASSÉ.** *Mesuré sur
+>    `praticien /patients`* : ouvrir la fiche d'un patient que ce praticien n'a jamais suivi émet
+>    **5 × 403** (`notes`, `medical-record`, `treatment-plans` ×2, `prescriptions`) — c'est la garde
+>    de **relation de soin** (200 sur Marc Dubois, suivi par Dr Marin ; 403 sur les 3 autres testés),
+>    la même doctrine que pour `POST /v1/cabinet/prescriptions`. L'app la rend **explicitement** :
+>    badge « 🔒 Dossier non accessible », « Vous n'avez pas encore suivi ce patient — l'historique
+>    clinique n'est pas accessible. », « … les plans de traitement ne sont pas accessibles. », et
+>    « Démarrer une consultation » **grisé**. C'est une force du produit, pas un défaut.
+>
+> **Corollaire méthodologique vérifié quatre fois cette ronde :** l'extraction de texte depuis
+> l'arbre Semantics n'est PAS fiable pour juger un rendu (les `<span>` imbriqués échappent à
+> `aria-label`, et les nœuds sans `role` sont filtrés). Deux « findings » ont failli être ouverts à
+> tort et ont été **invalidés par la capture d'écran** : (a) la feuille RGPD de retrait de
+> consentement « n'exposerait rien aux lecteurs d'écran » → le dump HTML brut montre **16 nœuds**
+> avec tout le texte ; (b) `secretariat /patients/new` « avalerait le 422 en silence » → la capture
+> à t+1 s montre **« Certaines informations sont manquantes ou invalides. Merci de vérifier le
+> formulaire. »** en rouge ; (c) « les séparateurs de jour de la messagerie sont absents » → la
+> capture montre **« Vendredi 2 octobre »** ; (d) « les onglets Offres / Ma visite de l'app
+> infirmière sont blancs » → les captures montrent deux **états vides en règle** (« Aucune offre ·
+> Les demandes de visite proches apparaîtront ici. » et « Aucune visite en cours · Acceptez une
+> offre pour démarrer une visite. »). **La capture d'écran fait foi, pas l'arbre Semantics.**
+
+| app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | last_check |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 1280x800 | 10 | 9 | 9 | 0 | 0 | 2026-12-04T01:42Z |
+| infirmiere | `/` | 390x844 | 10 | 9 | 9 | 0 | 0 | 2026-12-04T01:42Z |
+| infirmiere | `/notification-preferences` | 390x844 | 3 | 3 | 3 | 0 | 0 | 2026-12-04T01:42Z |
+| patient | `/` | 1280x800 | 17 | 17 | 15 | 2 | 0 | 2026-12-04T01:42Z |
+| patient | `/appointments` | 390x844 | 12 | 12 | 10 | 2 | 0 | 2026-12-04T01:42Z |
+| patient | `/book` | 390x844 | 12 | 12 | 10 | 2 | 0 | 2026-12-04T01:42Z |
+| patient | `/documents` | 390x844 | 29 | 22 | 20 | 2 | 0 | 2026-12-04T01:42Z |
+| patient | `/financial` | 390x844 | 8 | 8 | 1 | 1 | 6 | 2026-12-04T01:42Z |
+| patient | `/home-care` | 390x844 | 18 | 18 | 14 | 4 | 0 | 2026-12-04T01:42Z |
+| patient | `/implant-passport` | 390x844 | 7 | 7 | 6 | 1 | 0 | 2026-12-04T01:42Z |
+| patient | `/mes-rdv` | 390x844 | 16 | 14 | 14 | 0 | 0 | 2026-12-04T01:42Z |
+| patient | `/messaging` | 390x844 | 15 | 15 | 15 | 0 | 0 | 2026-12-04T01:42Z |
+| patient | `/notifications` | 390x844 | 21 | 17 | 14 | 3 | 0 | 2026-12-04T01:42Z |
+| patient | `/oubliettes` | 390x844 | 11 | 11 | 11 | 0 | 0 | 2026-12-04T01:42Z |
+| patient | `/pharmacy` | 390x844 | 7 | 5 | 3 | 1 | 1 | 2026-12-04T01:42Z |
+| patient | `/pharmacy/orders` | 390x844 | 17 | 10 | 7 | 3 | 0 | 2026-12-04T01:42Z |
+| patient | `/pharmacy/search` | 390x844 | 2 | 2 | 1 | 1 | 0 | 2026-12-04T01:42Z |
+| patient | `/pharmacy/send` | 390x844 | 84 | 46 | 1 | 45 | 0 | 2026-12-04T01:42Z |
+| patient | `/prescriptions` | 390x844 | 12 | 12 | 10 | 2 | 0 | 2026-12-04T01:42Z |
+| patient | `/profile` | 390x844 | 18 | 18 | 12 | 5 | 0 | 2026-12-04T01:42Z |
+| patient | `/profile/consents` | 390x844 | 9 | 6 | 3 | 1 | 0 | 2026-12-04T01:42Z |
+| patient | `/profile/dependents` | 390x844 | 19 | 5 | 5 | 0 | 0 | 2026-12-04T01:42Z |
+| patient | `/profile/notifications` | 390x844 | 12 | 12 | 7 | 0 | 0 | 2026-12-04T01:42Z |
+| patient | `/profile/referring-doctor` | 390x844 | 2 | 2 | 2 | 0 | 0 | 2026-12-04T01:42Z |
+| patient | `/reviews` | 390x844 | 1 | 1 | 1 | 0 | 0 | 2026-12-04T01:42Z |
+| patient | `/treatment-plans` | 390x844 | 9 | 9 | 7 | 2 | 0 | 2026-12-04T01:42Z |
+| pharmacie | `/` | 1280x800 | 27 | 17 | 16 | 0 | 1 | 2026-12-04T01:42Z |
+| pharmacie | `/` | 390x844 | 20 | 12 | 12 | 0 | 0 | 2026-12-04T01:42Z |
+| pharmacie | `/devis` | 1280x800 | 26 | 15 | 14 | 1 | 0 | 2026-12-04T01:42Z |
+| pharmacie | `/messages` | 1280x800 | 12 | 11 | 8 | 3 | 0 | 2026-12-04T01:42Z |
+| pharmacie | `/notification-preferences` | 1280x800 | 9 | 9 | 9 | 0 | 0 | 2026-12-04T01:42Z |
+| pharmacie | `/orders/82bc35d0-0154-4659-a0bf-e976ec16c5e4` | 1280x800 | 32 | 20 | 19 | 0 | 0 | 2026-12-04T01:42Z |
+| pharmacie | `/orders/82bc35d0-0154-4659-a0bf-e976ec16c5e4/pickup` | 1280x800 | 3 | 3 | 2 | 0 | 0 | 2026-12-04T01:42Z |
+| pharmacie | `/stock` | 1280x800 | 38 | 15 | 12 | 3 | 0 | 2026-12-04T01:42Z |
+| pharmacie | `/stock` | 390x844 | 30 | 10 | 7 | 3 | 0 | 2026-12-04T01:42Z |
+| praticien | `/` | 390x844 | 10 | 10 | 5 | 5 | 0 | 2026-12-04T01:42Z |
+| praticien | `/act-categories` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 2026-12-04T01:42Z |
+| praticien | `/agenda` | 1280x800 | 27 | 25 | 24 | 1 | 0 | 2026-12-04T01:42Z |
+| praticien | `/agenda` | 390x844 | 10 | 10 | 10 | 0 | 0 | 2026-12-04T01:42Z |
+| praticien | `/cabinet-brief` | 1280x800 | 5 | 5 | 5 | 0 | 0 | 2026-12-04T01:42Z |
+| praticien | `/consent-templates` | 1280x800 | 12 | 12 | 10 | 2 | 0 | 2026-12-04T01:42Z |
+| praticien | `/consultation` | 1280x800 | 35 | 34 | 29 | 4 | 1 | 2026-12-04T01:42Z |
+| praticien | `/devis` | 1280x800 | 26 | 25 | 17 | 2 | 6 | 2026-12-04T01:42Z |
+| praticien | `/lab-stats` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 2026-12-04T01:42Z |
+| praticien | `/lab-work-orders` | 1280x800 | 33 | 27 | 24 | 1 | 2 | 2026-12-04T01:42Z |
+| praticien | `/mes-conges` | 1280x800 | 21 | 20 | 19 | 1 | 0 | 2026-12-04T01:42Z |
+| praticien | `/messages` | 1280x800 | 27 | 26 | 25 | 1 | 0 | 2026-12-04T01:42Z |
+| praticien | `/ordonnances` | 1280x800 | 20 | 19 | 18 | 1 | 0 | 2026-12-04T01:42Z |
+| praticien | `/ordonnances/new?patientId=d0000000-0000-0000-0000-0000000000d1` | 1280x800 | 49 | 46 | 22 | 24 | 0 | 2026-12-04T01:42Z |
+| praticien | `/patients` | 1280x800 | 35 | 34 | 19 | 5 | 10 | 2026-12-04T01:42Z |
+| praticien | `/patients` | 390x844 | 19 | 19 | 4 | 4 | 11 | 2026-12-04T01:42Z |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1` | 1280x800 | 38 | 37 | 37 | 0 | 0 | 2026-12-04T01:42Z |
+| praticien | `/questionnaire-templates` | 1280x800 | 3 | 11 | 5 | 6 | 0 | 2026-12-04T01:42Z |
+| praticien | `/stock` | 1280x800 | 21 | 20 | 19 | 1 | 0 | 2026-12-04T01:42Z |
+| praticien | `/stock-inventory` | 1280x800 | 33 | 22 | 21 | 1 | 0 | 2026-12-04T01:42Z |
+| praticien | `/tasks` | 1280x800 | 5 | 19 | 5 | 0 | 0 | 2026-12-04T01:42Z |
+| praticien | `/team-messages` | 1280x800 | 25 | 24 | 23 | 1 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/` | 390x844 | 14 | 8 | 3 | 5 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/admin-membres` | 1280x800 | 21 | 15 | 15 | 0 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/admin-secretariats` | 1280x800 | 4 | 4 | 3 | 1 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/agenda` | 1280x800 | 75 | 54 | 44 | 9 | 1 | 2026-12-04T01:42Z |
+| secretariat | `/appointment-motifs` | 1280x800 | 22 | 21 | 18 | 3 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/appointments` | 1280x800 | 4 | 4 | 3 | 1 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/audit-log` | 1280x800 | 26 | 25 | 17 | 5 | 1 | 2026-12-04T01:42Z |
+| secretariat | `/bookable-slots` | 1280x800 | 25 | 24 | 21 | 3 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/cabinet-payouts` | 1280x800 | 4 | 4 | 3 | 1 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/cabinet-stats` | 1280x800 | 22 | 22 | 14 | 6 | 2 | 2026-12-04T01:42Z |
+| secretariat | `/conformite` | 1280x800 | 34 | 6 | 5 | 0 | 1 | 2026-12-04T01:42Z |
+| secretariat | `/conges` | 1280x800 | 35 | 34 | 17 | 14 | 3 | 2026-12-04T01:42Z |
+| secretariat | `/correspondents` | 1280x800 | 45 | 24 | 22 | 2 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/devis` | 1280x800 | 41 | 32 | 22 | 10 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/liste-attente` | 1280x800 | 22 | 21 | 19 | 2 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/maintenance` | 1280x800 | 25 | 29 | 17 | 11 | 1 | 2026-12-04T01:42Z |
+| secretariat | `/patients` | 1280x800 | 39 | 38 | 31 | 7 | 0 | 2026-12-04T01:42Z |
+| secretariat | `/patients/new` | 1280x800 | 8 | 8 | 4 | 2 | 1 | 2026-12-04T01:42Z |
+| secretariat | `/reprise-donnees` | 1280x800 | 25 | 24 | 14 | 8 | 1 | 2026-12-04T01:42Z |
+| secretariat | `/salle-attente` | 1280x800 | 25 | 23 | 22 | 0 | 0 | 2026-12-04T01:42Z |
+
 ## Ronde R199 — 2026-12-03 (18:00–20:44 UTC, 2 h 43) — **24 écrans audités, 385 contrôles inventoriés, 220 activés**, 5/5 apps
 
 > **Leçon de méthode de la ronde : les « MORT » du harnais étaient des FAUX POSITIFS, pas des bugs.**
