@@ -811,10 +811,17 @@ pub struct AccountPrescriptionsResponse {
     pub page: AccountPrescriptionsPageInfo,
 }
 
+/// Vocabulaire fermé de `?status=` sur `GET /v1/account/prescriptions` —
+/// seuls les deux statuts exposés à cette vue (`p.status <> 'draft'` dans la
+/// requête ci-dessous) ; même convention de validation que
+/// `pharmacy::orders::VALID_STATUSES` (#8884).
+const VALID_STATUSES: [&str; 2] = ["signed", "sent"];
+
 #[derive(Deserialize)]
 pub struct ListAccountPrescriptionsQuery {
     pub limit: Option<i64>,
     pub cursor: Option<String>,
+    pub status: Option<String>,
 }
 
 fn encode_prescriptions_cursor(created_at: chrono::DateTime<chrono::Utc>, id: Uuid) -> String {
@@ -851,6 +858,14 @@ pub async fn list_account_prescriptions(
         Some(s) => Some(decode_prescriptions_cursor(s).ok_or(AppError::ValidationError)?),
         None => None,
     };
+    // `?status=` (#8884) : valeur hors de `VALID_STATUSES` → 422, pas
+    // silencieusement ignorée — avant ce fix, le champ n'existait même pas
+    // sur `ListAccountPrescriptionsQuery` et toute valeur passait inaperçue.
+    if let Some(ref status) = params.status {
+        if !VALID_STATUSES.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
     let fetch_limit = limit + 1;
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
@@ -869,7 +884,7 @@ pub async fn list_account_prescriptions(
         .map_err(|_| AppError::Internal)?;
 
     let cursor_clause = if cursor.is_some() {
-        " AND (p.created_at < $2 OR (p.created_at = $2 AND p.id < $3))"
+        " AND (p.created_at < $3 OR (p.created_at = $3 AND p.id < $4))"
     } else {
         ""
     };
@@ -890,7 +905,8 @@ pub async fn list_account_prescriptions(
          FROM prescription p \
          LEFT JOIN cabinet c ON c.id = p.cabinet_id \
          LEFT JOIN provider prov ON prov.practitioner_id = p.practitioner_id \
-         WHERE p.deleted_at IS NULL AND p.status <> 'draft'\
+         WHERE p.deleted_at IS NULL AND p.status <> 'draft' \
+           AND ($2::text IS NULL OR p.status = $2)\
          {cursor_clause} \
          ORDER BY p.created_at DESC, p.id DESC LIMIT $1"
     );
@@ -898,6 +914,7 @@ pub async fn list_account_prescriptions(
     let rows = match cursor {
         Some((cursor_at, cursor_id)) => sqlx::query(&sql)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .bind(cursor_at)
             .bind(cursor_id)
             .fetch_all(&mut *tx)
@@ -905,6 +922,7 @@ pub async fn list_account_prescriptions(
             .map_err(|_| AppError::Internal)?,
         None => sqlx::query(&sql)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .fetch_all(&mut *tx)
             .await
             .map_err(|_| AppError::Internal)?,
@@ -913,8 +931,11 @@ pub async fn list_account_prescriptions(
     // Total indépendant de la pagination (#8279) : même filtre que la
     // requête de liste, sans la clause de curseur.
     let total: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM prescription WHERE deleted_at IS NULL AND status <> 'draft'",
+        "SELECT count(*) FROM prescription \
+         WHERE deleted_at IS NULL AND status <> 'draft' \
+           AND ($1::text IS NULL OR status = $1)",
     )
+    .bind(params.status.as_deref())
     .fetch_one(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
