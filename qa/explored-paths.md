@@ -1,4 +1,4 @@
-## Ronde R202 — 2026-12-04 (12:00–14:0x UTC) — **6 findings** (#8858 P2, #8860 **P1**, #8861 **P1**, #8862 P2, #8863 **P1**, #8865 **P1**), **12/12 lignes cross-app**, **5/5 apps parcourues (111 audits d'écran)**, **0 doublon skippé**
+## Ronde R202 — 2026-12-04 (12:00–14:0x UTC) — **6 findings** (#8858 P2, #8860 **P1**, #8861 **P1**, #8862 P2, #8863 **P1**, #8865 **P1**), **12/12 lignes cross-app**, **5/5 apps parcourues (151 audits d'écran, 74 routes aux 2 viewports)**, **1 doublon skippé (#8473, re-confirmé en commentaire)**
 
 > **Étape 1bis (diff-driven) — deux merges depuis le registre R201 (`5a0593e8`), les deux re-testés de droit :**
 > - `8522b2d8` — #8857, `app_patient/features/financial/widgets/quote_detail_view.dart` (format
@@ -57,6 +57,10 @@
 | Journal clinique du dossier patient | 2026-12-04T13:48Z | bug | **#8865** — « Erreur de décodage de la réponse. » alors que **les 5 sources répondent 200** ; fail-fast du use case ; même échec muet sur la carte « 3 dernières ordonnances » |
 | File des commandes pharmacie — identité patient | 2026-12-04T13:30Z | bug | **#8862** — `patient_display_name: ""` → cellule vide (le cabinet affiche « Patient inconnu » pour la MÊME fiche) |
 | Agenda secrétariat — lisibilité des RDV courts | 2026-12-04T13:28Z | bug | **#8861** — 10 min → carte de 9 px, nom rogné ; mesuré à 1280/1440/1920 |
+| B12 RDV — cas limites (no-show, start, callback, annulation) | 2026-12-04T14:00Z | OK | `no-show` sur RDV futur → **409 `too_early`** ; `start` sans confirmation → **409 `invalid_status`** ; `callback-request` → 200 + `callback_requested_at` tracé ; annulation patient → 200, **double annulation → 409** ; `directions`/`preparation`/`queue` → 200 ; `consultation-clinique` sans séance → 404 ; praticien sur la route patient → **403** |
+| Adversarial UI pharmacie (double-clic, scan invalide, réseau coupé) | 2026-12-04T14:05Z | OK | réseau coupé pendant « Marquer prête » → snackbar **« Impossible de marquer la commande prête. »** ; « Scanner un retrait » ouvre le sélecteur de commandes prêtes |
+| **#8473 re-confirmée** — file des commandes pharmacie à 390 px | 2026-12-04T14:15Z | bug (doublon) | **9/9 « Marquer prête » à `x=673`** (viewport 390), `body.scrollWidth=426` → 36 px de débattement ; molette **et** glisser laissent 9/9 hors cadre, **alors que `/stock` (22/22) et `/devis` (12/12) sont rattrapées**. Contournement non documenté dans l'issue : taper la ligne ouvre `/orders/:id` où l'action est en cadre (`x=16-374`). R180 l'avait proposée « RÉSOLUE » — **elle ne l'est pas**, commentaire posté |
+| #8472 (secrétariat `/devis` 390 px) — contre-épreuve | 2026-12-04T14:18Z | OK | 9 actions hors cadre au repos **mais 0/9 après défilement horizontal** (« Relancer » revient à `x=279-374`) : le constat principal de #8472 est bien résolu, contrairement à son jumeau pharmacie |
 
 
 ---

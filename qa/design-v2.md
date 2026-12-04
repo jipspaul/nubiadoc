@@ -1,4 +1,4 @@
-## Ronde R202 — 2026-12-04 (12:00–14:0x UTC) — **8 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **5 conformes, 3 divergents** (#8858, #8861, #8865)
+## Ronde R202 — 2026-12-04 (12:00–14:2x UTC) — **8 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **5 conformes, 3 divergents** (#8858, #8861, #8865)
 
 > **Sélection.** L'Étape 1bis désigne **deux** zones : le merge `8522b2d8` (#8857, *format monétaire
 > de l'en-tête du devis patient*) → `Patient Facturation v2.html`, et le merge `a1b65293` (#8855,

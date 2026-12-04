@@ -1,7 +1,7 @@
-## Ronde R202 — 2026-12-04 (12:00–14:0x UTC) — **111 audits d'écran, 1 987 contrôles inventoriés, 741 activés + 783 re-constatés** ; **5/5 apps parcourues**, **34 routes aux DEUX viewports**
+## Ronde R202 — 2026-12-04 (12:00–14:2x UTC) — **151 audits d'écran, 2 574 contrôles inventoriés, 994 activés + 862 re-constatés (1 856 jugés)** ; **5/5 apps parcourues**, **74 routes aux DEUX viewports**
 
 > **La leçon de la ronde : un verdict MORT/CASSÉ non re-vérifié à la main est faux une fois sur deux.**
-> Sur les 57 MORT et 55 CASSÉ bruts du harnais, **chaque** cas inspecté individuellement s'est
+> Sur les 96 MORT et 67 CASSÉ bruts du harnais, **chaque** cas inspecté individuellement s'est
 > révélé légitime, SAUF ceux qui ont donné les findings #8861/#8863/#8865. Les cinq familles de
 > faux positifs mesurées cette ronde, avec leur contre-preuve :
 >
@@ -29,7 +29,10 @@
 >    d'accueil patient sont à `y=902` (viewport 844) : le clic tombait sur l'onglet au même `x` et
 >    produisait de fausses « mauvaises navigations » (« Mes ordonnances » → `/mes-rdv`). *Correctif* :
 >    `clickCtrl` défile puis **vérifie par `elementFromPoint`** que le point vise bien ce contrôle,
->    et rend `NON-ATTEIGNABLE` sinon (24 cas cette ronde).
+>    et rend `NON-ATTEIGNABLE` sinon (**45 cas** cette ronde). Ce verdict a directement produit la
+>    re-confirmation de **#8473** : sur `pharmacie /` à 390 px, les 9 « Marquer prête » sont à
+>    `x=673` (viewport 390) et **ni la molette ni le glisser** ne les ramènent — alors que les mêmes
+>    gestes rattrapent 22/22 actions sur `/stock` et 12/12 sur `/devis`, dans la même exécution.
 
 | app | écran/route | viewport | contrôles inventoriés | activés | nav re-constatée | morts (bruts) | cassés (bruts) | hors budget | last_check |
 |---|---|---|---|---|---|---|---|---|---|
@@ -43,19 +46,29 @@
 | patient | `/documents` | 390 | 28 | 12 | 1 | 1 | 0 | 15 | 2026-12-04 |
 | patient | `/financial` | 1280 | 8 | 7 | 1 | 0 | 2 | 0 | 2026-12-04 |
 | patient | `/financial` | 390 | 8 | 5 | 1 | 0 | 1 | 0 | 2026-12-04 |
+| patient | `/home-care` | 1280 | 17 | 12 | 1 | 0 | 0 | 4 | 2026-12-04 |
 | patient | `/home-care` | 390 | 18 | 7 | 1 | 0 | 0 | 5 | 2026-12-04 |
+| patient | `/home-care/new` | 1280 | 13 | 11 | 1 | 9 | 0 | 0 | 2026-12-04 |
 | patient | `/home-care/new` | 390 | 13 | 11 | 1 | 9 | 0 | 0 | 2026-12-04 |
 | patient | `/implant-passport` | 1280 | 7 | 6 | 1 | 0 | 0 | 0 | 2026-12-04 |
 | patient | `/implant-passport` | 390 | 7 | 5 | 1 | 0 | 0 | 0 | 2026-12-04 |
 | patient | `/mes-rdv` | 1280 | 14 | 9 | 4 | 1 | 0 | 0 | 2026-12-04 |
 | patient | `/mes-rdv` | 390 | 16 | 6 | 2 | 1 | 0 | 0 | 2026-12-04 |
+| patient | `/messaging` | 1280 | 14 | 8 | 6 | 0 | 0 | 0 | 2026-12-04 |
 | patient | `/messaging` | 390 | 14 | 1 | 2 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/notifications` | 1280 | 25 | 11 | 1 | 0 | 1 | 12 | 2026-12-04 |
 | patient | `/notifications` | 390 | 20 | 11 | 1 | 0 | 1 | 7 | 2026-12-04 |
+| patient | `/oubliettes` | 1280 | 11 | 10 | 1 | 0 | 1 | 0 | 2026-12-04 |
 | patient | `/oubliettes` | 390 | 11 | 10 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/pharmacy` | 1280 | 7 | 5 | 2 | 1 | 0 | 0 | 2026-12-04 |
 | patient | `/pharmacy` | 390 | 7 | 5 | 2 | 1 | 0 | 0 | 2026-12-04 |
+| patient | `/pharmacy/orders` | 1280 | 17 | 10 | 1 | 0 | 0 | 6 | 2026-12-04 |
 | patient | `/pharmacy/orders` | 390 | 17 | 10 | 1 | 0 | 0 | 6 | 2026-12-04 |
+| patient | `/pharmacy/quotes` | 1280 | 1 | 0 | 1 | 0 | 0 | 0 | 2026-12-04 |
 | patient | `/pharmacy/quotes` | 390 | 1 | 0 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/pharmacy/search` | 1280 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
 | patient | `/pharmacy/search` | 390 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/pharmacy/send` | 1280 | 87 | 10 | 2 | 9 | 0 | 75 | 2026-12-04 |
 | patient | `/pharmacy/send` | 390 | 87 | 10 | 2 | 9 | 0 | 75 | 2026-12-04 |
 | patient | `/prescriptions` | 1280 | 15 | 12 | 1 | 0 | 0 | 2 | 2026-12-04 |
 | patient | `/prescriptions` | 390 | 12 | 11 | 1 | 0 | 0 | 0 | 2026-12-04 |
@@ -69,14 +82,20 @@
 | patient | `/profile/notifications` | 390 | 12 | 6 | 1 | 0 | 0 | 0 | 2026-12-04 |
 | patient | `/profile/referring-doctor` | 1280 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
 | patient | `/profile/referring-doctor` | 390 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/reviews` | 1280 | 1 | 0 | 1 | 0 | 0 | 0 | 2026-12-04 |
 | patient | `/reviews` | 390 | 1 | 0 | 1 | 0 | 0 | 0 | 2026-12-04 |
 | patient | `/treatment-plans` | 1280 | 8 | 7 | 1 | 0 | 1 | 0 | 2026-12-04 |
 | patient | `/treatment-plans` | 390 | 9 | 6 | 1 | 0 | 2 | 0 | 2026-12-04 |
 | pharmacie | `/` | 1280 | 27 | 16 | 0 | 0 | 0 | 10 | 2026-12-04 |
+| pharmacie | `/` | 390 | 20 | 12 | 0 | 0 | 0 | 4 | 2026-12-04 |
 | pharmacie | `/devis` | 1280 | 26 | 9 | 16 | 1 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/devis` | 390 | 21 | 7 | 2 | 3 | 0 | 7 | 2026-12-04 |
 | pharmacie | `/messages` | 1280 | 12 | 5 | 6 | 4 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/messages` | 390 | 7 | 5 | 2 | 4 | 0 | 0 | 2026-12-04 |
 | pharmacie | `/notification-preferences` | 1280 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/notification-preferences` | 390 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-12-04 |
 | pharmacie | `/stock` | 1280 | 38 | 12 | 6 | 1 | 0 | 19 | 2026-12-04 |
+| pharmacie | `/stock` | 390 | 30 | 8 | 2 | 2 | 0 | 16 | 2026-12-04 |
 | praticien | `/` | 1280 | 29 | 14 | 0 | 1 | 0 | 14 | 2026-12-04 |
 | praticien | `/` | 390 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-04 |
 | praticien | `/act-categories` | 1280 | 1 | 0 | 1 | 0 | 0 | 0 | 2026-12-04 |
@@ -120,30 +139,54 @@
 | praticien | `/waiting-room` | 1280 | 21 | 1 | 18 | 0 | 0 | 0 | 2026-12-04 |
 | praticien | `/waiting-room` | 390 | 4 | 1 | 2 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/` | 1280 | 34 | 16 | 0 | 1 | 0 | 17 | 2026-12-04 |
+| secretariat | `/` | 390 | 15 | 14 | 0 | 2 | 0 | 0 | 2026-12-04 |
 | secretariat | `/admin-membres` | 1280 | 21 | 0 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/admin-membres` | 390 | 2 | 0 | 2 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/admin-secretariats` | 1280 | 21 | 0 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/admin-secretariats` | 390 | 2 | 0 | 2 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/agenda` | 1280 | 78 | 16 | 15 | 0 | 0 | 46 | 2026-12-04 |
+| secretariat | `/agenda` | 390 | 60 | 16 | 2 | 0 | 0 | 42 | 2026-12-04 |
 | secretariat | `/appointment-motifs` | 1280 | 22 | 0 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/appointment-motifs` | 390 | 3 | 0 | 3 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/appointments` | 1280 | 27 | 5 | 21 | 1 | 0 | 0 | 2026-12-04 |
+| secretariat | `/appointments` | 390 | 8 | 5 | 3 | 1 | 0 | 0 | 2026-12-04 |
 | secretariat | `/audit-log` | 1280 | 26 | 3 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/audit-log` | 390 | 7 | 3 | 2 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/bookable-slots` | 1280 | 25 | 3 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/bookable-slots` | 390 | 6 | 3 | 3 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/cabinet-brief` | 1280 | 6 | 5 | 1 | 0 | 1 | 0 | 2026-12-04 |
+| secretariat | `/cabinet-brief` | 390 | 6 | 5 | 1 | 0 | 1 | 0 | 2026-12-04 |
 | secretariat | `/cabinet-payouts` | 1280 | 26 | 2 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/cabinet-payouts` | 390 | 7 | 2 | 3 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/cabinet-stats` | 1280 | 22 | 0 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/cabinet-stats` | 390 | 3 | 0 | 3 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/conformite` | 1280 | 34 | 10 | 0 | 1 | 1 | 24 | 2026-12-04 |
+| secretariat | `/conformite` | 390 | 34 | 10 | 0 | 1 | 1 | 24 | 2026-12-04 |
 | secretariat | `/conges` | 1280 | 35 | 10 | 21 | 0 | 9 | 3 | 2026-12-04 |
+| secretariat | `/conges` | 390 | 16 | 10 | 3 | 0 | 7 | 3 | 2026-12-04 |
 | secretariat | `/correspondents` | 1280 | 45 | 10 | 21 | 0 | 0 | 13 | 2026-12-04 |
+| secretariat | `/correspondents` | 390 | 26 | 10 | 3 | 0 | 0 | 13 | 2026-12-04 |
 | secretariat | `/devis` | 1280 | 41 | 14 | 21 | 5 | 0 | 5 | 2026-12-04 |
+| secretariat | `/devis` | 390 | 20 | 9 | 3 | 2 | 0 | 3 | 2026-12-04 |
 | secretariat | `/liste-attente` | 1280 | 22 | 0 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/liste-attente` | 390 | 3 | 0 | 3 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/maintenance` | 1280 | 25 | 3 | 21 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/maintenance` | 390 | 6 | 3 | 3 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/messages` | 1280 | 36 | 12 | 21 | 1 | 0 | 2 | 2026-12-04 |
+| secretariat | `/messages` | 390 | 17 | 12 | 3 | 2 | 0 | 2 | 2026-12-04 |
 | secretariat | `/notification-preferences` | 1280 | 12 | 12 | 0 | 0 | 1 | 0 | 2026-12-04 |
 | secretariat | `/patients` | 1280 | 40 | 5 | 22 | 0 | 0 | 3 | 2026-12-04 |
+| secretariat | `/patients` | 390 | 20 | 10 | 4 | 0 | 0 | 2 | 2026-12-04 |
 | secretariat | `/reprise-donnees` | 1280 | 25 | 2 | 21 | 2 | 0 | 0 | 2026-12-04 |
+| secretariat | `/reprise-donnees` | 390 | 6 | 3 | 2 | 3 | 0 | 0 | 2026-12-04 |
 | secretariat | `/salle-attente` | 1280 | 23 | 1 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/salle-attente` | 390 | 4 | 2 | 2 | 0 | 0 | 0 | 2026-12-04 |
 | secretariat | `/stock` | 1280 | 41 | 12 | 22 | 3 | 0 | 6 | 2026-12-04 |
+| secretariat | `/stock` | 390 | 21 | 8 | 3 | 0 | 0 | 6 | 2026-12-04 |
 | secretariat | `/tasks` | 1280 | 6 | 6 | 0 | 0 | 1 | 0 | 2026-12-04 |
+| secretariat | `/tasks` | 390 | 5 | 5 | 0 | 0 | 1 | 0 | 2026-12-04 |
 | secretariat | `/team-messages` | 1280 | 27 | 5 | 21 | 1 | 0 | 0 | 2026-12-04 |
+| secretariat | `/team-messages` | 390 | 8 | 4 | 2 | 0 | 0 | 0 | 2026-12-04 |
 
 ---
 
