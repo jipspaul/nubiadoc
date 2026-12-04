@@ -1066,6 +1066,25 @@ void main() {
     });
 
     testWidgets(
+        'tap « Épingler » → conserve le focus du composeur (#8863/#8874)',
+        (tester) async {
+      when(() => listMessages())
+          .thenAnswer((_) async => const Right(<CabinetTeamMessage>[]));
+
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('team_message_pin_button')));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.descendant(
+        of: find.byKey(const Key('team_message_input')),
+        matching: find.byType(TextField),
+      ));
+      expect(field.focusNode?.hasFocus, isTrue);
+    });
+
+    testWidgets(
         'tap « Épingler » puis envoi → épingle le message créé (#8181)',
         (tester) async {
       when(() => listMessages())
