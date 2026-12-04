@@ -1626,16 +1626,16 @@ pub async fn get_cabinet_appointments(
     Query(params): Query<CabinetAppointmentsQuery>,
 ) -> Result<Json<CabinetAppointmentsResponse>, AppError> {
     if params.page.is_some() {
-        return Err(AppError::UnsupportedPageParam("page"));
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
     }
     if params.per_page.is_some() {
-        return Err(AppError::UnsupportedPageParam("per_page"));
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
     }
     if params.per_page_camel.is_some() {
-        return Err(AppError::UnsupportedPageParam("perPage"));
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
     }
     if params.page_size.is_some() {
-        return Err(AppError::UnsupportedPageParam("pageSize"));
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
     }
     if params.from.is_some() {
         return Err(AppError::UnsupportedDateWindowParam("from"));
@@ -3595,16 +3595,16 @@ pub async fn list_cabinet_slots(
     Query(params): Query<ListSlotsQuery>,
 ) -> Result<Json<Vec<CabinetSlotListItem>>, AppError> {
     if params.page.is_some() {
-        return Err(AppError::UnsupportedPageParam("page"));
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
     }
     if params.per_page.is_some() {
-        return Err(AppError::UnsupportedPageParam("per_page"));
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
     }
     if params.per_page_camel.is_some() {
-        return Err(AppError::UnsupportedPageParam("perPage"));
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
     }
     if params.page_size.is_some() {
-        return Err(AppError::UnsupportedPageParam("pageSize"));
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
     }
     let from: Option<chrono::DateTime<chrono::Utc>> = params
         .from
