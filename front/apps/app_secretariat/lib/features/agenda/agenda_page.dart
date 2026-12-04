@@ -2035,6 +2035,13 @@ const _agendaEndHour = 19;
 const _agendaDayCount = 7;
 const _agendaPxPerMinute = _agendaHourHeight / 60;
 
+/// Hauteur mini d'un bloc RDV (#8861) : en dessous, nom + motif empilés
+/// (cf. [_AgendaEntryBlock]) sont rognés avant même d'atteindre une seule
+/// ligne lisible. Alignée sur le bloc de 30 min (28 px) déjà cité comme
+/// référence ligne ~2784 — un RDV plus court reste dessiné à sa hauteur
+/// réelle pour le `top` mais sa carte ne descend jamais sous ce plancher.
+const _agendaMinBlockHeight = _agendaHourHeight / 2;
+
 double get _agendaGridHeight =>
     (_agendaEndHour - _agendaStartHour) * _agendaHourHeight;
 
@@ -2062,9 +2069,10 @@ _AgendaBlockGeometry? _agendaBlockGeometry(DateTime startsAt, DateTime endsAt) {
   if (endMin <= gridStartMin || startMin >= gridEndMin) return null;
   final clampedStart = startMin < gridStartMin ? gridStartMin : startMin;
   final clampedEnd = endMin > gridEndMin ? gridEndMin : endMin;
+  final rawHeight = (clampedEnd - clampedStart) * _agendaPxPerMinute;
   return _AgendaBlockGeometry(
     top: (clampedStart - gridStartMin) * _agendaPxPerMinute,
-    height: (clampedEnd - clampedStart) * _agendaPxPerMinute,
+    height: rawHeight < _agendaMinBlockHeight ? _agendaMinBlockHeight : rawHeight,
   );
 }
 
