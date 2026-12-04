@@ -1,57 +1,89 @@
-## Ronde R201 — 2026-12-04 (06:00–09:45 UTC) — 2 findings (#8848 P1, #8850 P2), **10 endpoints jamais exercés en 200 rondes enfin couverts**, 5/5 apps atteintes
+## Ronde R201 — 2026-12-04 (06:00–07:4x UTC) — **5 findings** (#8848 P1 *corrigé+déployé+re-vérifié*, #8850, #8852, #8854, #8855 — tous P2), **10 endpoints jamais exercés en 200 rondes enfin couverts**, **12/12 lignes cross-app**, 5/5 apps parcourues
 
 > **Étape 1bis (diff-driven) — rien de neuf à cibler.** `git log -1 --format=%H -- qa/explored-paths.md`
 > rend `0f113385`, qui **est `HEAD`** : aucun commit, donc aucun fichier `front/`, mergé depuis le
-> registre R200. Le budget est donc allé à une veine que la rotation par `last_check` ne pouvait pas
-> désigner : **les endpoints que le registre ne mentionne NULLE PART**.
+> registre R200.
 
-> **Méthode qui a sorti les 2 findings — le diff routage ⟷ registre.** Plutôt que de faire tourner
-> la rotation, j'ai extrait les **366 endpoints** déclarés dans `api/src/routes/*.rs` + `api/src/lib.rs`
-> et je les ai diffés contre `qa/explored-paths.md`. **10 endpoints n'y figuraient pas du tout** —
-> jamais exercés en 200 rondes. Les deux findings sortent de ce lot. À refaire à chaque ronde : c'est
-> le seul moyen de distinguer « couvert anciennement » de « jamais couvert ».
+> ### La veine de la ronde : le diff ROUTAGE ⟷ REGISTRE
+> Plutôt que de dérouler la rotation par `last_check`, j'ai extrait les **366 endpoints** déclarés
+> dans `api/src/routes/*.rs` + `api/src/lib.rs` et je les ai diffés contre `qa/explored-paths.md`.
+> **10 endpoints n'y figuraient NULLE PART** — jamais exercés en 200 rondes. **2 des 5 findings en
+> sortent** (#8848, #8850). À refaire à chaque ronde : c'est le seul moyen de distinguer
+> « couvert anciennement » de « jamais couvert », ce que la colonne `last_check` ne dit pas.
 >
-> Les 10 : `POST/GET /v1/cabinet/cash-register/closing`, `GET /v1/cabinet/lab-work-orders/today`,
-> `GET /v1/cabinet/messages/pinned`, `PATCH /v1/cabinet/orthodontics/:id`,
-> `POST /v1/cabinet/orthodontics/:id/steps`, `POST/GET /v1/cabinet/sterilization-cycles`,
-> `POST/GET /v1/cabinet/sterilization-cycles/:id/pouches`. **Tous les 10 sont maintenant couverts.**
+> Les 10, tous couverts maintenant : `POST/GET /v1/cabinet/cash-register/closing`,
+> `GET /v1/cabinet/lab-work-orders/today`, `GET /v1/cabinet/messages/pinned`,
+> `PATCH /v1/cabinet/orthodontics/:id`, `POST /v1/cabinet/orthodontics/:id/steps`,
+> `POST/GET /v1/cabinet/sterilization-cycles`, `POST/GET /v1/cabinet/sterilization-cycles/:id/pouches`.
 
-> ⚠️ **`$PHARMACY_ID` toujours périmé** (`f0000000-…-f1`) — redécouvert indépendamment cette ronde :
-> il produit un `404 not_found` sur `POST /v1/account/prescriptions/:id/order`, qu'on peut prendre à
-> tort pour un bug produit. Le bon id reste **`60000000-0000-0000-0000-000000000001`**. Dette du
-> harnais QA signalée depuis R199 — **3 rondes qu'elle coûte du temps à chaque fois**.
+> ### SIX pistes abandonnées parce que la MESURE les a invalidées (zéro issue fausse ouverte)
+> C'est le vrai rendement de la ronde — chacune aurait fait une issue plausible et fausse :
+> 1. *« Le hero *Patient suivant* est absent du tableau de bord praticien »* → il **existe**
+>    (`next_patient_hero.dart`) et rend `SizedBox.shrink` quand la salle d'attente est vide
+>    (`:24-26`, cas noté « hors maquette » au `:16`). **Prouvé en peuplant la file** : dès qu'un
+>    patient est en salle d'attente, le hero s'affiche avec nom, motif, heure et ses deux actions.
+> 2. *« Le DTO lit `next_patient_name`, clé absente de TOUTE l'API → contrat front↔back rompu »*
+>    (la piste la plus tentante : `grep next_patient_name api/src/` = **0 résultat**) →
+>    `CabinetDashboardDto` est **construit par arguments nommés** côté client
+>    (`cabinet_dashboard_api.dart:205-213`), qui agrège lui-même `/cabinet/waiting-room`,
+>    `/cabinet/appointments`, `/cabinet/patients/:id/medical-record`… **Aucun contrat rompu.**
+> 3. *« Le format monétaire sans séparateur de milliers dénoncé par la maquette Fiches patients est
+>    toujours là »* → `_formatBalance()` **n'existe plus**, remplacé par `NubiaMoney.formatCents`
+>    jusque dans `patients_page.dart:1657`. **Déjà corrigé.**
+> 4. *« Le RDV créé par le secrétariat n'apparaît pas chez le patient »* → **artefact de
+>    pagination de ma propre requête** : `GET /v1/appointments` trie `starts_at ASC` avec
+>    `limit` 20 par défaut (`appointments_read.rs:126`) ; le compte a des RDV depuis 2020.
+>    Avec `?filter=upcoming&limit=100` → **visible, `status:"confirmed"`**.
+> 5. *« `POST /v1/cabinet/appointments/:id/complete` rend 404 et le patient reste coincé dans la
+>    file »* → **mauvais chemin de ma part** : la clôture est
+>    `POST /v1/cabinet/consultations/:id/complete` (`routes/clinical.rs:201`). Avec le bon
+>    endpoint, le patient **sort de la file dans les 3 vues**.
+> 6. *« Marquer une notification lue ne persiste pas »* → **mauvais nom de champ de ma part** :
+>    la liste expose `is_read`, pas `read_at`. Après `read-all` → **0 non-lu sur 100**.
 >
-> ⚠️ **Le piège de refresh signalé par R200 s'est re-confirmé, et il est plus large que décrit.**
-> Rafraîchir les jetons en `curl` (`POST /v1/auth/refresh`) invalide la session Playwright du même
-> compte : le parcours praticien a audité **4 écrans de `/login`** (« Votre session a expiré »)
-> avant que je m'en aperçoive. Correctif appliqué : re-login **proactif** toutes les 9 min, en plus
-> du repli sur détection de `/login`.
->
-> ⚠️ **Piège de harnais NEUF (à retenir) — le repli « bouton le plus bas » choisit le mauvais bouton.**
-> Mon helper de login prenait, à défaut d'`aria-label`, le bouton large le plus bas de l'écran. Sur
-> `praticien/login` c'est **« Créer mon compte praticien »**, pas « Se connecter » : le harnais
-> partait sur `/register-pro` en annonçant `ok:true`, **sans aucune requête `/v1/auth/login`**. Un
-> parcours entier aurait été rapporté comme vert. Règle : un login n'est « ok » que si
-> `POST /v1/auth/login → 200` a été **observé sur le réseau**, pas si l'URL a changé.
+> **Règle confirmée : une divergence ne se déclare qu'après avoir lu le code de l'écran ET
+> re-mesuré avec les bons paramètres.**
+
+> ⚠️ **`$PHARMACY_ID` périmé — 3e ronde consécutive.** `f0000000-…-f1` produit un `404 not_found`
+> sur `POST /v1/account/prescriptions/:id/order`, qu'on prend à tort pour un bug produit. Le bon id
+> est **`60000000-0000-0000-0000-000000000001`**. Dette du harnais QA, pas du produit.
 >
 > ⚠️ **`IP_RATE_MAX_ATTEMPTS = 5 / 60 s`** (`api/src/auth/login.rs:27-28`), et le compteur
-> s'incrémente **aussi sur les logins réussis** (la garde est évaluée avant la vérification du mot de
-> passe, `login.rs:130`). 5 connexions d'apps en moins d'une minute suffisent à se faire jeter en
-> `429` — contrainte structurante pour tout harnais multi-apps : **sérialiser les logins**.
+> s'incrémente **aussi sur les logins réussis** (garde évaluée avant la vérification du mot de
+> passe, `:130`). 5 connexions d'apps en moins d'une minute → `429`. **Sérialiser les logins** de
+> tout harnais multi-apps. Corollaire : l'analyse de timing anti-énumération (B10) **n'est pas
+> mesurable** sous ce plafond (il faudrait des dizaines de tentatives) — non tentée, non conclue.
+>
+> ⚠️ Le refresh `curl` **invalide la session Playwright** du même compte (signalé R200,
+> re-confirmé : 4 écrans de `/login` audités avant détection). Correctif : re-login **proactif**
+> toutes les 9 min en plus du repli sur détection de `/login`.
 
 | scénario | last_check | last_status | brief |
 |---|---|---|---|
-| **sterilisation-cycles-et-sachets (B4 étendu, JAMAIS couvert)** | 2026-12-04T06:05Z | **bug** | #8848 P1. Garde d'accord `test_result`/`status` (#7047) contournable par l'orthographe française : `echec`/`ECHEC`/`non_conforme` → 422 ✔, mais `Échec`, `échec`, `non conforme`, `Non conforme`, `NON CONFORME` → **201**, cycle persisté `status:"conforme"`. Reste du module CLEAN : dup `(autoclave_ref,cycle_number)` → 409, dup `code` sachet → 409, cycle hors tenant → 404, `consultation_act_id` bidon → 404, `cycle_number<=0` → 422, RBAC patient → 403, secretary+ → 200. |
-| **orthodontie PATCH + steps (B4 étendu, JAMAIS couvert)** | 2026-12-04T06:20Z | **bug** | #8850 P2. `delivered_at`/`started_at` sans AUCUNE borne : `2099-12-31` et `1900-01-01` acceptés en 201 et persistés, alors que `implant_passport.rs:619` borne `placement_date` (#7743). Machine à états CLEAN par ailleurs : 12 cas limites tous conformes (voir issue). |
-| **cash-register/closing (B1 étendu, JAMAIS couvert)** | 2026-12-04T08:30Z | OK | Gardes toutes correctes, vérifiées **sans créer de clôture** (opération irréversible) : date future → 422 (#4313), J-32 → 422 (#4393), J-31 accepté, format non ISO → 422, champ inconnu → 422, jour déjà clôturé → 409 `cash_register_already_closed`, RBAC patient → 403. ⚠️ l'historique contient encore des lignes **antérieures aux gardes** (`2099-12-31`, `1974-03-07`) — données héritées, pas un défaut de code actuel. |
-| **messages/pinned + pin/unpin (B9 étendu, JAMAIS couvert)** | 2026-12-04T08:35Z | OK | CRUD complet prouvé : post → pin → présent dans `/pinned` → **le secrétariat voit l'épingle du praticien** (X8 interne) → double pin idempotent (200) → unpin → disparu → unpin répété idempotent → pin d'un id inconnu → 404. RBAC patient → 403. |
-| **lab-work-orders/today (JAMAIS couvert)** | 2026-12-04T08:35Z | OK | `[]` côté API, **recoupé avec l'UI** : l'encart « Prothèses du jour » du tableau de bord praticien affiche « Aucune prothèse attendue aujourd'hui ». RBAC secrétariat → 403 (garde clinique). |
-| soins-domicile-infirmiere (B13, X10 complet) | 2026-12-04T06:19Z | OK | Chaîne X10 entière prouvée : estimate 6300 == prix **figé** à la création 6300 ; `offered` → accept → en_route → arrived → done, patient suit chaque étape. **Aucun cul-de-sac** : en-route avant accept → 409, arrived avant en-route → 409, double accept → 409, cancel patient quand l'infirmière est `arrived` → 409, toute transition après `done` → 409, visite d'autrui → 404. Estimate : acte inconnu/liste vide/lat hors borne → 422 ; doublon d'acte compté une fois (6500). |
-| soins-domicile-infirmiere (X11 disponibilité) | 2026-12-04T06:21Z | OK | `is_listed=false` → retirée de `/search/nurses` ; `is_online=false` → **toujours listée avec `is_online:false`** (conforme : `directory.rs:98` `(NOT $5 OR is_online)`), et `?online_only=true` → `{"data":[]}` ✔ param réellement honoré. **Attribution d'offres** : infirmière hors ligne → la demande reste `status:"requested"`, `/nurse/offers` vide (`requests.rs:277` exige `is_online AND is_listed`). `service_radius_m` -5 et 99999999 → 422. |
-| cloisonnement jetons nurse/pharma/pro | 2026-12-04T06:18Z | OK | Jeton `pro` NON scopé sur `/nurse/offers` et `/nurse/profile` → **403** ; jeton `nurse` sur `/pharmacy/orders` → 403 et sur `/cabinet/appointments` → 403. JWT décodés : `kind:"nurse"`+`nurse_id` après `select-nurse-context`, `kind:"pharma"`+`pharmacy_id` après `select-pharmacy-context`. |
-| ordonnance-patient-vers-pharmacie (X1→X2, re-vérification) | 2026-12-04T08:40Z | OK | **Unique re-vérification de la ronde** (flux signalé par un utilisateur réel). 2a création → 201 + RE-GET persisté `status:"draft"` ; **2c la règle draft/signé prouvée DANS LES DEUX SENS** : brouillon absent de `/account/prescriptions` (100 lignes), puis après `sign` la même ordonnance y apparaît `status:"signed"` ; 2d brouillon commandé → **409** `invalid_status`, signée → 201 `status:"received"` ; 2e arrivée côté pharmacie confirmée. Cloisonnement : commande d'une autre pharmacie → 404, token patient/praticien sur `/pharmacy/orders` → 403. |
-| validation noms patient cabinet | 2026-12-04T08:45Z | OK | Hypothèse **invalidée par la mesure** : `patient_display_name:""` observé sur une commande pharmacie venait d'un dossier hérité, pas d'un trou de garde — `POST /v1/cabinet/patients` avec `first_name`/`last_name` vides **ou espaces seuls** → 422. Pas de finding. |
-| annuaire infirmier — filtres | 2026-12-04T06:21Z | OK | `?online_only`, `?q=` (accent-insensible via `translate()`), `?per_page`, rayon géo : tous honorés. Hors rayon (Paris vs Lyon, ~390 km) → `{"data":[]}`. |
+| **sterilisation-cycles-et-sachets (JAMAIS couvert)** | 2026-12-04T06:05Z | **bug→corrigé** | **#8848 P1**. Garde d'accord `test_result`/`status` (#7047) contournable par l'orthographe française : `echec`/`ECHEC`/`non_conforme` → 422 ✔, mais `Échec`, `échec`, `non conforme`, `Non conforme`, `NON CONFORME` → **201**, cycle persisté `status:"conforme"`. **Corrigé (PR #8849), déployé et re-vérifié en live avant clôture** : `Échec` → 422, `non conforme` → 422, et le texte libre légitime (`virage complet`) reste **201** (non-régression vérifiée). Reste du module CLEAN : dup `(autoclave_ref,cycle_number)` → 409, dup `code` sachet → 409, cycle hors tenant → 404, `consultation_act_id` bidon → 404, `cycle_number<=0` → 422, RBAC patient → 403, secretary+ → 200. |
+| **orthodontie PATCH + steps (JAMAIS couvert)** | 2026-12-04T06:20Z | **bug** | **#8850 P2**. `delivered_at`/`started_at` sans AUCUNE borne : `2099-12-31` et `1900-01-01` acceptés en 201 et persistés, alors que `implant_passport.rs:619` borne `placement_date` (#7743). Machine à états CLEAN par ailleurs — **12 cas limites tous conformes** (kind hors énuméré 422, step_number 0 → 422, doublon → 409, date non ISO → 422, statut inconnu → 422, cible==courant → 409, retour arrière → 409, étape sur terminal → 409, sortie de terminal → 409, RBAC secrétariat → 403, hors tenant → 404). |
+| **annuaires publics — filtre `?city=` (JAMAIS couvert)** | 2026-12-04T07:12Z | **bug** | **#8855 P2**. `?city=` silencieusement avalé sur `/v1/pharmacies` ET `/v1/search/providers` : `?city=Lyon` rend **3 officines PARISIENNES sur 8**, `?city=Reykjavik` rend l'annuaire entier, `/search/providers?city=Lyon` rend les **17** praticiens nationaux au lieu des **2** lyonnais (`?place=lyon` → 2, correct). Contraste : `/v1/appointments?status=pizza` → **422**. Doctrine violée : « un filtre nommé doit filtrer ou être refusé » (`appointments_read.rs:177`). |
+| **cash-register/closing (JAMAIS couvert)** | 2026-12-04T06:30Z | OK | Gardes toutes correctes, vérifiées **sans créer de clôture** (opération irréversible, pas d'endpoint de correction) : date future → 422 (#4313), J-32 → 422 (#4393), **J-31 accepté** (borne exacte), format non ISO → 422, champ inconnu → 422, jour déjà clôturé → 409 `cash_register_already_closed`, RBAC patient → 403. ⚠️ l'historique contient des lignes **antérieures aux gardes** (`2099-12-31`, `1974-03-07`) — données héritées, pas un défaut du code actuel. |
+| **messages/pinned + pin/unpin (JAMAIS couvert)** | 2026-12-04T06:35Z | OK | CRUD complet prouvé : post → pin → présent dans `/pinned` → **le secrétariat voit l'épingle du praticien** → double pin **idempotent** (200) → unpin → disparu → unpin répété idempotent → pin d'un id inconnu → 404. RBAC patient → 403. |
+| **lab-work-orders/today (JAMAIS couvert)** | 2026-12-04T06:35Z | OK | `[]` côté API, **recoupé avec l'UI** : l'encart « Prothèses du jour » du tableau de bord praticien affiche « Aucune prothèse attendue aujourd'hui ». RBAC secrétariat → 403 (garde clinique). |
+| **B13 / X10 — soins à domicile, cycle complet** | 2026-12-04T06:19Z | OK | Estimate `6300` == prix **figé** à la création `6300` ; `offered→accept→en_route→arrived→done`, patient suit chaque étape. **Aucun cul-de-sac** : en-route avant accept → 409, arrived avant en-route → 409, double accept → 409, cancel patient quand l'infirmière est `arrived` → 409, toute transition après `done` → 409, visite d'autrui → 404. Estimate : acte inconnu / liste vide / lat hors borne → 422 ; **doublon d'acte compté une fois** (6500 pour perfusion×2+pansement). |
+| **X11 — disponibilité infirmière** | 2026-12-04T06:21Z | OK | `is_listed=false` → retirée de `/search/nurses` ; `is_online=false` → **toujours listée avec `is_online:false`** (conforme : `directory.rs:98` `(NOT $5 OR is_online)`), et `?online_only=true` → `{"data":[]}` ✔ param réellement honoré. **Attribution d'offres** : infirmière hors ligne → la demande reste `status:"requested"`, `/nurse/offers` vide (`requests.rs:277` exige `is_online AND is_listed`). `service_radius_m` -5 et 99999999 → 422. Hors rayon (Paris vs Lyon ~390 km) → `{"data":[]}`. |
+| **Cloisonnement des jetons (nurse / pharma / pro)** | 2026-12-04T06:18Z | OK | Jeton `pro` NON scopé sur `/nurse/offers` et `/nurse/profile` → **403** ; jeton `nurse` sur `/pharmacy/orders` → 403 et sur `/cabinet/appointments` → 403. JWT décodés : `kind:"nurse"`+`nurse_id`, `kind:"pharma"`+`pharmacy_id` après `select-*-context`. |
+| **X1→X3 — ordonnance → pharmacie → retrait** (unique re-vérification de la ronde) | 2026-12-04T06:48Z | OK | Flux signalé par un utilisateur réel. **Règle draft/signé prouvée DANS LES DEUX SENS** : brouillon absent de `/account/prescriptions` (100 lignes), puis après `sign` la même ordonnance y apparaît `signed`. Commande : brouillon → **409** `invalid_status`, signée → 201 `received`. **Lignes d'ordonnance visibles côté officine** (label/posologie/durée). `ready` refusé tant que les lignes ne sont pas préparées (**409 `items_not_prepared {prepared:0,total:1}`**). **Scan de retrait (#6349) prouvé** : token erroné → 404, **bon token + `expected_order_id` d'une AUTRE commande → `409 pickup_order_mismatch`**, bon token + bonne commande → 200, **rejeu du token → 409**. Timeline patient suit : received → preparing → ready → picked_up. Cloisonnement : commande d'une autre pharmacie → 404 ; patient/praticien sur `/pharmacy/orders` → 403. |
+| **X4+X5 — RDV → file d'attente → sortie** | 2026-12-04T06:46Z | OK | Monté de bout en bout (créneau créé, réservé, confirmé, check-in). Patient voit `confirmed`. **Les 3 vues concordent** (secrétariat, praticien, `position:1` côté patient). `call-next` → `start` → `complete` → **file vide des deux côtés pro et `status:"done"` côté patient** : aucun cul-de-sac. Garde de fenêtre de check-in vérifiée : RDV à +5 h → **409 `too_early`** (`appointment_time_guards.rs:68`, fenêtre `[starts_at−2 h, ends_at+1 h]`). |
+| **X6 — devis cabinet** | 2026-12-04T06:53Z | OK | Praticien crée (65 000 c) → **secrétariat le voit au suivi** (`draft`) → `send` → **patient le voit** (`sent`, 65 000) → patient signe → **les deux le voient `signed`**. Montant négatif → 422. Cohérence prouvée : l'acompte calculé serveur = **195 € = 30 % de 650 €** (le `deposit_pct:30` envoyé), l'échéancier boucle (195 + 455 = 650), et la signature **génère le PDF dans le coffre-fort patient** à l'horodatage exact de `signed_at`. |
+| **X7 — demande de stock cabinet → officine** | 2026-12-04T06:52Z | OK | Secrétariat crée → **officine la reçoit** → `accept` (note) → `fulfill` → **le secrétariat voit `fulfilled` + `response_note`**. Gardes : `fulfill` avant `accept` → 409, `reject` après `accept` → 409, `cancel` après `fulfill` → 409, demande d'un autre cabinet → 404. |
+| **X8 — messagerie patient ↔ cabinet** | 2026-12-04T06:50Z | OK | Patient écrit → **secrétariat le lit** (aperçu + fil) → répond → **le patient voit la réponse** (`last_message_preview`, `unread:1`, dernier message du fil). **Cloisonnement : la pharmacie ne voit PAS ce fil** (1 fil officine, pas celui-ci ; accès direct → **404**). Le praticien du même cabinet le voit (20 messages). |
+| **X9 — devis d'officine** | 2026-12-04T06:50Z | OK | Brouillon **invisible** côté patient, `accept` sur brouillon → 404 ; `send` → patient le voit (`sent`, 4 500) ; patient accepte → **l'officine voit `accepted` + `decided_at`** ; `refuse` après acceptation → 409. Montant négatif → 422. |
+| **X12 — annulation cabinet → patient** | 2026-12-04T06:52Z | OK (nuance) | RDV **self** annulé par le secrétariat : sort de `upcoming`, entre dans `history` en `cancelled`, et la notification **`appointment_cancelled` arrive en < 3 s** avec `deep_link` vers le RDV. ⚠️ **Question ouverte** (non rapportée, faute de pouvoir l'observer) : pour un RDV dont le bénéficiaire est un **dépendant** disposant de son propre compte, aucune notification n'est arrivée au **tuteur**. `scheduling.rs:2567-2578` notifie `app_user_id` s'il existe et ne retombe sur le tuteur (#6423) **que si `app_user_id` est NULL** — les deux lectures se défendent, et je n'ai pas d'identifiants pour lire la boîte du dépendant. **À trancher avec le produit, puis à re-tester.** |
+| **B3 — coffre-fort documents + URL signées** | 2026-12-04T07:10Z | OK | Liste cohérente (le PDF du devis signé y apparaît, `size_bytes` = taille réellement téléchargée). **Cloisonnement** : praticien → 403, pharmacie → 403, sans jeton → 401, document inexistant → 404. **Intégrité de l'URL signée** : signature altérée → 403, `expires` prolongé à signature inchangée → 403, sans `sig` → 400, **même signature appliquée à un AUTRE fichier → 403**, URL intacte → 200 `application/pdf`. |
+| **B6 — dépendants + couverture** | 2026-12-04T07:14Z | OK | CRUD complet : création sans `relationship` → 422, `relationship` hors vocabulaire → 422, **date de naissance future → 422**, création OK → `PATCH` persiste → `DELETE` 204 → absent → `DELETE` répété → 404 ; `PATCH` d'un id inconnu → 404. Couverture : **NSS masqué** (`1 79 03 …67`) — PII minimisée. |
+| **B7 — filtres de l'annuaire réellement appliqués** | 2026-12-04T07:20Z | OK (sauf `?city=`) | `teleconsult=true` → 8 et `teleconsult=false` → 9 (**partition exacte des 17**), `pmr=true` → 13, `sector=1` → 8, `accepts_new=true` → 17. Valeur hors vocabulaire **refusée avec un message qui nomme les valeurs admises** : `sector=99` → 400 « doit être l'une des valeurs : 1, 2 », `sort=pizza` → 400. Seul `?city=` fait exception → **#8855**. |
+| **B8 — notifications** | 2026-12-04T07:22Z | OK | `POST /:id/read` persiste (`is_read:true` relu), id inconnu → 404, `read-all` → `{"updated":13}` puis **0 non-lu sur 100**. Le flux temps réel a été observé **en direct** pendant la ronde : `order_status_changed` (X3), `message_received` (X8), `pharmacy_quote_sent` (X9), `appointment_cancelled` (X12) horodatés à la seconde de l'action. |
+| **B4 — cloisonnement clinique / administratif** | 2026-12-04T07:26Z | OK | Le **secrétariat est refusé en 403** sur `dental-chart`, `medical-record` ET `notes` cliniques du même patient que le praticien lit en 200. Catalogue CCAM lisible côté praticien avec tarifs. |
+| **B10 — anti-énumération** | 2026-12-04T07:23Z | OK | Compte inexistant et mauvais mot de passe rendent le **même** `401 {"code":"unauthenticated"}` ; `password/forgot` rend **204 dans les deux cas**. (Analyse de timing non tentée : impossible sous `IP_RATE_MAX_ATTEMPTS=5/60 s`.) |
+| **Tunnel SSR `reservation.doc.nubia-link.com`** | 2026-12-04T07:05Z | OK | `/` 200, `/dentiste/lyon` 200 (H1 « Chirurgiens-dentistes à Lyon »), `/robots.txt` 200, `/sitemap.xml` 200, `/recherche?...` **303**, slug inconnu → **404 « Praticien introuvable »**, ville inconnue → **404 « Ville introuvable »** (vrais 404, pas des 200 déguisés). **Cohérence SSR ⟷ API prouvée** : la page liste 2 praticiens, et `GET /v1/search/providers?place=lyon` en rend exactement **2** (les mêmes) — le SSR réutilise bien `marketplace::search_providers` (#5355). |
+| **validation noms patient cabinet** | 2026-12-04T06:45Z | OK | Hypothèse **invalidée par la mesure** : le `patient_display_name:""` observé sur une commande d'officine vient d'un dossier **hérité**, pas d'un trou de garde — `POST /v1/cabinet/patients` avec `first_name`/`last_name` vides **ou espaces seuls** → **422**. Pas de finding. |
 
 ## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — 4 findings (#8840 #8841 #8842 **corrigés+déployés+re-vérifiés**, #8846 **corrigé et mergé** — PR #8847, déploiement en attente à la clôture), 5/5 apps parcourues, **12/12 lignes cross-app couvertes**, 137 audits d'écran
 

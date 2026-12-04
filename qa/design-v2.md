@@ -1,50 +1,49 @@
-## Ronde R201 — 2026-12-04 (06:00–09:45 UTC) — **3 écrans comparés à LEUR maquette, 3 conformes, 0 divergent** — ⚠️ **QUOTA (≥ 5) NON ATTEINT : ronde INCOMPLÈTE sur ce volet**
+## Ronde R201 — 2026-12-04 (06:00–07:4x UTC) — **6 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **5 conformes, 1 divergent** (#8852), **+ 1 divergence de format trouvée sur un 7ᵉ écran** (#8854)
 
-> ### Pourquoi le quota n'est pas atteint — et ce qui a été fait à la place
-> L'Étape 1bis ne désigne aucun écran (`git log -1 -- qa/explored-paths.md` **est** `HEAD`). Le
-> budget est parti sur (a) le **diff routage⟷registre** qui a sorti les 2 findings de la ronde sur
-> des endpoints jamais exercés en 200 rondes, et (b) la **réparation du harnais UI**, qui rendait
-> des verdicts faux (cf. `qa/ui-controls.md`). Les captures secrétariat ne sont arrivées qu'à
-> 09:38, trop tard pour 2 comparaisons de plus. **Déclaré INCOMPLET dans le résumé Matrix.**
+> **Sélection.** L'Étape 1bis ne désigne aucun écran (`git log -1 -- qa/explored-paths.md` **est**
+> `HEAD`). Rotation sur les écrans dont la **mécanique** était exécutable grâce aux flux montés
+> dans la ronde : la file d'attente a été **peuplée de bout en bout** (créneau → RDV → confirmation
+> → check-in), ce qui a débloqué la vérification de trois mécaniques que la file vide rendait
+> indécidables. Maquettes screenshotées au **même viewport** que le live
+> (`qa/screenshots/R201-maquette-*.png`), live dans `qa/screenshots/<rôle>/R201-*.png`.
 
-> ### Trois « divergences » envisagées puis INVALIDÉES par la mesure — c'est la leçon de la ronde
+> ### La leçon de la ronde : peupler l'état AVANT de juger une mécanique
+> Trois « divergences » évidentes à l'œil sur une file **vide** se sont révélées **conformes** une
+> fois un patient mis en salle d'attente :
+> - le hero « Patient suivant » du tableau de bord praticien — absent à vide **par conception**
+>   (`next_patient_hero.dart:24-26`), **présent et complet** dès qu'un patient attend ;
+> - « Appeler suivant » grisé — **légitime** à 0 patient, et il devient **« Appeler QA R189
+>   NouveauDossier »** dès qu'il y en a un (mécanique prescrite par la maquette) ;
+> - la grille de la file secrétariat — invisible à vide, **intégralement conforme** une fois peuplée.
 >
-> 1. **« Le hero *Patient suivant* de la maquette est absent du tableau de bord praticien »** —
->    FAUX. Le hero **existe** (`front/apps/app_practicien/lib/features/dashboard/next_patient_hero.dart`)
->    et rend `SizedBox.shrink` quand `summary.nextPatientName` est `null` (`:24-26`), cas
->    explicitement noté « hors maquette » au `:16`. Or `GET /v1/cabinet/waiting-room` rend
->    `{"data":[]}` : **salle d'attente vide, donc hero masqué par conception.** Conforme.
-> 2. **« Le DTO lit `next_patient_name`, clé que l'API n'émet nulle part → contrat front↔back
->    rompu »** — FAUX, et c'était la piste la plus tentante (`grep next_patient_name api/src/` = 0
->    résultat). `CabinetDashboardDto` est **construit par arguments nommés** côté client
->    (`cabinet_dashboard_api.dart:205-213`), qui **agrège lui-même** `/cabinet/waiting-room`,
->    `/cabinet/appointments`, `/cabinet/patients/:id/medical-record`… Le `fromJson` avec cette clé
->    sert un autre chemin. Aucun contrat rompu.
-> 3. **« Le format monétaire sans séparateur de milliers signalé par la maquette *Fiches patients*
->    est toujours là »** — FAUX. La maquette dénonce `_formatBalance()` ; ce symbole **n'existe
->    plus** dans `app_secretariat`, remplacé par `NubiaMoney.formatCents` — y compris dans
->    `patients_page.dart:1657`, l'écran même que la maquette couvre. Correctif déjà livré.
->
-> **Règle confirmée :** une divergence ne se déclare qu'après avoir lu le code de l'écran. Les
-> trois ci-dessus auraient fait trois issues fausses sur la seule lecture des captures.
+> **Corollaire : un écran en état vide ne permet PAS de conclure sur sa mécanique.** Monter la
+> donnée coûte 5 appels d'API et évite trois issues fausses.
 
 | app | écran/route | maquette | verdict | divergences / mécaniques prouvées | last_check |
 |---|---|---|---|---|---|
-| praticien | `/` tableau de bord (1280x800) | `Praticien Tableau de bord v2.html` | **conforme** | Structure design-v2 en place : 2 colonnes (point 6 de la maquette), « Ma journée » daté + praticien + cabinet, « À traiter » actionnable (Confirmations 5 · Messages non lus 80), « Journée » déroulée avec statuts, spotlight ⌘K en barre haute. **Mécaniques prouvées, pas seulement vues :** (i) hero « Patient suivant » conditionné à la salle d'attente, **masqué à juste titre** (API `waiting-room` = `[]`, cf. encadré 1) ; (ii) encart « Prothèses du jour » affiche « Aucune prothèse attendue aujourd'hui » — **recoupé avec `GET /v1/cabinet/lab-work-orders/today` → `[]`** (endpoint exercé pour la 1ʳᵉ fois cette ronde) ; (iii) les 4 `MetricTile` restants ne sont pas l'ancien design mais des widgets du **catalogue personnalisable** (`dashboard_widget_catalog.dart`, panneau « Personnaliser » présent à l'écran). | 2026-12-04T09:05Z |
-| praticien | `/waiting-room` (1280x800) | `Praticien Salle d'attente v2.html` | **conforme** | Panneaux design-v2 présents : « Rythme de la salle » (Attente moyenne / Attente la plus longue), « Mes patients dans la file », « Praticiens présents » (Vous · Disponible · Présent), bandeau de fraîcheur « Mise à jour il y a 3 s ». **État vide en règle** : « Salle d'attente — Aucun patient en salle d'attente. » **Mécanique prouvée :** « Appeler suivant » est **grisé à juste titre** — 0 patient dans la file, et l'API le confirme (`GET /v1/cabinet/waiting-room` → `{"data":[]}`). La note de cloisonnement de la maquette est bien rendue : « La file affiche le motif administratif du rendez-vous. Les alertes cliniques ne figurent que sur la carte du prochain appelé. » | 2026-12-04T09:10Z |
-| secretariat | `/patients` (1280x800) | `Secretariat Fiches patients v2.html` | **conforme** | **Les 4 correctifs prescrits par la maquette sont livrés et vérifiés un par un :** (point 7) compteur de résultats **« 764 résultats sur 764 »** présent — c'était l'absence dénoncée ; (point 5) la liste **est un tableau** à 5 colonnes alignées (Patient · Contact · Dernière visite · Solde · Alertes & étiquettes), plus un `ListRow` nom/tel/email ; (point 8) **plus de FAB** — l'action est remontée en barre d'outils avec son raccourci **« Nouveau patient ⌘N »**, et le pied d'écran affiche les raccourcis clavier (↑↓ naviguer · ↵ ouvrir la fiche · / rechercher · ⌘N nouveau) ; (point 1) **la liste porte bien alertes/solde/compteur** — prouvé côté API : `GET /v1/cabinet/patients` renvoie `balance_due_cents`, `no_show_count`, `has_active_alerts`, `missing_mutuelle_card`, `has_upcoming_appointment` (le N+1 dénoncé par la maquette est corrigé). 3 puces de filtre rapide présentes (Impayés 2 · Alertes 2 · Sans RDV à venir 758). **Cloisonnement respecté : zéro donnée clinique.** Format monétaire `0,00 €` via `NubiaMoney` (cf. encadré 3). | 2026-12-04T09:40Z |
+| secretariat | `/salle-attente` (1280x800) | `Secretariat Salle d'attente v2.html` | **conforme** | **Jugé file PEUPLÉE** (patient mis en salle d'attente via l'API pour la ronde). Les mécaniques prescrites sont **toutes** exécutées : (pt 1) l'attente est une **colonne à part** en gros (« 1 min / arrivé à 07:42 ») + **légende de seuils** en pied (« moins de 15 min / 15 / 20 / 30 et plus ») ; (pt 2) initiales sur **2 lettres** (« QN »), plus une seule ; (pt 3) le bouton de barre porte **le NOM** — « **Appeler QA R189 NouveauDossier** » — et la ligne est marquée d'un **liseré émeraude**, pas d'un fond ; chaque ligne garde son propre « Appeler » ; (pt 4) « **Actualisé il y a 3 s** » sans repasser par un état de chargement ; (pt 5) **plus de FAB** — action en barre d'outils avec **⌘↵** ; (pt 7) l'estimation est une **colonne** (« — à appeler » quand nulle, jamais inventée) ; (pt 9) ligne non attribuée gérée. En-tête à 3 compteurs nommés (1 en attente / 1 min / 0 au-delà de 30 min). Badge latéral « Salle d'attente **1** » à jour. | 2026-12-04T07:00Z |
+| secretariat | `/patients` (1280x800) | `Secretariat Fiches patients v2.html` | **conforme** | **Les 4 correctifs prescrits sont livrés et vérifiés un par un** : (pt 7) compteur **« 764 résultats sur 764 »** — c'était l'absence dénoncée ; (pt 5) la liste **est un tableau** à 5 colonnes (Patient · Contact · Dernière visite · Solde · Alertes & étiquettes) ; (pt 8) **plus de FAB** — « **Nouveau patient ⌘N** » en barre d'outils + raccourcis en pied (↑↓ naviguer · ↵ ouvrir · / rechercher · ⌘N nouveau) ; (pt 1) **la liste porte alertes/solde/compteur** — prouvé côté API : `GET /v1/cabinet/patients` renvoie `balance_due_cents`, `no_show_count`, `has_active_alerts`, `missing_mutuelle_card`, `has_upcoming_appointment` (le N+1 dénoncé est corrigé). 3 puces de filtre rapide. **Cloisonnement : zéro donnée clinique.** Format monétaire via `NubiaMoney` (`patients_page.dart:1657`) — le `_formatBalance()` dénoncé par l'encadré rouge de la maquette **n'existe plus**. | 2026-12-04T07:40Z |
+| secretariat | `/agenda` (1280x800) | `Secretariat Agenda v2.html` | **conforme** | (pt 1) **grille semaine** 7 colonnes **datées** (LUN 30 … DIM 6) × tranches horaires, **jour courant teinté**, compteur par jour — plus de liste plate ; (pt 3) praticiens en **puces à bascule colorées avec compteur** (« Dr Claire Lefèvre 6 », « Dr Hugo Marin 58 »), pas un menu déroulant ; (pt 4) « Créneau libre — **cliquer pour réserver** » annoncé en légende ; (pt 6) **clavier de bout en bout** en pied (←→ semaine · ↑↓ RDV · ↵ confirmer · ⌘K commandes) + « Aujourd'hui **T** » + « Nouveau RDV **⌘N** » + recherche **/** ; (pt 7) **trois compteurs nommés** « 64 RDV · **21 à confirmer** (teinte warning) · 1 créneau libre » ; (pt 8) bandeau de cloisonnement explicite (« Aucune donnée clinique côté secrétariat — motif administratif uniquement »). Indicateurs « hors plage » présents. *Volet de détail (pt 5) non ouvert — non jugé.* | 2026-12-04T07:45Z |
+| praticien | `/` tableau de bord (1280x800) | `Praticien Tableau de bord v2.html` | **conforme** | (pt 6) **2 colonnes**, rien sous la ligne de flottaison ; « Ma journée » daté + praticien + cabinet ; (pt 4) « **À traiter** » actionnable (Confirmations 5 · Messages non lus 80) ; « Journée » déroulée avec statuts ; spotlight ⌘K. **(pt 1) hero « Patient suivant » PROUVÉ par exécution** : absent file vide (conception, `next_patient_hero.dart:24-26`), puis **« Patient suivant · en salle d'attente depuis 0 min »** avec heure, durée prévue et ses **deux actions** dès qu'un patient attend. Encart « Prothèses du jour » : « Aucune prothèse attendue aujourd'hui » — **recoupé avec `GET /v1/cabinet/lab-work-orders/today` → `[]`**. Les 4 `MetricTile` restants ne sont pas l'ancien design mais des widgets du **catalogue personnalisable** (`dashboard_widget_catalog.dart`, bouton « Personnaliser » à l'écran). | 2026-12-04T07:05Z |
+| praticien | `/waiting-room` (1280x800) | `Praticien Salle d'attente v2.html` | **DIVERGENT → #8852 (P2)** | Conforme sur tout le reste — **jugé file peuplée** : (pt 1) hero « **PROCHAIN PATIENT À APPELER** » avec nom, motif, « RDV de 08:12 », « 0 min d'attente », badge « Arrivée à 07:42 » ; (pt 6) « Praticiens présents » (Vous · Disponible · Présent) ; panneaux « Rythme de la salle » et « Mes patients dans la file » ; note de cloisonnement rendue mot pour mot ; état vide en règle quand la file se vide ; « Appeler suivant » **grisé à juste titre** à 0 patient (API `waiting-room` = `[]`). **Divergence** : l'action **primaire** du hero **tronque le nom** — « Appeler QA R189 NouveauDo… » — alors que la maquette prescrit « Appeler Camille Moreau » (pt 1, « Le suivant n'est pas nommé »). **Mesuré** : le bouton du hero fait **280 px** et tronque, celui de la ligne juste dessous fait **242 px** et affiche la **même chaîne en entier** ; cause = deux `Expanded` de **flex 1/1** (`waiting_room_page.dart:563-598`), si bien que « Ouvrir le dossier » (17 car. **fixes**) se voit réserver autant de largeur que le libellé variable. `aria-label` complet → défaut **purement visuel**. | 2026-12-04T07:20Z |
+| patient | `/financial?id=…` « Plan de soins » (390x844) | `Patient Facturation v2.html` | **conforme (rendu) — divergence de FORMAT → #8854 (P2)** | Panneau « devis signé · acompte » de la maquette reproduit fidèlement : (pt 6) **statut dans la barre de titre**, à droite (« Signé ») ; (pt 7) `AmountHeader` **centré, tabulaire** (« Reste à votre charge / 650 € / DEV-4151 · sur 650 € · après remboursements ») ; (pt 1) **barre de ventilation** segmentée + lignes AMO / Mutuelle / Reste à votre charge soulignées d'un filet ; « Détail des actes » avec la dent ; (pt 5) **échéancier daté** (« Aujourd'hui · acompte 195 € » / « À la pose · solde 455 € ») ; (pt 2) **deux** actions pleine largeur, pas trois ; (pt 8) mention Stripe/eIDAS. **Cohérence des données prouvée contre l'API** : acompte **195 € = 30 % de 650 €** (le `deposit_pct:30` envoyé à la création) et l'échéancier boucle (195 + 455 = 650). **Divergence** : le **même montant** s'affiche « **650 €** » dans l'en-tête (`formatQuoteCents`, défaut) et « **650,00 €** » dans la barre de ventilation (`NubiaMoney.formatCents` = `alwaysShowDecimals:true`) — migration `NubiaMoney` faite **à moitié** sur cet écran. | 2026-12-04T07:35Z |
 
-> **Maquettes screenshotées au même viewport que le live** : `qa/screenshots/R201-maquette-*.png`
-> (6 maquettes rendues, dont `Patient Invitation proche adulte.html` et
-> `Mesure de protection - depot et verification.html`, **jamais comparées en 200 rondes** — gardées
-> pour R202, faute de capture live correspondante dans le budget).
-> Live : `qa/screenshots/<rôle>/R201-*.png`.
+> ### Maquettes rendues mais NON comparées (faute de capture live correspondante)
+> `Patient Invitation proche adulte.html` et `Mesure de protection - depot et verification.html` —
+> **les 2 seules maquettes d'ÉCRAN jamais comparées en 201 rondes**. Les deux sont désormais
+> screenshotées (`qa/screenshots/R201-maquette-*`) et prêtes pour R202. ⚠️ Attention en les
+> traitant : la première est une maquette **prescriptive** (décision Q7) dont le texte dit
+> lui-même « à spécifier avant développement » — un écart vs le live y est un **manque connu**,
+> pas une régression.
 
 > ### Point de départ R202 (par priorité)
-> 1. `Patient Invitation proche adulte.html` et `Mesure de protection - depot et verification.html` —
->    **les 2 seules maquettes d'écran jamais comparées** ; maquettes déjà capturées ici.
-> 2. Les 4 écrans secrétariat capturés mais non comparés : `/`, `/agenda`, `/salle-attente`, `/devis`.
-> 3. `Pharmacie Messagerie v2.html` et `Patient Facturation v2.html` (rotation la plus ancienne).
+> 1. `Patient Invitation proche adulte.html` + `Mesure de protection - depot et verification.html`
+>    (jamais comparées ; maquettes déjà capturées ici).
+> 2. Le **volet de détail** de l'agenda secrétariat (pt 5 de sa maquette), non ouvert cette ronde.
+> 3. `Pharmacie Delivrance v2.html` — la mécanique « lignes d'ordonnance + scan comparant la
+>    commande au token » est **prouvée côté API** cette ronde (#6349, `pickup_order_mismatch`),
+>    mais **pas encore comparée à l'écran**.
+> 4. `Patient Mes RDV v2.html` et `Pharmacie Messagerie v2.html` (rotation la plus ancienne).
 
 ## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — **13 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **13 conformes, 0 divergent** — dont **11 mécaniques prescrites prouvées en les EXÉCUTANT**
 

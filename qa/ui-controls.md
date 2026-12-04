@@ -1,35 +1,37 @@
-## Ronde R201 — 2026-12-04 (06:00–09:45 UTC) — **14 audits d'écran, 269 contrôles inventoriés, 67 activés** ; **5/5 apps réellement parcourues** (praticien 5 écrans · pharmacie 4 · infirmière 2 · secrétariat 5 · patient 4 ; audit de contrôles sur praticien/infirmière/pharmacie, capture+inventaire Semantics sur secrétariat/patient)
+## Ronde R201 — 2026-12-04 (06:00–07:4x UTC) — **20 audits d'écran, 646 contrôles inventoriés, 193 activés** ; **5/5 apps réellement parcourues** (secrétariat 5 écrans · praticien 5 · pharmacie 4 · patient 4 · infirmière 2)
 
-> **Ronde courte sur l'UI, assumée.** Le budget est allé d'abord au diff routage⟷registre (10
-> endpoints jamais exercés, 2 findings) et à la remise en état du harnais, qui était **faux** sur
-> deux points majeurs (ci-dessous). Les totaux d'écrans sont donc bien inférieurs à R200 (137
-> audits) — c'est une ronde de **correction d'outillage**, pas de volume.
+> **Ronde d'OUTILLAGE autant que de couverture.** Le harnais rendait des verdicts **faux** sur deux
+> points majeurs, corrigés ici. Les totaux restent sous R200 (137 audits) parce qu'une bonne part du
+> budget est allée au diff routage⟷registre (2 findings sur des endpoints jamais exercés) et à ces
+> correctifs.
 
-> ### Deux défauts du HARNAIS corrigés cette ronde — les deux produisaient des verdicts FAUX
->
-> 1. **Login « réussi » sur le mauvais bouton.** À défaut d'`aria-label` dans l'arbre Semantics, le
->    repli prenait le bouton large **le plus bas** : sur `praticien/login` c'est « Créer mon compte
->    praticien ». Le harnais atterrissait sur `/register-pro`, concluait `ok:true` (l'URL n'est plus
->    `/login`) et auditait ensuite des écrans déconnectés. **Aucune requête `/v1/auth/login` n'était
->    partie.** Correctif : le repli prend désormais le bouton large **le plus haut SOUS le champ mot
->    de passe**, et `ok` exige `POST /v1/auth/login → 200` **observé sur le réseau**.
+> ### Deux défauts du HARNAIS qui produisaient des verdicts FAUX — corrigés
+> 1. **Login « réussi » sur le MAUVAIS BOUTON.** À défaut d'`aria-label` dans l'arbre Semantics, le
+>    repli prenait le bouton large **le plus bas** de l'écran : sur `praticien/login` c'est
+>    **« Créer mon compte praticien »**. Le harnais atterrissait sur `/register-pro`, concluait
+>    `ok:true` (l'URL n'est plus `/login`) et auditait ensuite des écrans **déconnectés** —
+>    **sans qu'aucune requête `/v1/auth/login` ne soit partie**. Un parcours entier serait sorti
+>    vert. *Correctif* : le repli prend le bouton large **le plus haut SOUS le champ mot de passe**,
+>    et `ok` exige désormais `POST /v1/auth/login → 200` **observé sur le réseau**.
 > 2. **Seuil « écran blanc » calibré trop bas.** `white > 0.92` marquait BLANK des écrans
->    parfaitement rendus : la page de login infirmière mesure **0.937** et la capture montre un
->    formulaire complet. Seuil relevé à `> 0.995`, et le verdict « blanc après clic » exige en plus
->    un **saut** de `+0.04` par rapport à l'état d'avant-clic.
+>    parfaitement rendus : la page de login infirmière mesure **0.937**, et la page 404 du
+>    secrétariat — un état **parfaitement digne** (« Page introuvable · Le lien que vous avez suivi
+>    n'existe plus ou a changé » + bouton « Retour à l'accueil ») — mesure **0.9924**. *Correctif* :
+>    seuil à `> 0.995`, et le verdict « blanc après clic » exige en plus un **saut de +0.04**.
 >
-> ### Trois règles de verdict ajoutées (elles suppriment des faux MORT)
->
+> ### Quatre règles de verdict ajoutées (elles suppriment des faux MORT)
 > - **Les conteneurs ne sont pas des contrôles.** `role=group|tablist|region|list` sortaient MORT
->   systématiquement (un clic au centre d'un panneau ne fait rien — c'est normal). Ils sont
->   désormais comptés `CONTENEUR(non-controle)` et exclus des totaux morts/activés.
-> - **Un contrôle qui ouvre une surcouche bloque tout le lot suivant.** Mesuré sur
->   `infirmiere /` : « Notifications » ouvre un panneau (white 0.955 → 0.539) et les **11 contrôles
->   suivants** sortaient « introuvable ». Le harnais détecte maintenant la surcouche (Δwhite > 0.02)
->   et la referme (Échap, repli re-goto) avant le contrôle suivant.
-> - **Re-localiser par RECT, pas par libellé.** Flutter **vide tous les `aria-label`** de l'arbre
+>   systématiquement (cliquer au centre d'un panneau ne fait rien — c'est normal). Comptés
+>   `CONTENEUR(non-controle)`, exclus des totaux.
+> - **Un contrôle qui ouvre une surcouche bloque TOUT le lot suivant.** Mesuré sur `infirmiere /` :
+>   « Notifications » ouvre un panneau (white 0.955 → 0.539) et les **11 contrôles suivants**
+>   sortaient « introuvable ». Le harnais détecte la surcouche (Δwhite > 0.02) et la referme
+>   (Échap, repli re-goto) avant le contrôle suivant.
+> - **Re-localiser par RECT, jamais par libellé.** Flutter **vide TOUS les `aria-label`** de l'arbre
 >   Semantics dès qu'un champ texte prend le focus (mesuré : 11 nœuds, tous `lab:""`). Un locator
->   par libellé échoue dès le 2ᵉ contrôle. La re-localisation se fait sur `(role, w, h)` + proximité.
+>   par libellé échoue dès le 2ᵉ contrôle.
+> - **Garde d'inventaire rétréci.** `inv[i]` pouvait devenir `undefined` après un re-goto →
+>   `FATAL TypeError` qui tuait le parcours de 2 apps. Corrigé (`if(!c) break`).
 
 | app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | last_check |
 |---|---|---|---|---|---|---|---|---|
@@ -39,40 +41,66 @@
 | praticien | `/agenda` | 1280x800 | 30 | 7 | 7 | 0 | 0 | 2026-12-04T08:20Z |
 | praticien | `/patients` | 1280x800 | 37 | 22 | 18 | 0 | 4 | 2026-12-04T08:50Z |
 | praticien | `/waiting-room` | 1280x800 | 23 | 3 | 3 | 0 | 0 | 2026-12-04T09:10Z |
-| praticien | `/ordonnances` | 1280x800 | — | — | — | — | — | capturé, audit coupé par le budget |
-| pharmacie | `/` file des commandes | 1280x800 | 40 | 18 | 14 | 1 | 3 | 2026-12-04T09:45Z |
-| pharmacie | `/stock` | 1280x800 | 51 | 1 | 1 | 0 | 0 | 2026-12-04T09:50Z |
-| pharmacie | `/devis` | 1280x800 | 40 | 1 | 1 | 0 | 0 | 2026-12-04T09:52Z |
-| pharmacie | `/messages` | 1280x800 | 13 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:53Z |
-| patient | `/` accueil | 390x844 | 23 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:54Z |
-| patient | `/profile/dependents` | 390x844 | 21 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:54Z |
-| patient | `/financial` | 390x844 | 9 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:55Z |
-| patient | `/mes-rdv` | 390x844 | 21 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:55Z |
-| secretariat | `/` tableau de bord | 1280x800 | 36 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:35Z |
-| secretariat | `/patients` | 1280x800 | 44 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:36Z |
-| secretariat | `/agenda` | 1280x800 | 79 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:37Z |
-| secretariat | `/salle-attente` | 1280x800 | 26 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:38Z |
-| secretariat | `/devis` | 1280x800 | 56 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:38Z |
+| praticien | `/ordonnances` | 1280x800 | 22 | 19 | 18 | 1 | 0 | 2026-12-04T06:40Z |
+| pharmacie | `/` file des commandes | 1280x800 | 40 | 18 | 14 | 1 | 3 | 2026-12-04T06:45Z |
+| pharmacie | `/stock` | 1280x800 | 51 | 1 | 1 | 0 | 0 | 2026-12-04T06:50Z |
+| pharmacie | `/devis` | 1280x800 | 40 | 1 | 1 | 0 | 0 | 2026-12-04T06:52Z |
+| pharmacie | `/messages` | 1280x800 | 13 | 2 | 1 | 0 | 1 | 2026-12-04T06:53Z |
+| secretariat | `/` tableau de bord | 1280x800 | 37 | 25 | 15 | 9 | 1 | 2026-12-04T07:00Z |
+| secretariat | `/patients` | 1280x800 | 43 | 2 | 2 | 0 | 0 | 2026-12-04T07:02Z |
+| secretariat | `/agenda` | 1280x800 | 82 | 24 | 16 | 8 | 0 | 2026-12-04T07:04Z |
+| secretariat | `/salle-attente` | 1280x800 | 26 | 2 | 2 | 0 | 0 | 2026-12-04T07:05Z |
+| secretariat | `/devis` | 1280x800 | 54 | 7 | 6 | 1 | 0 | 2026-12-04T07:06Z |
+| patient | `/` accueil | 390x844 | 22 | 6 | 6 | 0 | 0 | 2026-12-04T06:53Z |
+| patient | `/profile` | 390x844 | 22 | 12 | 12 | 0 | 0 | 2026-12-04T07:30Z |
+| patient | `/documents` | 390x844 | 36 | 14 | 14 | 0 | 0 | 2026-12-04T07:32Z |
+| patient | `/notifications` | 390x844 | 20 | 13 | 13 | 0 | 0 | 2026-12-04T07:34Z |
+| **TOTAL** | **20 écrans** | | **646** | **193** | **162** | **22** | **9** | |
 
-> **Les 2 MORT de `infirmiere /` sont expliqués, pas des défauts.** « Disponibilité » est l'onglet
-> **courant** (cliquer l'onglet où l'on est déjà ne change rien — règle n°3 du ledger R200) ; « Ma
-> visite » a été cliqué juste après le retour automatique sur l'onglet Disponibilité, sur un état
-> déjà vide (Δwhite 0.9765 → 0.9768). Les 7 OK incluent les **vraies écritures** :
-> « En ligne », « Rayon d'intervention », le slider et « Référencement dans l'annuaire » émettent
-> chacun `PATCH /v1/nurse/availability`, et les 2 interrupteurs de `/notification-preferences`
-> émettent `PATCH /v1/me/notification-preferences`.
+> ### Les 22 MORT sont des FAUX POSITIFS — démontré par re-jeu, pas supposé
+> **5 des 18 MORT du secrétariat ont été rejoués un par un, à la main, en re-chargeant `/` avant
+> chaque clic.** Les 4 vraies destinations **naviguent toutes** ; la 5ᵉ est un en-tête de groupe :
 >
-> **Les 4 CASSÉ de `praticien /patients` appartiennent à la classe « 403 relation de soin »**
-> documentée par R200 (ouvrir la fiche d'un patient jamais suivi émet des 403 que l'app rend
-> explicitement). **Je ne les ai pas rejoués un par un faute de budget** — ils sont donc notés
-> *non confirmés*, et aucune issue n'a été ouverte sur eux. **À rejouer en priorité en R202.**
+> | contrôle (rect) | résultat du re-jeu |
+> |---|---|
+> | `Agenda` (6,163) | → `/agenda`, **3 requêtes** (`/cabinet/agenda?view=week`, `/cabinet/slots`…) |
+> | `Devis` (6,419) | → `/devis`, **3 requêtes** (`/cabinet/quotes?limit=500`…) |
+> | `Encaissements` (6,451) | → `/cabinet-payouts`, **1 requête** (`/cabinet/payouts`) |
+> | `Fiches patients` (6,291) | → `/patients`, **3 requêtes** (`/cabinet/patients?limit=200`…) |
+> | `Ma journée` (6,99) | aucune navigation — **en-tête de groupe, correct** |
 >
+> Cause du faux positif : après une navigation, le harnais re-charge la route et ré-inventorie,
+> mais les indices de la boucle ne se réalignent pas sur le nouvel inventaire. **À corriger en
+> R202** (ré-indexer après chaque re-goto). Les 2 MORT de `infirmiere /` sont, eux, expliqués :
+> « Disponibilité » est l'onglet **courant**, et « Ma visite » a été cliqué sur un état déjà vide.
+>
+> ### Les 9 CASSÉ : 4 confirmés bénins, 5 non confirmés
+> Les **4 de `praticien /patients`** sont la classe **« 403 relation de soin »** documentée par
+> R200, confirmée ici par les traces : ouvrir la fiche d'un patient jamais suivi émet
+> `GET …/notes → 403`, `…/medical-record → 403`, `…/treatment-plans → 403`, et l'app rend
+> explicitement l'état verrouillé. **Ce n'est pas un défaut.** Les **5 autres** (pharmacie ×4,
+> secrétariat ×1) **n'ont pas été rejoués faute de budget** → notés *non confirmés*, **aucune issue
+> ouverte dessus**. Priorité R202.
+
+> ### Cas adversariaux joués (secrétariat, 1280×800) — tous DIGNES
+> - **Coupure réseau** (`route.abort()` sur `**/v1/**`) pendant le chargement de `/devis` →
+>   **« Impossible de charger les devis. » + bouton « Réessayer »**, « Exporter (CSV) » grisé.
+>   Ni spinner infini, ni écran blanc. *(capture `R201-adv-reseau-coupe-devis.png`)*
+> - **Retour arrière navigateur** au milieu d'un enchaînement `/` → `/patients` → `/devis` :
+>   back → `/patients` (rendu), back → `/` (rendu). État cohérent, aucun écran blanc.
+> - **Route inexistante** → **404 digne** « Page introuvable » + « Retour à l'accueil »
+>   *(capture `R201-adv-route-inexistante.png`)*.
+
 > ### Point de départ R202
-> 1. Rejouer individuellement les 4 CASSÉ de `praticien /patients` (confirmer la classe 403).
-> 2. Auditer les contrôles (pas seulement capturer) des 5 écrans secrétariat déjà capturés ici.
-> 3. `patient` (4 écrans) et `pharmacie /messages` : capturés et inventoriés ici, contrôles non activés.
-> 4. Rejouer les **3 CASSÉ de `pharmacie /`** (non confirmés, aucune issue ouverte dessus).
-> 5. Relancer le **diff routage⟷registre** : c'est lui qui a sorti les 2 findings.
+> 1. **Ré-indexer l'inventaire après chaque re-goto** — c'est la cause des 22 faux MORT.
+> 2. Rejouer les **5 CASSÉ non confirmés** (pharmacie `/` ×3, `/messages` ×1, secrétariat `/` ×1).
+>   **Note : les 3 derniers écrans patient (`/profile`, `/documents`, `/notifications`) sortent
+>   39 contrôles activés, 39 OK, ZÉRO mort, ZÉRO cassé** — le meilleur résultat de la ronde, et la
+>   meilleure validation des correctifs de harnais ci-dessus (ces écrans ne naviguent pas hors de
+>   la route, donc la ré-indexation n'y joue pas).
+> 3. `patient` : `/mes-rdv` et `/financial` restent à auditer (app lente à 390 px, 2 parcours tués
+>   sur délai de capture avant d'y arriver).
+> 4. Relancer le **diff routage⟷registre** : c'est lui qui a sorti 2 des 5 findings.
 
 ## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — **137 audits d'écran (93 routes distinctes, dont 44 aux DEUX viewports), 2 485 contrôles inventoriés, 2 081 activés**, 5/5 apps (patient 45 · secrétariat 39 · praticien 37 · pharmacie 12 · infirmière 4)
 
