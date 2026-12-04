@@ -16,7 +16,13 @@ class MockGetNotificationPreferencesUseCase extends Mock
 class MockUpdateNotificationPreferencesUseCase extends Mock
     implements UpdateNotificationPreferencesUseCase {}
 
-const _prefs = NotificationPreferences(
+class MockGetProNotificationPreferencesUseCase extends Mock
+    implements GetProNotificationPreferencesUseCase {}
+
+class MockUpdateProNotificationPreferencesUseCase extends Mock
+    implements UpdateProNotificationPreferencesUseCase {}
+
+const _legacyPrefs = NotificationPreferences(
   pushEnabled: true,
   emailEnabled: true,
   smsEnabled: true,
@@ -27,22 +33,53 @@ const _prefs = NotificationPreferences(
   prevention: false,
 );
 
+const _proPrefs = ProNotificationPreferences(
+  inappRdv: true,
+  inappMessagerie: false,
+  inappDevis: false,
+  inappStock: false,
+  inappLabo: false,
+  inappVisites: false,
+  emailRdv: false,
+  emailMessagerie: false,
+  emailDevis: false,
+  pushRdv: true,
+  pushMessagerie: false,
+  pushDevis: false,
+  pushStock: false,
+  pushLabo: false,
+  pushVisites: false,
+);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(const NotificationPreferences.allEnabled());
+    registerFallbackValue(const ProNotificationPreferences.defaults());
   });
 
   late MockGetNotificationPreferencesUseCase mockGet;
   late MockUpdateNotificationPreferencesUseCase mockUpdate;
+  late MockGetProNotificationPreferencesUseCase mockGetPro;
+  late MockUpdateProNotificationPreferencesUseCase mockUpdatePro;
 
   setUp(() {
     mockGet = MockGetNotificationPreferencesUseCase();
     mockUpdate = MockUpdateNotificationPreferencesUseCase();
-    when(() => mockGet()).thenAnswer((_) async => const Right(_prefs));
+    mockGetPro = MockGetProNotificationPreferencesUseCase();
+    mockUpdatePro = MockUpdateProNotificationPreferencesUseCase();
+    when(() => mockGet()).thenAnswer((_) async => const Right(_legacyPrefs));
     when(() => mockUpdate(any())).thenAnswer((_) async => const Right(null));
+    when(() => mockGetPro()).thenAnswer((_) async => const Right(_proPrefs));
+    when(() => mockUpdatePro(any()))
+        .thenAnswer((inv) async => Right(inv.positionalArguments.first));
 
     GetIt.instance.registerFactory<NotificationPrefsCubit>(
-      () => NotificationPrefsCubit(get: mockGet, update: mockUpdate),
+      () => NotificationPrefsCubit(
+        get: mockGet,
+        update: mockUpdate,
+        getPro: mockGetPro,
+        updatePro: mockUpdatePro,
+      ),
     );
   });
 
@@ -194,32 +231,82 @@ void main() {
 
   testWidgets(
       'les bascules "Mes soins" et "Devis et paiements" reflètent et '
-      'sauvegardent leur champ NotificationPreferences dédié',
-      (tester) async {
+      'sauvegardent la catégorie réelle de `/v1/me/notification-preferences` '
+      '(#8890)', (tester) async {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
+    // "Nouveaux documents" commande désormais la catégorie `labo`, la seule
+    // porte réelle qui s'en approche (comptes-rendus/travaux de labo).
     await scrollTo(tester, find.byKey(const Key('notif_documents')));
     await tester.tap(find.byKey(const Key('notif_documents')));
     await tester.pumpAndSettle();
-    var updated =
-        verify(() => mockUpdate.call(captureAny())).captured.last
-            as NotificationPreferences;
-    expect(updated.documents, isFalse);
+    var updated = verify(() => mockUpdatePro.call(captureAny())).captured.last
+        as ProNotificationPreferences;
+    expect(updated.inappLabo, isTrue);
+    expect(updated.pushLabo, isTrue);
 
     await scrollTo(tester, find.byKey(const Key('notif_messages')));
     await tester.tap(find.byKey(const Key('notif_messages')));
     await tester.pumpAndSettle();
-    updated = verify(() => mockUpdate.call(captureAny())).captured.last
-        as NotificationPreferences;
-    expect(updated.messages, isTrue);
+    updated = verify(() => mockUpdatePro.call(captureAny())).captured.last
+        as ProNotificationPreferences;
+    expect(updated.inappMessagerie, isTrue);
+    expect(updated.pushMessagerie, isTrue);
+    expect(updated.emailMessagerie, isTrue);
 
+    // "Rappel de paiement" commande la catégorie `devis` (aucune catégorie
+    // "paiement" dédiée n'existe côté API ; `quote_relance` est la relance
+    // de paiement d'un devis).
     await scrollTo(tester, find.byKey(const Key('notif_payments')));
     await tester.tap(find.byKey(const Key('notif_payments')));
     await tester.pumpAndSettle();
-    updated = verify(() => mockUpdate.call(captureAny())).captured.last
-        as NotificationPreferences;
-    expect(updated.payments, isTrue);
+    updated = verify(() => mockUpdatePro.call(captureAny())).captured.last
+        as ProNotificationPreferences;
+    expect(updated.inappDevis, isTrue);
+    expect(updated.pushDevis, isTrue);
+    expect(updated.emailDevis, isTrue);
+  });
+
+  testWidgets(
+      'les catégories reçues par le patient (stock, devis, visites) sont '
+      'désormais atteignables et sauvegardent via `/v1/me/notification-preferences` '
+      '(#8890)', (tester) async {
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    await scrollTo(tester, find.byKey(const Key('notif_pharmacy_order')));
+    var toggle =
+        tester.widget<NubiaToggle>(find.byKey(const Key('notif_pharmacy_order')));
+    expect(toggle.onChanged, isNotNull);
+    await tester.tap(find.byKey(const Key('notif_pharmacy_order')));
+    await tester.pumpAndSettle();
+    var updated = verify(() => mockUpdatePro.call(captureAny())).captured.last
+        as ProNotificationPreferences;
+    expect(updated.inappStock, isTrue);
+    expect(updated.pushStock, isTrue);
+
+    await scrollTo(tester, find.byKey(const Key('notif_home_care')));
+    toggle =
+        tester.widget<NubiaToggle>(find.byKey(const Key('notif_home_care')));
+    expect(toggle.onChanged, isNotNull);
+    await tester.tap(find.byKey(const Key('notif_home_care')));
+    await tester.pumpAndSettle();
+    updated = verify(() => mockUpdatePro.call(captureAny())).captured.last
+        as ProNotificationPreferences;
+    expect(updated.inappVisites, isTrue);
+    expect(updated.pushVisites, isTrue);
+
+    await scrollTo(tester, find.byKey(const Key('notif_quote')));
+    toggle = tester.widget<NubiaToggle>(find.byKey(const Key('notif_quote')));
+    expect(toggle.onChanged, isNotNull);
+    await tester.tap(find.byKey(const Key('notif_quote')));
+    await tester.pumpAndSettle();
+    updated = verify(() => mockUpdatePro.call(captureAny())).captured.last
+        as ProNotificationPreferences;
+    expect(updated.inappDevis, isTrue);
+    expect(updated.pushDevis, isTrue);
+    expect(updated.emailDevis, isTrue);
   });
 
   testWidgets(
@@ -268,41 +355,7 @@ void main() {
     }
 
     verifyNever(() => mockUpdate.call(any()));
-  });
-
-  testWidgets(
-      'les familles déjà envoyées en production mais sans réglage API '
-      '(devis, commande pharmacie, soins à domicile) sont verrouillées '
-      'activées avec le badge "Toujours activé", pas "Bientôt disponible"',
-      (tester) async {
-    await tester.pumpWidget(wrap());
-    await tester.pumpAndSettle();
-
-    for (final entry in const {
-      'notif_pharmacy_order': 'notif_pharmacy_order_locked_badge',
-      'notif_home_care': 'notif_home_care_locked_badge',
-      'notif_quote': 'notif_quote_locked_badge',
-    }.entries) {
-      final finder = find.byKey(Key(entry.key));
-      await scrollTo(tester, finder);
-      expect(finder, findsOneWidget, reason: entry.key);
-      final toggle = tester.widget<NubiaToggle>(finder);
-      expect(toggle.value, isTrue, reason: entry.key);
-      expect(toggle.onChanged, isNull, reason: entry.key);
-
-      final badgeFinder = find.byKey(Key(entry.value));
-      expect(badgeFinder, findsOneWidget, reason: entry.key);
-      expect(
-        find.descendant(
-          of: badgeFinder,
-          matching: find.text('Toujours activé'),
-        ),
-        findsOneWidget,
-        reason: entry.key,
-      );
-    }
-
-    verifyNever(() => mockUpdate.call(any()));
+    verifyNever(() => mockUpdatePro.call(any()));
   });
 
   testWidgets(
@@ -315,13 +368,13 @@ void main() {
     await tester.tap(find.byKey(const Key('notif_documents')));
     await tester.pumpAndSettle();
 
-    final saved = verify(() => mockUpdate.call(captureAny())).captured.last
-        as NotificationPreferences;
-    expect(saved.documents, isFalse);
+    final saved = verify(() => mockUpdatePro.call(captureAny())).captured.last
+        as ProNotificationPreferences;
+    expect(saved.inappLabo, isTrue);
 
     // Simule le serveur ayant persisté le PATCH : le prochain GET renvoie
-    // désormais `documents: false` au lieu du `_prefs` initial (true).
-    when(() => mockGet()).thenAnswer((_) async => Right(saved));
+    // désormais `inappLabo: true` au lieu du `_proPrefs` initial (false).
+    when(() => mockGetPro()).thenAnswer((_) async => Right(saved));
 
     final cubit = tester
         .element(find.byKey(const Key('notif_prefs_list')))
@@ -332,6 +385,6 @@ void main() {
     final toggleFinder = find.byKey(const Key('notif_documents'));
     await scrollTo(tester, toggleFinder);
     final toggle = tester.widget<NubiaToggle>(toggleFinder);
-    expect(toggle.value, isFalse);
+    expect(toggle.value, isTrue);
   });
 }

@@ -46,6 +46,12 @@ class _MockGetPrefs extends Mock implements GetNotificationPreferencesUseCase {}
 class _MockUpdatePrefs extends Mock
     implements UpdateNotificationPreferencesUseCase {}
 
+class _MockGetProPrefs extends Mock
+    implements GetProNotificationPreferencesUseCase {}
+
+class _MockUpdateProPrefs extends Mock
+    implements UpdateProNotificationPreferencesUseCase {}
+
 const _dep = Dependent(
   id: 'd1',
   firstName: 'Léo',
@@ -99,12 +105,15 @@ const _consent = Consent(purpose: 'marketing', granted: false);
 
 const _prefs = NotificationPreferences.allEnabled();
 
+const _proPrefs = ProNotificationPreferences.defaults();
+
 void main() {
   setUpAll(() {
     registerFallbackValue(DependentRelationship.enfant);
     registerFallbackValue(AccessRequestChannel.email);
     registerFallbackValue(const <AccessRight>{});
     registerFallbackValue(const NotificationPreferences.allEnabled());
+    registerFallbackValue(const ProNotificationPreferences.defaults());
   });
 
   group('DependentsCubit', () {
@@ -459,26 +468,60 @@ void main() {
   group('NotificationPrefsCubit', () {
     late _MockGetPrefs get;
     late _MockUpdatePrefs update;
+    late _MockGetProPrefs getPro;
+    late _MockUpdateProPrefs updatePro;
 
     setUp(() {
       get = _MockGetPrefs();
       update = _MockUpdatePrefs();
+      getPro = _MockGetProPrefs();
+      updatePro = _MockUpdateProPrefs();
     });
 
     blocTest<NotificationPrefsCubit, NotificationPrefsState>(
       'save échoue → rollback vers les préférences précédentes',
       build: () {
+        when(() => updatePro(any())).thenAnswer((_) async =>
+            const Left(ServerFailure(message: 'boom', statusCode: 500)));
+        return NotificationPrefsCubit(
+          get: get,
+          update: update,
+          getPro: getPro,
+          updatePro: updatePro,
+        );
+      },
+      seed: () => NotificationPrefsLoaded(_prefs, _proPrefs),
+      act: (c) => c.save(_proPrefs.copyWith(inappStock: false)),
+      expect: () => [
+        NotificationPrefsLoaded(
+          _prefs,
+          _proPrefs.copyWith(inappStock: false),
+          saving: true,
+        ),
+        const NotificationPrefsError('boom'),
+        NotificationPrefsLoaded(_prefs, _proPrefs),
+      ],
+    );
+
+    blocTest<NotificationPrefsCubit, NotificationPrefsState>(
+      'saveLegacy échoue → rollback vers le canal RDV précédent',
+      build: () {
         when(() => update(any())).thenAnswer((_) async =>
             const Left(ServerFailure(message: 'boom', statusCode: 500)));
-        return NotificationPrefsCubit(get: get, update: update);
+        return NotificationPrefsCubit(
+          get: get,
+          update: update,
+          getPro: getPro,
+          updatePro: updatePro,
+        );
       },
-      seed: () => const NotificationPrefsLoaded(_prefs),
-      act: (c) => c.save(_prefs.copyWith(pushEnabled: false)),
+      seed: () => NotificationPrefsLoaded(_prefs, _proPrefs),
+      act: (c) => c.saveLegacy(_prefs.copyWith(pushEnabled: false)),
       expect: () => [
-        NotificationPrefsLoaded(_prefs.copyWith(pushEnabled: false),
+        NotificationPrefsLoaded(_prefs.copyWith(pushEnabled: false), _proPrefs,
             saving: true),
         const NotificationPrefsError('boom'),
-        const NotificationPrefsLoaded(_prefs),
+        NotificationPrefsLoaded(_prefs, _proPrefs),
       ],
     );
   });
