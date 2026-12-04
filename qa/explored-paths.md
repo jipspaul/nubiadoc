@@ -1,3 +1,149 @@
+## Ronde R203 — 2026-12-04 (18:00–21:0x UTC) — **14 findings** (#8870 **P1**, #8871 P2, #8873 P2, #8874 **P1**, #8876 **P1**, #8877 **P1**, #8878 P2, #8879 P2, #8881 **P1**, #8882 P2, #8883 P2, #8884 P2, #8886 P2, #8887 **P1**) — **4 corrigés, mergés, déployés ET re-vérifiés en live dans la ronde même** (#8870, #8874, #8877, #8879) — **5/5 apps parcourues**, **12 écrans comparés à leur maquette**, **12/12 lignes cross-app**, **0 doublon skippé**
+
+> **Étape 1bis (diff-driven) — trois merges depuis le registre R202 (`33e3b0f0`), les trois re-testés de droit :**
+> - `3acf59aee` — #8861, plancher de hauteur des cartes RDV (`app_secretariat/features/agenda/agenda_page.dart`)
+>   → **corrigé sur le symptôme, régression sur le flanc : #8870**.
+> - `069bf29a0` — #8863, focus du composeur après « Épingler » (`app_practicien/features/cabinet_team_messages/`)
+>   → **correctif déployé mais SANS EFFET : #8874** (et, en creusant le même écran, **#8876**).
+> - `c9a38dd94` — #8862, colonne Patient vide (`nubia_data/.../pharmacy_order_dto.dart`)
+>   → **CLEAN**, vérifié jusqu'au cas limite (ci-dessous).
+
+> ### La leçon de la ronde : un correctif se vérifie sur le VOISIN, pas seulement sur le symptôme
+> Les deux P1 du diff-driven racontent la même histoire sous deux formes.
+>
+> **#8870 — #8861 a échangé un rognage contre un autre.** Le plancher de 28 px est bien appliqué (mesuré :
+> toutes les cartes de l'agenda font désormais `h=28`, contre `9 / 15 / 16 / 19 px` à la clôture de R202).
+> Mais la hauteur plancherée est retournée **par `_agendaBlockGeometry`**, donc consommée aussi par
+> `_LaneItem.height` → `_layoutLanes`, qui s'en sert comme **borne d'occupation temporelle**. Trois RDV
+> **disjoints** du même praticien (08:00→08:10, 08:12→08:22, 08:35→08:45, vérifiés sur
+> `GET /v1/cabinet/appointments?from_date=2026-12-04`) deviennent une grappe de 3 couloirs : **39 px** de
+> large à 1280 (« P… », « Q… »), **8 px** à 390 (zéro caractère). La géométrie colle au pixel près —
+> tops attendus `0 / 11,2 / 32,67`, observés `y=344 / 355 / 377`. Le commentaire du correctif annonçait
+> pourtant l'intention juste : « *un RDV plus court reste dessiné à sa hauteur réelle pour le `top`* » —
+> seul le `top` a été préservé, pas la hauteur **de layout**. (Complément vérifié et commenté sur le
+> ticket : les cartes étroites restent **cliquables**, le défaut est de lisibilité, pas d'atteignabilité.)
+>
+> **#8874 — #8863 a copié la ligne, pas le cycle de vie.** Le correctif ajoute bien
+> `_composerFocusNode.requestFocus()` après `onTogglePin()`, à l'identique de « Mentionner » (#6995).
+> Sauf que « Mentionner » ne touche que le `TextEditingController` (aucun rebuild), tandis que
+> « Épingler » appelle `_togglePinNext` = **`setState` sur l'État ancêtre** : le `requestFocus` est émis
+> *avant* la reconstruction qu'il déclenche, et celle-ci ré-attache l'hôte d'édition DOM en emportant le
+> focus. Mesuré en live, build déployé à 15:35:55 (postérieur au merge de 15:30) : `[1]` frappe « AVANT »
+> → `value:"AVANT", focused:true` ; `[2]` clic « Épingler » → `activeElement = FLUTTER-VIEW` ; `[3]` frappe
+> « APRES » → `value` reste `"AVANT"`. Témoin « Mentionner » dans la même session : `"AVANT@MENT"`, `focused:true`.
+> Le liseré de focus, lui, reste peint — la perte est **invisible**.
+
+> ### La boucle s'est refermée dans la ronde : 4 findings corrigés, déployés et re-vérifiés
+> Entre le dépôt des tickets et la clôture, **quatre** correctifs ont été mergés **et déployés**, et je les
+> ai re-mesurés en live avant de conclure — pas sur le symptôme raconté, mais avec la **même sonde** qui
+> avait produit le finding :
+>
+> | finding | merge | déploiement | re-mesure à la clôture |
+> |---|---|---|---|
+> | **#8870** couloirs de l'agenda | `07d259eea` 18:25 | secrétariat 19:55:48 | largeurs `{61:10, 128:33}`, **0 carte sous 50 px** (avant : 3 à 39 px) |
+> | **#8874** focus « Épingler » | `12d3b0454` 18:48 | praticien 19:54:53 | `"AV2"` → clic → frappe → **`"AV2AP2"`, `focused:true`** (avant : la frappe était perdue) |
+> | **#8877** actions sur dossier inaccessible | `fe53d6e02` 19:09 | praticien 19:54:53 | les **trois** actions à `disabled=true` (avant : 2 sur 3 actives) |
+> | **#8879** `ListRow.trailing` | `07e06520f` 19:49 | patient 19:53:50 | « **Reste à charge** » entier à 390 px **avec le même montant à 8 chiffres** |
+>
+> Le correctif de #8870 est exactement celui que la root cause appelait — `_AgendaBlockGeometry` expose
+> désormais une `rawHeight` à côté de la `height` plancherée, et c'est elle que `_layoutLanes` consomme,
+> avec 88 lignes de test en renfort. **Leçon d'outillage** : la première re-mesure a affiché
+> « REPRODUIT : false » sur les deux P1 — il a fallu lire `last-modified` des fronts et `git log` pour
+> comprendre que ce n'était pas une erreur de sonde mais **la preuve que ça marche**. Une re-vérification
+> qui dit « plus reproductible » doit toujours être recoupée avec l'horodatage du build servi.
+
+> ### La découverte de la ronde : la garde manquante de « Appeler le suivant » (#8881)
+> Trouvée en jouant la **concurrence séquentielle** là où le code ne protège que la concurrence
+> simultanée. `call_next_patient` (`scheduling.rs:430-477`) sélectionne le prochain `checked_in` avec
+> `FOR UPDATE SKIP LOCKED` — ce qui empêche deux clics *simultanés* d'appeler le même patient — mais
+> **ne regarde jamais** si le praticien a déjà un RDV `in_progress`. Trois appels d'affilée mettent donc
+> les trois patients de la file en `in_consultation` : les trois reçoivent « C'est votre tour » en 12 s,
+> les trois perdent `position` et `est_wait_min`, et le praticien lit sur son propre écran
+> « **Personne à appeler — 3 patients en consultation** » / « **0 patient en attente** » /
+> « Attente la plus longue **0 min** ». Sortie de flux vérifiée : les trois consultations se clôturent
+> normalement, la salle repasse à 0 — l'état est **faux**, pas bloqué.
+>
+> Le reste de la batterie de concurrence est **propre** : 5 × `confirm`, 5 × `cancel`, 5 × `sign`
+> d'ordonnance et 5 × `order` simultanés rendent tous `1 × 200/201 + 4 × 409`, avec exactement un
+> document, une commande et une annulation en base (#8812 confirmé corrigé).
+
+> ### Ce qu'on a cru trouver et qui était faux — vérifié avant de rapporter
+> - **« Le compteur `to_sign_count` du tableau de bord patient est 7× trop bas »** : faux. La liste
+>   `/v1/billing/quotes` pagine par **curseur** et ignore `offset`, si bien qu'une boucle `offset`
+>   relit 41 fois la page 1 (4 100 devis / 1 886 `sent` fantômes). Parcours correct par curseur :
+>   **688 devis, 254 `sent`** — exactement le `to_sign_count: 254` servi. Le compteur est juste ;
+>   c'est la pagination qui ment → **#8882**.
+> - **« Le reste à charge de 86 M€ est une donnée fausse »** : faux. Somme des devis signés
+>   86 077 883,97 € − 28 856,03 € de paiements = **86 049 027,94 €**, soit exactement le
+>   `to_pay_amount_cents` servi. L'absurdité vient de trois devis de QA antérieurs valant
+>   `2^32−2`, `2^31` et `2^31−1` cents. Les gardes actuelles tiennent : ligne > 100 000 000 → **422**,
+>   `i32::MAX` → 422, `i64::MAX` → 422, 201 lignes → 422, et un devis de 200 lignes au plafond rend
+>   un total **exact** de 20 000 000 000 cents sans débordement.
+> - **« Les compteurs de l'agenda secrétariat sont faux »** : faux. Capture et requête au même instant
+>   (19:36:18 / 19:36:33) : écran « **72 RDV · 20 à confirmer** », API 103 RDV dont 31 `cancelled`
+>   → **72** non annulés et **20** `requested`. Exact.
+> - **« Les notifications de visite infirmière sont toutes identiques »** : faux. Le titre serveur est
+>   bien générique, mais le front dérive un sous-titre distinct par `data.status`
+>   (`notification_dto.dart:98-107`), et les événements terminaux ont leur propre titre
+>   (« Aucune infirmière disponible actuellement »).
+
+> ### Balayage de routage — 905 appels, 0 × 5xx
+> Les **375 routes** déclarées dans `api/src/routes/*.rs` extraites, les **181 sans paramètre de chemin**
+> appelées avec le jeton des **5** rôles : **223 × 200, 280 × 403, 255 × 405, 131 × 401, 11 × 400,
+> 5 × 422 — et 0 × 5xx, 0 × 429**. Les 11 × 400 et 5 × 422 vérifiés un par un : tous légitimes
+> (paramètre obligatoire manquant). Exemple contrôlé : `/v1/account/medical-questionnaire` rend 400 sans
+> `cabinet_id` (`medical_questionnaire.rs:315-318`) et **200** avec — et **404** sur le `cabinet_id`
+> d'un autre tenant.
+
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| **1bis** agenda secrétariat après #8861 | 2026-12-04T18:12Z | bug | **#8870** — plancher appliqué (toutes cartes `h=28` ✔) mais injecté dans la détection d'occupation : 3 RDV disjoints → 3 couloirs de **39 px** (1280) / **8 px** (390). Témoin : la colonne JEU 3 voisine, un seul RDV, rend `w=128` parfaitement lisible |
+| **1bis** « Épingler » du composeur praticien après #8863 | 2026-12-04T18:33Z | bug | **#8874** — correctif déployé (build 15:35:55 > merge 15:30) et sans effet. Séquence décisive + témoin « Mentionner » ci-dessus |
+| **1bis** colonne Patient de la file pharmacie après #8862 | 2026-12-04T19:31Z | OK | `_blankToNull` en place. Sur 200 commandes servies, **2 ont encore `patient_display_name: ""`** côté API (`CMD-0820`, `CMD-0819`, inchangé depuis R202 — le correctif est **front**) et **les deux rendent bien le repli « Patient »** à l'écran, vérifié sur le détail de chacune ET dans la file via la recherche « CMD-0820 ». Aucune cellule Patient vide |
+| X1 praticien crée + signe une ordonnance → visible patient | 2026-12-04T18:13Z | OK | `POST /cabinet/prescriptions` → **201** ; re-GET persiste en `draft` ; **le brouillon n'apparaît PAS** dans `/account/prescriptions` ✔ ; `sign` → `signed` + `signed_at` + `document_id` ; **apparaît** côté patient avec ses items ✔. Validations : items vide / label vide / posology vide / duration vide → **422** ×4 ; 200 items → 201 (plafond `MAX_PRESCRIPTION_ITEMS`), 500 et 2 000 → **422** ; patient hors cabinet → **404** |
+| X2 patient commande chez une pharmacie | 2026-12-04T18:13Z | OK | `POST /account/prescriptions/:id/order` → **201** (`CMD-0824`) ; commande d'un **brouillon** → **409 `invalid_status`** ; double commande → **409 `already_ordered`** ; reçue par la bonne officine ; commande d'une **autre** pharmacie → **404** en lecture **et** sur `accept` ; `select-pharmacy-context` sur une officine dont on n'est pas membre → **403 `no_membership`** |
+| X3 pharmacie accept→ready→picked_up, suivi patient | 2026-12-04T18:14Z | OK | `ready` avant préparation → **409 `items_not_prepared {prepared:0,total:1}`** ; après `prepared` → `ready` ; jeton de retrait `200` (`N1WQ-6HNG`) ; scan avec un **mauvais `expected_order_id`** → **409 `pickup_order_mismatch`** sans écriture ; scan correct → `picked_up` ; re-scan → **409 `invalid_status`**. **Timeline patient prouvée à l'écran** (cf. `design-v2.md`) |
+| X4 patient prend un RDV → secrétariat voit, confirme → patient voit « confirmé » | 2026-12-04T18:23Z | OK | `POST /appointments` **201** (`requested`) ; vu à `GET /cabinet/appointments?date=` ✔ ; **double booking du même créneau → 409 `slot_taken`** ; `confirm` → `confirmed` des deux côtés ; 5 × `confirm` simultanés → **1 × 200 + 4 × 409** |
+| X5 check-in → salle d'attente → call-next → start → complete | 2026-12-04T19:1xZ | bug | **#8881** — l'ordre FIFO est respecté (`checkin_at ASC`) et la **sortie de flux est propre** (start → `/cabinet/consultations/:id/complete` → `200`, salle à 0), mais **trois `call-next` d'affilée mettent trois patients du même praticien en `in_consultation`**. Détail : `checkin` hors fenêtre → **409 `too_early`** ; `/cabinet/appointments/:id/complete` **n'existe pas** (404) — la clôture passe par la consultation |
+| X6 praticien devis → secrétariat → patient signe | 2026-12-04T18:31Z | OK | `POST /cabinet/quotes` **201** ; `send` → `sent` ; vu au suivi devis secrétariat ✔ ; `GET /billing/quotes/:id` côté patient ✔ ; `sign` → `signed` ; **les 3 rôles voient `signed` avec le même `signed_at`** ; re-`send` → **409** ; re-`sign` **idempotent** ; montant négatif → **422** ; devis d'un autre → **404** ; pharmacie sur `/cabinet/quotes` → **403**. Dépôt : `deposit_pct:30` → `deposit_amount_cents: 19500` côté patient |
+| X7 secrétariat demande de stock → pharmacie accept/fulfill → retour cabinet | 2026-12-04T18:38Z | OK | `POST /cabinet/stock-requests` **201** ; reçue côté officine en `sent` ✔ ; `accept` (note) → `fulfill` ; **le cabinet voit `fulfilled` + la `response_note`** ✔ ; re-`accept`, `reject` et `cancel` après `fulfill` → **409** ×3 ; uuid hors tenant → **404** |
+| X8 patient écrit au cabinet → secrétariat lit ; pharmacie ne voit rien | 2026-12-04T18:36Z | OK | `POST /conversations/:id/messages` **201** ; le secrétariat voit le fil **et** le `last_message_preview` ✔ ; la file pharmacie **ne contient pas** ce fil ✔ ; accès croisés : pharma → `/cabinet/conversations/:id/messages` **403**, → `/pharmacy/conversations/:id/messages` **404**, infirmière → **403** |
+| X9 pharmacie envoie un devis → patient accepte → la pharmacie voit la décision | 2026-12-04T18:43Z | OK | `POST /pharmacy/quotes` ancré sur une commande active **201** (`DEV-P-0311`, `total_cents: 2500` = 2 × 1 250 ✔) ; `send` → `sent` ; vu côté patient ✔ ; `accept` → la pharmacie lit **`accepted`** ✔ ; `refuse` après `accept` → **409** ; `remind` sur un devis accepté → **409** ; prix unitaire négatif → **422** |
+| X10 patient demande une visite → infirmière accept → en-route → arrived → done | 2026-12-04T19:0xZ | OK | **joué DEUX FOIS, dont une entièrement dans l'UI.** Estimation `POST /account/visit-requests/estimate` = **5 800 ¢** (2 500 + 1 800 + 1 500) et **le même montant est appliqué à la création** ✔. Côté émetteur, le formulaire patient `/home-care/new` rend les 6 actes de `ALLOWED_ACTS`, « Obtenir un devis » → « **Prix estimé : 40,00 €** » (= 2 500 + 1 500, exact) et « Confirmer la demande » reste **désactivée** tant que le formulaire est incomplet. Côté infirmière, l'offre arrive avec « Marc D. · **45,00 €** · Prise de sang · Lyon 69003 », puis **Accepter → Je pars → Je suis arrivé·e → Visite terminée** enchaînés à l'écran, 0 requête ≥ 400 ; le patient voit les 4 horodatages et le nom de l'infirmière. Gardes : sur une visite `done`, les 4 transitions → **409**, `decline` → **404**, `cancel` → **409** |
+| X11 infirmière hors ligne → plus d'offre ; retour en ligne → ré-attribution | 2026-12-04T18:16Z | OK | `PATCH /nurse/availability {is_online:false}` → une demande créée ensuite reste **`requested`, `offered_at:null`**, `GET /nurse/offers` = 0 ✔. **Retour en ligne → la demande est re-offerte** — pas de cul-de-sac. *Nuance : l'infirmière reste listée par `/v1/search/nurses` avec `is_online:false` — c'est le contrat documenté (`directory.rs:28`, `online_only` est opt-in), vérifié : `?online_only=true` la retire bien.* **Annulation après acceptation** : le patient annule → `cancelled`, l'infirmière ne peut plus avancer (**409**), sa visite active retombe à `null`. **Decline de la dernière offre** → `expired` (#5730, documenté) et l'offre disparaît de la file |
+| X12 confirmation / annulation cabinet → notification patient | 2026-12-04T19:29Z | OK | après `confirm` : `{kind:"appointment_confirmed", title:"Rendez-vous confirmé", deep_link:"/mes-rdv?id=…"}` ; après **annulation par le cabinet** : `{kind:"appointment_cancelled", title:"Rendez-vous annulé"}` et le patient lit `cancelled` ; `POST /notifications/:id/read` → `is_read:true` **persisté** ; le compteur de non-lus suit |
+| **cloisonnement — séparation des `kind` de jeton** | 2026-12-04T19:2xZ | OK | matrice complète : patient/pro/nurse → `/pharmacy/orders` **403** ×3 ; pharma/nurse → `/cabinet/appointments` **403** ×2 ; **pharma ET pro NON scopé → `/nurse/offers` 403** (l'exigence `select_nurse_context.rs` tient) ; patient → `/nurse/offers` **403**. Batterie de négatifs cross-app (18 appels) : ordonnance, commande, devis, demande de stock, conversation et visite à domicile — **aucun rôle tiers n'obtient 200**. Anonyme → **401** sur 5 routes ; **jeton forgé** (signature invalide) → **401** |
+| **cloisonnement clinique secrétariat** | 2026-12-04T19:2xZ | OK | `medical-record`, `dental-chart`, `consultations?patient_id=`, `/cabinet/prescriptions/:id`, `/cabinet/consultations/:id/acts` → **403** pour le secrétariat ; le praticien les lit en **200**. **Cloisonnement au niveau du CHAMP** : le MÊME endpoint `/cabinet/patients/:id` sert `medical_record` et `notes` au praticien et **les retire** pour le secrétariat (clés comparées une à une) |
+| **garde « relation de soin » §14 — lectures ET écritures** | 2026-12-04T18:46Z | bug (UI) | sur un patient non suivi : `medical-record` / `prescriptions` / `treatment-plans` / `notes` → **403** ×4, **`POST /cabinet/prescriptions` → 403** et **`POST /cabinet/quotes` → 403** (#8860 confirmé corrigé). **Mais l'UI offre quand même les deux actions → #8877** |
+| B1 paiements / devis / dépôt | 2026-12-04T19:18Z | OK | `POST /payments/intent` sans `Idempotency-Key` → **400 `missing_idempotency_key`** ; avec clé → **201** ; **même clé + même corps → même `payment_id`** ; **même clé + corps différent → 409 `idempotency_key_conflict`** (#3547) ; devis d'un autre → **404** ; `kind`/`method` hors énum et montant ≤ 0 → **422**. Intégrité arithmétique : devis de **200 lignes au plafond** → total exact `20 000 000 000` cents, aucun débordement ; ligne > plafond, `i32::MAX`, `i64::MAX`, 201 lignes → **422** |
+| B3 documents / coffre-fort | 2026-12-04T19:0xZ | bug (UI) | upload multipart **201** sur 6 catégories ; **faux PDF** (bon MIME déclaré, mauvais nombre magique) → **422** (#7302 ✔) ; MIME hors allowlist → 422 ; catégorie inconnue → 422 ; `?category=` hors énum en lecture → **400** (#8635 ✔) ; `download` **200** patient / **403** praticien / **401** pharma et infirmière ; document inexistant → **404**. **Mais la nomenclature front ne couvre que 10 des 14 catégories serveur → #8883** |
+| B4 consultations + actes + clôture | 2026-12-04T19:0xZ | OK | `/cabinet/consultations` est en **lecture seule** (POST → 405) ; une consultation naît de `/cabinet/appointments/:id/start`. Ajout d'acte CCAM **201** ; **avertissement de sous-cotation** rendu (`"Montant saisi (1.00 €) significativement inférieur au tarif de référence (28.64 €) pour l'acte HBGD036"`, #4162) sans bloquer ; montant négatif → **422** ; suppression d'acte → **204** ; `complete` → `{invoice_id, next_step:"sign_quote"}` et **verrouille** : ajout d'acte et note après clôture → **409** ×2 ; secrétariat sur les actes → **403** |
+| B5 stock + stérilisation | 2026-12-04T19:0xZ | OK | `/cabinet/stock-items`, `/cabinet/stock-locations` **200**. **#8848 re-prouvé sous 5 variantes** : `Échec`, `echec`, `ÉCHEC`, `échec`, `Echec` + `status=conforme` → **422** ×5 ; `virage complet` + `conforme` → **201** ; témoin `Échec` + `non_conforme` → **201** |
+| B6 dépendants + couverture | 2026-12-04T18:40Z | OK | `relationship` manquant → **422** ; `conjoint`/`parent`/`autre` → **422 `adult_requires_consent`** (§07 §4.6) ; `GET /account/coverage` rend le NSS **masqué** (`1 79 03 …67`) ✔ |
+| B7 annuaire + filtres réellement appliqués | 2026-12-04T18:44Z | OK | 11 filtres testés, **0 violation** : `pmr=true/false`, `accepts_new_patients`, `teleconsult=true/false`, `sector=1/2`, `city=Lyon`/`Reykjavik`, `tiers_payant`. `specialty=<nom>` → **400** (le paramètre est un UUID) et `specialty=<uuid>` → 5 résultats tous « Implantologie » ; l'alias `specialty_id` (#8184) rend le même compte. **Propagation cross-surface** : `PATCH /cabinet/provider {bio}` (praticien) → **403 pour le secrétariat**, 200 pour le praticien, et la bio apparaît dans `/providers/:id` **et sur la fiche SSR publique** `/dr-hugo-marin` |
+| B8 notifications + devices + consentements | 2026-12-04T19:0xZ | OK | `POST /notifications/:id/read` → `is_read:true` persisté ; `?unread_only=true` → 2 éléments tous non lus, `page.total=2` ✔ ; `?type=appointment` → `page.total=2405` ; `?type=zzz` → **400** (#8724 ✔). `POST /devices` **201** avec `fcm_token`, `platform` inconnue → **422**. Consentements : `PUT /account/consents/:purpose` persiste, purpose inconnu → **422**, et le consentement **socle** (`data_processing`) **ne peut pas être retiré** → **409** |
+| B9 avis + messagerie | 2026-12-04T18:56Z | OK | `POST /reviews` sans `Idempotency-Key` → **400** ; avec clé → **201** (`status:"pending"`, modération) ; **même clé → même `review_id`** ; clé différente sur le même RDV → **409 `review_already_exists`** ; RDV non honoré → **422 `appointment_not_honored`** ; `rating` 0 et 6 → **422** ; avis posté par un praticien → **403** |
+| B10 sécurité / auth | 2026-12-04T18:45Z | OK | **rate-limit login actif** (429 après ~5 tentatives rapprochées — rencontré trois fois en conditions réelles) ; `password/forgot` rend **204 dans les deux cas** → anti-énumération ✔ ; **rotation du refresh** : l'ancien jeton → **401** après usage ; payload non-JSON → **400** ; jeton à signature invalide → **401** |
+| B11 onboarding pro + RBAC | 2026-12-04T19:1xZ | OK | `GET /pro/verification` → `{id_type:"rpps", identifier:"10100000001", status:"pending"}` ; `GET /cabinet/secretariats` (praticien) **200** ; **`POST /cabinet/members` → 403 pour le secrétariat ET pour le praticien** (admin uniquement) ; `PATCH /cabinet/provider` → **403** secrétariat / **200** praticien |
+| B12 RDV — cas limites | 2026-12-04T18:47Z | OK | reprogrammation `PATCH {starts_at, motif}` → **200**, le cabinet voit la nouvelle heure **et** le nouveau motif ✔ ; `slot_id` au PATCH → **422** ; date **passée** → **409 `slot_unavailable`** ; `callback-request` → 200 et **idempotent** ; `no-show` trop tôt → **409 `too_early`** ; annulation patient → `cancelled`, re-annulation → **409** ; 5 × `cancel` simultanés → **1 × 200 + 4 × 409** (#8812 ✔) ; RDV d'un autre → **404** ; `preparation` et `directions` → 200 |
+| B13 soins à domicile — machine à états + validations | 2026-12-04T18:17Z | OK | actes vides → **422**, acte inconnu → **422**, `lat=999` → **422**, `is_online` non booléen → **422**, `service_radius_m` négatif → **422** ; uuid de visite/offre inconnu → **404** ×2 ; demande d'un autre patient → **404** |
+| **tunnel SSR de réservation** (`reservation.doc.nubia-link.com`) | 2026-12-04T18:5xZ | OK | `/` 200, `/robots.txt` 200, `/sitemap.xml` 200, `/dentiste/lyon` 200 (2 praticiens), `/dentiste/paris` 200, `/dentiste/reykjavik` → **404 « Ville introuvable »**, `/inexistant-xyz` → **404 « Praticien introuvable »**, `/recherche?q=` → **303**. **Mécanique « 3 jours de créneaux » prouvée** : chaque carte praticien rend **exactement 3 jours** (Lun. 7 / Mar. 8 / Mer. 9 déc.) × 12 créneaux **cliquables** vers `/reservation/confirmer?providerId=…&slotId=…`, qui rend un vrai formulaire (prénom, nom, naissance, téléphone, email, motif, consentement). `slotId` inexistant → **410 « Créneau plus disponible »**. Validations : email malformé, champ requis vide, consentement absent, naissance en 2099, téléphone `abc`, motif de 5 000 caractères → **422** ×6 avec une page d'erreur explicite et un lien « Revenir au formulaire » qui conserve le créneau |
+| **`?to_date=` sur `/v1/cabinet/appointments`** | 2026-12-04T18:25Z | bug | **#8871** — `from_date=2026-12-04&to_date=2026-12-04` et `&to_date=1999-01-01` rendent **exactement le même corps** que `from_date` seul : 137 RDV jusqu'au **2030-01-01**. Pendant ce temps `?to` est refusé par un 400 qui pointe vers… `from_date` |
+| **pagination de `/v1/billing/quotes`** | 2026-12-04T19:1xZ | bug | **#8882** — `page`, `per_page`, `perPage`, `pageSize` **et `offset`** avalés en silence, là où `/v1/cabinet/quotes` refuse les quatre premiers en **400** et honore `offset`. `offset=0/100/200` rendent les mêmes ids |
+| **filtres `?status=` des listes** | 2026-12-04T19:3xZ | bug | **#8884** — 7 endpoints honorent et valident `?status=`, **5 l'avalent** (`/account/orders`, `/account/prescriptions`, `/account/visit-requests`, `/cabinet/lab-work-orders`, `/notifications`). `/account/visit-requests?status=done` rend 16 `cancelled` et 7 `expired` parmi ses 50 éléments |
+| **compteurs recoupés avec l'état serveur** | 2026-12-04T19:36Z | OK | agenda secrétariat, capture et requête au même instant : écran « **72 RDV · 20 à confirmer** » vs API 103 RDV dont 31 `cancelled` → **72** et **20**. Tableau de bord patient : `to_sign_count: 254` = les 254 devis `sent` comptés par curseur ; `to_pay_amount_cents` = somme des signés − paiements, **au centime**. Facettes documents : « Tous 1011 » vs 1 017 documents parcourus (6 créés pendant la ronde) |
+| bornes de date `/cabinet/tasks`, `/cabinet/compliance-items`, implants | 2026-12-04T19:0xZ | OK | `-0001-01-01`, `0001-01-01`, `1800-01-01`, `2099-12-31`, `9999-12-31` → **422** sur les trois endpoints ; date valide → **201**. Les lignes `due_date: "-0001-01-01"` et `placement_date: "2099-…"` encore servies sont **antérieures à la garde** (seeds R102/R104), pas une régression |
+| **métacaractères `LIKE` dans `?q=`** | 2026-12-04T19:4xZ | bug | **#8886** — `?q=%` rend l'annuaire ENTIER sur `/search/providers` (17), `/pharmacies` (8), `/search/nurses` (1) et `/cabinet/patients` (50), et `?q=Mar_n` rend « Marin ». Témoin : `?city=%` → **0** sur les deux annuaires (corrigé par #8855) |
+| **bascule « Visites » des préférences** | 2026-12-04T19:5xZ | bug | **#8887** — `inapp_visites:false` + `push_visites:false` persistés, puis un cycle de visite complet produit **4 `visit_status_changed`** quand même. **Témoin décisif** : `inapp_rdv:false` → la confirmation d'un RDV ne produit **aucune** notification. Volume : 248 `visit_status_changed` + 21 `visit_request_expired` sur les 1 200 notifications de ce patient |
+| **routes à paramètre — balayage anti-énumération** | 2026-12-04T19:5xZ | OK | **194 routes paramétrées × 5 rôles** appelées avec un uuid inexistant : 600 × 405, 218 × 403, 96 × 404, 40 × 401, 1 × 422, **3 × 200** — et **0 × 5xx**. Les trois 200 sont `/providers/:id/reviews`, `/quotes/:id/attachments` et `/quotes/:id/events`, qui rendent `{"data":[]}` : **pas une fuite** (RLS sur la table enfant, `quote_attachments.rs:301-313`) et **anti-énumération correcte** — un parent inconnu est indistinguable d'un parent vide. Incohérence de contrat mineure vs `/quotes/:id` (404), notée, non rapportée |
+| **rappels (`/v1/reminders`)** | 2026-12-04T19:5xZ | OK | 36 rappels, tous `pending`, **aucun dont l'échéance soit déjà passée** ; les 3 rappels `quote` échantillonnés pointent vers des devis réellement lisibles (**200** ×3) et le rappel `appointment` vers le RDV du 2026-12-07 10:00 créé pendant la ronde |
+| **remise en état de l'environnement** | 2026-12-04T20:0xZ | OK | préférences de notification remises à `true` (`inapp_visites`, `inapp_rdv`), infirmière remise `is_online`/`is_listed`, consentement `marketing` remis à `true`, les 3 consultations de la file clôturées (salle d'attente à 0). Tous les objets créés restent lisibles pour servir de jeu de reproduction aux correctifs |
+| **non-régression des 4 correctifs déployés** | 2026-12-04T20:0xZ | OK | #8870 : les 10 cartes restantes à 61 px correspondent **un pour un** aux 5 paires de chevauchement réel recomptées sur la plage dessinée (5 × 2 = 10) — le correctif rétablit la correspondance exacte couloirs ⟷ conflits, il ne se contente pas de supprimer les grappes à 3. #8879 : le correctif est **opt-in** (`trailingMaxWidthFraction`, défaut `null` = comportement historique), donc **aucun risque de régression** pour les autres appelants — mais aussi **aucun bénéfice automatique** : rectification postée sur le ticket. #8877 : sur un patient **SUIVI** (Marc Dubois), les quatre actions d'en-tête restent **actives** (`Créer une ordonnance`, `Nouveau devis`, `Démarrer une consultation`, `Exporter` — tous `disabled=false`) : la garde ne se déclenche que sur un dossier inaccessible, pas de sur-blocage. #8874 : **« Mentionner » n'a pas été cassé** par le déplacement du `requestFocus` — il partage le même `FocusNode` et rend toujours `"NR"` → `"NR@MM"` avec `focused:true`. Côté API, rien n'a bougé (aucun des 4 correctifs n'y touche) : agenda **200**, fil d'équipe **200**, `to_sign_count` toujours **254**, garde §14 toujours **403**, création d'ordonnance sur patient suivi **201** |
+| **balayage des méthodes d'ÉCRITURE** | 2026-12-04T20:0xZ | OK | **1 086 appels** `POST`/`PATCH` avec un corps `{}` sur toutes les routes sans paramètre × 3 rôles : 795 × 405, 130 × 403, 110 × 422, 15 × 401, 13 × 400, 22 × 2xx — **0 × 5xx**. Les 22 succès inspectés un à un : tous des actions légitimement sans corps (`/auth/logout`, `/notifications/read-all` → `{updated:0}`, `/waiting-room/call-next` → `{called:false}` file vide, `time-clock/in|out`, et les `PATCH` à champs tous optionnels qui renvoient l'état courant). **`/auth/mfa/enroll` vérifié sans effet de bord** : le handler est sans état (`mfa_enroll.rs:20-30`, « *Le secret n'est PAS persisté ici* ») — contrôle de clôture : **les 5 comptes de démo se reconnectent normalement** |
+| **re-vérification plafonnée (1 max/ronde)** | 2026-12-04T18:27Z | OK | X5 (file d'attente) re-prouvée de bout en bout — c'était le scénario « priorité 1 » de la consigne, et c'est en le rejouant **à trois patients** qu'on a trouvé #8881 |
+
+---
+
 ## Ronde R202 — 2026-12-04 (12:00–14:0x UTC) — **6 findings** (#8858 P2, #8860 **P1**, #8861 **P1**, #8862 P2, #8863 **P1**, #8865 **P1**) — **3 corrigés, déployés ET re-vérifiés dans la ronde même** (#8858, #8860, #8865), **12/12 lignes cross-app**, **5/5 apps parcourues (151 audits d'écran, 74 routes aux 2 viewports)**, **1 doublon skippé (#8473, re-confirmé en commentaire)**
 
 > **Étape 1bis (diff-driven) — deux merges depuis le registre R201 (`5a0593e8`), les deux re-testés de droit :**

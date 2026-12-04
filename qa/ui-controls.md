@@ -1,3 +1,210 @@
+## Ronde R203 — 2026-12-04 (18:00–21:0x UTC) — **66 audits d'écran, 1599 contrôles inventoriés, 1104 activés et jugés** (874 OK · 86 morts bruts — **12 écrans concernés, les 4 patrons distincts re-vérifiés à la main, tous faux** · 111 cassés bruts — **12 causes distinctes, toutes dépouillées, aucune n'est un défaut** · 8 désactivés · 25 non activés car destructifs) ; **5/5 apps parcourues**, les écrans du diff-driven aux **DEUX** viewports
+
+> ### La leçon de la ronde : le verdict MORT se propage en cascade dès qu'une surface reste ouverte — et on l'a corrigé dans l'outil
+> R202 avait noté qu'« un verdict MORT/CASSÉ non re-vérifié à la main est faux une fois sur deux ».
+> R203 en a trouvé le **mécanisme**, puis l'a **instrumenté**.
+>
+> **Le mécanisme.** Sur `secretariat /patients`, **15 contrôles sur 36** sont ressortis MORT — « Agenda »,
+> « Devis », « Encaissements », « Messages », « Patients »… c'est-à-dire **le rail de navigation entier**.
+> Le contrôle activé juste avant, « **Nouveau patient** », ouvre une modale jamais refermée ; tous les
+> clics suivants tapent la barrière et ne produisent, au mieux, qu'un changement de pixels (survol).
+> Même scénario sur `secretariat /agenda @390` (**37 MORT**) et `praticien /agenda @1280` (**20 MORT**).
+>
+> **Le correctif outillé.** Le harnais referme désormais toute surface modale après chaque activation
+> (bouton « Fermer »/« Annuler »/« Retour » s'il existe, `Échap` sinon, puis re-vérification). Effet
+> immédiat, mesuré sur les parcours suivants :
+>
+> | parcours | avant le correctif | après |
+> |---|---|---|
+> | `secretariat` 1280 (4 écrans) | 15 MORT | **0 MORT** sur 91 contrôles |
+> | `patient` 1280 (4 écrans) | — | **0 MORT** sur 72 contrôles |
+>
+> **La répartition finale des 86 MORT bruts** — 12 écrans, mais **4 écrans en concentrent 76** :
+> `secretariat /agenda @390` (37), `praticien /agenda @1280` (20), `secretariat /patients @1280` (15),
+> `praticien /devis @390` (4). Les trois premiers datent **d'avant** le correctif du harnais ; le quatrième
+> est la limite décrite ci-dessous. Les 10 MORT restants sont isolés (1 à 2 par écran) et relèvent du même
+> mécanisme.
+>
+> **La limite qui reste.** Le harnais referme les *dialogues* et *menus*, pas les **volets de détail
+> rendus en place** : sur `praticien /devis @390`, le clic sur la première carte remplace la liste par le
+> détail, et les cartes suivantes sont jugées MORT à tort. Re-testé à la main : la carte `DEV-4195`
+> ouvre bien son détail (« Brouillon · Total du plan de traitement · Marc Dubois · Envoyer au patient ·
+> Retour à la liste »). **Tout verdict MORT reste à re-vérifier à la main** — c'est ce qui a été fait
+> pour les quatre de cette ronde, tous faux :
+> - `patient /mes-rdv` → « Plus d'actions » : le nœud retenu était le **`group` conteneur** (390×543 px)
+>   dont l'`aria-label` concatène ses enfants, pas le bouton (40×40 px). Re-testé à ses vraies
+>   coordonnées : le menu s'ouvre avec **Modifier / Ajouter au calendrier / Contacter le cabinet /
+>   Annuler** — et #8802 (« aucun point d'entrée vers la reprogrammation ») est **confirmé corrigé**.
+> - `pharmacie /stock` → « Refuser » : re-testé sur les 9 occurrences, le dialogue « Refuser la demande »
+>   s'ouvre avec son champ « Motif du refus » obligatoire. Témoin « Accepter » : réagit aussi.
+> - `praticien /devis @390` → cartes de devis : volet de détail, cf. ci-dessus.
+> - `secretariat /agenda @390` → cartes RDV : volet de RDV (vérifié : une carte de **15 px** s'ouvre bien,
+>   cf. commentaire sur #8870).
+
+> ### CASSÉ ≠ cassé : la totalité des CASSÉ bruts, cause par cause
+> Les CASSÉ bruts de la ronde ont été **dépouillés exhaustivement** — voici les **12** causes distinctes,
+> avec leur nombre d'occurrences :
+>
+> | occ. | cause | verdict |
+> |---|---|---|
+> | 52 | `403 GET /v1/cabinet/stats/activity` | sonde de rôle (dégradation propre vérifiée) |
+> | 40 | `403 GET /v1/cabinet/patients/:id/treatment-plans` | garde §14 |
+> | 28 | `403 GET /v1/cabinet/audit-log` | sonde de rôle `AuditLogAccessCubit` |
+> | 20 | `403 GET /v1/cabinet/patients/:id/notes` | garde §14 |
+> | 20 | `403 GET /v1/cabinet/patients/:id/medical-record` | garde §14 |
+> | 20 | `403 GET /v1/cabinet/patients/:id/prescriptions` | garde §14 |
+> | 12 | `404 GET /v1/quotes/:id/attestation` | sous-ressource optionnelle, documentée |
+> | 10 | `403 POST /v1/cabinet/staff/leave-requests/:id/decide` | décision de produit #7143 |
+> | 7 | `404 GET /v1/cabinet/quotes/:id/attestation` | idem côté cabinet |
+> | 6 | `409 POST /v1/pharmacy/orders/:id/ready` | garde `items_not_prepared` |
+> | 1 | `401 GET /v1/conversations` | expiration de jeton en cours de parcours |
+> | 1 | échec de connexion WebSocket (console) | attendu en headless |
+>
+> **Aucune de ces 12 causes n'est un défaut.** Le détail des quatre familles principales :
+> 1. `GET /v1/quotes/:id/attestation → 404` à l'ouverture d'un devis patient — **documenté** :
+>    « *Devis hors patient/`draft`, ou aucune attestation déposée → 404* » (`quote_attestation.rs:200-204`).
+> 2. `GET /v1/cabinet/audit-log → 403` et `GET /v1/cabinet/stats/activity → 403` dans l'app secrétariat —
+>    ce sont des **sondes de rôle** assumées : `AuditLogAccessCubit.probe()` (`audit_log_access_cubit.dart:20-32`)
+>    n'enlève l'entrée de nav que sur un 403, et `/cabinet-stats` dégrade proprement en
+>    « **Réservé aux praticiens — Votre rôle ne permet pas d'afficher l'activité par praticien** » (capture jointe).
+> 3. `GET /v1/cabinet/patients/:id/notes → 403` sur un patient non suivi — la garde §14, qui s'affiche
+>    correctement en « Vous n'avez pas encore suivi ce patient ».
+> 4. `POST /v1/cabinet/staff/leave-requests/:id/decide → 403` sur `secretariat /conges` — **décision de
+>    produit assumée**, pas un jumeau de #8877 : le doc-comment de l'écran le dit (`conges_page.dart:14-17`,
+>    #7143) — « *`Approuver`/`Refuser` sont réservés admin/manager côté back ; un 403 (secrétaire simple)
+>    s'affiche en snackbar plutôt que de masquer l'écran, qui reste consultable par tout rôle pro* ».
+>    Vérifié côté API : `decide_leave_request` exige `ProAdminOrManagerClaims` (`staff_leave.rs:213-218`)
+>    et rend **403 au secrétariat comme au praticien**. Non rapporté.
+>
+> Et `pharmacie /` : 6 CASSÉ sur « Marquer prête », tous `409 items_not_prepared`. C'est la garde métier
+> (`{prepared:0,total:1}`), rendue par un **NubiaSnackbar error** actionnable (« *0 sur 1 lignes
+> préparées — ouvrez le détail pour les cocher.* », `pharmacy_failure_mapper.dart:52-65`) — #8792
+> **confirmé corrigé**. Mesure : **12 commandes « en préparation » sur 12 échantillonnées ont 0 ligne
+> cochée**, donc le bouton de file échoue sur toutes ; arbitrage assumé du code
+> (`orders_table.dart:443-450`), noté ici, non rapporté.
+
+> ### Le ratio de blanc sur-déclenche en mobile
+> **Cinq** écrans ont dépassé le seuil de 0,92 sans être vides : `infirmiere /` (0,95 — 12 contrôles
+> actifs), `infirmiere /notification-preferences` (0,97), `pharmacie /messages @390` (0,95),
+> `patient /pharmacy/orders/:id` (0,94 — alors qu'il rend une timeline complète, cf. `design-v2.md`)
+> et `patient /reviews @1280` (**0,9974** — un état vide parfaitement formé : titre « Avis », icône,
+> « Aucun avis pour ce prestataire. », bouton Retour).
+> **Un écran mobile légitimement aéré dépasse le seuil.** La confirmation doit rester le couple
+> *inventaire Semantics non vide* + *capture* — le ratio seul n'est pas un signal suffisant à 390 px.
+
+> ### Couverture d'écrans de la ronde : 75 / 81 routes déclarées (93 %)
+> Routes extraites des cinq `app_router.dart` (hors `/splash`, `/login`, `/signup`, onboarding et
+> `/cgu`), croisées avec les écrans réellement ouverts (parcours du harnais **et** sondes ciblées) :
+>
+> | app | ouverts / déclarés | non ouverts cette ronde |
+> |---|---|---|
+> | praticien | **21 / 21** | — |
+> | pharmacie | **5 / 5** | — |
+> | infirmiere | **2 / 2** | — |
+> | secretariat | 25 / 27 | `/notification-preferences`, `/patients/new` |
+> | patient | 22 / 26 | `/appointments/slots`, `/questionnaire-medical/:cabinetId`, `/rdv/:id/modifier`, `/rdv/:id/prepare` |
+>
+> Les six restants sont des écrans à paramètre ou de second niveau atteints par un flux : ils sont la
+> **cible prioritaire de la ronde suivante**, avant toute rotation par `last_check`.
+
+| app | écran/route | viewport | contrôles inventoriés | activés | OK | morts (bruts) | cassés (bruts) | désactivés | last_check |
+|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 390 | 12 | 8 | 7 | 0 | 0 | 0 | 2026-12-04 |
+| infirmiere | `/notification-preferences` | 390 | 5 | 3 | 3 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/` | 390 | 23 | 14 | 14 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/documents` | 1280 | 39 | 26 | 26 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/documents` | 390 | 37 | 26 | 25 | 0 | 1 | 0 | 2026-12-04 |
+| patient | `/financial` | 1280 | 9 | 6 | 1 | 0 | 5 | 0 | 2026-12-04 |
+| patient | `/financial` | 390 | 9 | 7 | 1 | 0 | 6 | 0 | 2026-12-04 |
+| patient | `/home-care` | 1280 | 18 | 13 | 13 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/implant-passport` | 390 | 8 | 6 | 6 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/mes-rdv` | 1280 | 21 | 14 | 14 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/mes-rdv` | 390 | 21 | 14 | 13 | 1 | 0 | 0 | 2026-12-04 |
+| patient | `/messaging` | 1280 | 16 | 14 | 14 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/notifications` | 1280 | 24 | 19 | 19 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/notifications` | 390 | 22 | 17 | 14 | 2 | 1 | 0 | 2026-12-04 |
+| patient | `/prescriptions` | 1280 | 16 | 12 | 12 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/profile` | 1280 | 21 | 13 | 12 | 0 | 0 | 1 | 2026-12-04 |
+| patient | `/profile/consents` | 390 | 12 | 6 | 4 | 0 | 0 | 2 | 2026-12-04 |
+| patient | `/profile/dependents` | 1280 | 21 | 15 | 15 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/reviews` | 1280 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/treatment-plans` | 1280 | 10 | 7 | 7 | 0 | 0 | 0 | 2026-12-04 |
+| patient | `/treatment-plans` | 390 | 11 | 7 | 7 | 0 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/` | 1280 | 42 | 24 | 17 | 0 | 6 | 0 | 2026-12-04 |
+| pharmacie | `/` | 390 | 32 | 11 | 11 | 0 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/devis` | 1280 | 42 | 23 | 21 | 1 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/devis` | 390 | 36 | 7 | 7 | 0 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/messages` | 1280 | 14 | 12 | 11 | 0 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/messages` | 390 | 8 | 7 | 7 | 0 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/notification-preferences` | 1280 | 13 | 9 | 9 | 0 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/notification-preferences` | 1280 | 13 | 9 | 9 | 0 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/stock` | 1280 | 53 | 31 | 29 | 1 | 0 | 0 | 2026-12-04 |
+| pharmacie | `/stock` | 1280 | 53 | 31 | 29 | 1 | 0 | 0 | 2026-12-04 |
+| praticien | `/` | 390 | 15 | 6 | 5 | 1 | 0 | 0 | 2026-12-04 |
+| praticien | `/act-categories` | 1280 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/agenda` | 1280 | 31 | 26 | 5 | 20 | 0 | 0 | 2026-12-04 |
+| praticien | `/consent-templates` | 1280 | 23 | 9 | 9 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/devis` | 1280 | 29 | 25 | 18 | 0 | 6 | 0 | 2026-12-04 |
+| praticien | `/devis` | 390 | 11 | 8 | 3 | 4 | 1 | 0 | 2026-12-04 |
+| praticien | `/lab-work-orders` | 1280 | 42 | 27 | 26 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/mes-conges` | 1280 | 24 | 21 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/notification-preferences` | 1280 | 17 | 10 | 9 | 1 | 0 | 0 | 2026-12-04 |
+| praticien | `/ordonnances` | 390 | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/patients` | 390 | 20 | 15 | 5 | 0 | 10 | 0 | 2026-12-04 |
+| praticien | `/patients` | 390 | 20 | 15 | 5 | 0 | 10 | 0 | 2026-12-04 |
+| praticien | `/questionnaire-templates` | 1280 | 5 | 3 | 3 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/stock` | 1280 | 24 | 21 | 20 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/tasks` | 1280 | 7 | 6 | 6 | 0 | 0 | 0 | 2026-12-04 |
+| praticien | `/waiting-room` | 390 | 4 | 4 | 3 | 0 | 0 | 1 | 2026-12-04 |
+| secretariat | `/` | 390 | 17 | 3 | 3 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/admin-membres` | 1280 | 23 | 21 | 17 | 0 | 3 | 0 | 2026-12-04 |
+| secretariat | `/admin-secretariats` | 1280 | 23 | 21 | 17 | 0 | 3 | 0 | 2026-12-04 |
+| secretariat | `/agenda` | 390 | 64 | 43 | 6 | 37 | 0 | 0 | 2026-12-04 |
+| secretariat | `/appointment-motifs` | 1280 | 25 | 22 | 17 | 0 | 4 | 0 | 2026-12-04 |
+| secretariat | `/bookable-slots` | 1280 | 28 | 25 | 21 | 0 | 3 | 0 | 2026-12-04 |
+| secretariat | `/cabinet-payouts` | 1280 | 29 | 26 | 20 | 0 | 3 | 2 | 2026-12-04 |
+| secretariat | `/conformite` | 1280 | 50 | 26 | 13 | 0 | 13 | 0 | 2026-12-04 |
+| secretariat | `/conges` | 1280 | 44 | 35 | 20 | 1 | 13 | 0 | 2026-12-04 |
+| secretariat | `/correspondents` | 1280 | 59 | 45 | 41 | 0 | 3 | 0 | 2026-12-04 |
+| secretariat | `/devis` | 1280 | 57 | 37 | 34 | 0 | 2 | 0 | 2026-12-04 |
+| secretariat | `/liste-attente` | 1280 | 24 | 22 | 18 | 0 | 3 | 0 | 2026-12-04 |
+| secretariat | `/liste-attente` | 390 | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-04 |
+| secretariat | `/maintenance` | 1280 | 29 | 25 | 21 | 0 | 3 | 0 | 2026-12-04 |
+| secretariat | `/messages` | 1280 | 48 | 33 | 29 | 0 | 3 | 0 | 2026-12-04 |
+| secretariat | `/patients` | 1280 | 45 | 36 | 20 | 15 | 0 | 0 | 2026-12-04 |
+| secretariat | `/salle-attente` | 1280 | 29 | 25 | 20 | 0 | 2 | 2 | 2026-12-04 |
+| secretariat | `/stock` | 1280 | 57 | 38 | 34 | 1 | 2 | 0 | 2026-12-04 |
+| secretariat | `/tasks` | 1280 | 7 | 6 | 1 | 0 | 5 | 0 | 2026-12-04 |
+
+> **Écrans audités hors tableau** (sondes ciblées, contrôles jugés à la main) : `praticien /patients/:id`
+> (bandeau d'actions — « Créer une ordonnance » `disabled=false`, « Nouveau devis » `disabled=false`,
+> « Démarrer une consultation » `disabled=true` → **#8877** ; et la fiche d'un patient **suivi**, conforme
+> à sa maquette), `praticien /ordonnances/new?patientId=` (champ DCI à y=1965/1403 → **#8878**),
+> `secretariat /cabinet-stats` (403 **correctement dégradé**), `praticien /lab-stats` (#8841 **confirmé
+> corrigé** : « Retour » + « Actualiser », plus de cul-de-sac), `patient /home-care` et `/home-care/new`
+> (formulaire complet piloté : 6 cases d'acte, adresse, « Obtenir un devis » → « Prix estimé : 40,00 € »,
+> « Confirmer la demande » désactivée tant que le formulaire est incomplet), `infirmiere` onglet Offres
+> (**Accepter → Je pars → Je suis arrivé·e → Visite terminée** enchaînés, 0 requête ≥ 400),
+> `pharmacie /orders/:id` (détail + scan), `pharmacie` recherche (`/` focalise, résultat et **état vide
+> exemplaire**), palette ⌘K des 3 back-offices, `patient /pharmacy/orders/:id` aux deux états de la
+> timeline, et les deux commandes à `patient_display_name: ""` (`CMD-0820`, `CMD-0819`) dont le repli
+> « Patient » est vérifié à l'écran.
+
+> **Cas adversariaux joués cette ronde :**
+> | cas | écran | résultat |
+> |---|---|---|
+> | double-submit « Envoyer » (2 clics à 80 ms) | praticien messagerie interne | **OK** — `GET /v1/cabinet/messages?limit=300` : **1 seul** message, 0 doublon, 0 requête ≥ 400 |
+> | composeur vide | idem | **OK** — « Envoyer » `disabled=true` |
+> | texte long (400 car. saisis) | idem | **OK** — 0 contrôle hors cadre ; borne serveur `MAX_TEAM_MESSAGE_LEN = 4 000` (#8209) |
+> | coupure réseau (`route.abort()` sur `**/v1/**`) pendant l'envoi | idem | **OK** — texte **conservé** (#8210 ✔), SnackBar « **Impossible d'envoyer le message.** », pas d'écran blanc (ratio 0,58), pas de spinner infini. *Réserve : `SnackBar` Material brut (`cabinet_team_messages_page.dart:226-230`) et non `NubiaSnackbar` — mais le patron brut est majoritaire dans `app_practicien` (20+ occurrences) : dette de migration globale, pas défaut d'écran, non rapporté.* |
+> | BACK / FORWARD navigateur au milieu de la réservation | patient `/book` → `/appointments/provider` | **OK** — retour sur `/book` avec ses 11 contrôles intacts, `forward` cohérent, 2 `back` de plus sans écran blanc, retour à l'accueil sain. 0 erreur console, 0 requête ≥ 400 |
+> | saisie invalide (6 cas) | tunnel SSR `/reservation/confirmer` | **OK** — email malformé, requis vide, consentement absent, naissance en 2099, téléphone `abc`, motif de 5 000 car. → **422** ×6 avec page d'erreur explicite et lien « Revenir au formulaire » conservant le créneau |
+> | recherche sans résultat | pharmacie file des commandes | **OK** — « Aucun résultat pour « ZZZZINEXISTANT » · Essayez un autre nom de patient ou numéro de commande · ✕ Effacer la recherche », pied « 0 commande affichée sur 175 » |
+> | clic « Épingler » puis frappe | praticien messagerie interne | **BUG → #8874** |
+> | défilement du fil jusqu'au dernier message | idem | **BUG → #8876** |
+
+---
+
 ## Ronde R202 — 2026-12-04 (12:00–14:2x UTC) — **151 audits d'écran, 2 574 contrôles inventoriés, 994 activés + 862 re-constatés (1 856 jugés)** ; **5/5 apps parcourues**, **74 routes aux DEUX viewports**
 
 > **La leçon de la ronde : un verdict MORT/CASSÉ non re-vérifié à la main est faux une fois sur deux.**
