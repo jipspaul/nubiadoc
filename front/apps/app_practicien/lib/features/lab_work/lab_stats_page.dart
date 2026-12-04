@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:nubia_design_system/nubia_design_system.dart';
 import 'package:nubia_domain/nubia_domain.dart';
 
+import '../../router/back_or_home_leading.dart';
 import 'lab_stats_cubit.dart';
 
 const double _kContentMaxWidth = 1120;
@@ -47,6 +48,7 @@ class LabStatsPage extends StatelessWidget {
     return Scaffold(
       key: const Key('lab_stats_scaffold'),
       appBar: AppBar(
+        leading: backOrHomeLeading(context),
         title: const Text('Stats labos'),
         actions: [
           IconButton(
