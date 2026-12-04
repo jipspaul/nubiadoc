@@ -208,4 +208,55 @@ void main() {
       StatusPillVariant.neutral,
     );
   });
+
+  // #8877 — un 403 sur `medical-record` (pas de relation de soin, RLS §14)
+  // désactive déjà « Schéma dentaire »/« Bilan parodontal » (#8795) mais
+  // laissait « Nouveau devis »/« Créer une ordonnance » actifs, menant au
+  // bout d'un composeur dont l'écriture est de toute façon refusée (403).
+  testWidgets(
+      '« Nouveau devis » et « Créer une ordonnance » sont désactivés '
+      'quand le dossier médical renvoie 403', (tester) async {
+    final getMedicalRecord = _MockGetMedicalRecord();
+    when(() => getMedicalRecord(any())).thenAnswer(
+      (_) async => const Left(
+        ServerFailure(
+          message: 'Erreur lors du chargement du dossier médical.',
+          statusCode: 403,
+          code: 'forbidden',
+        ),
+      ),
+    );
+    GetIt.instance.registerFactory<GetMedicalRecordUseCase>(
+      () => getMedicalRecord,
+    );
+
+    var newQuoteCalled = false;
+    var createPrescriptionCalled = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NubiaTheme.light,
+        home: PatientFiche(
+          patient: _patient,
+          onNewQuote: () => newQuoteCalled = true,
+          onCreatePrescription: () => createPrescriptionCalled = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final newQuoteButton =
+        find.byKey(const Key('patient_fiche_new_quote_button'));
+    final createPrescriptionButton = find.byKey(
+      const Key('patient_fiche_create_prescription_button'),
+    );
+
+    await tester.ensureVisible(newQuoteButton);
+    await tester.tap(newQuoteButton);
+    await tester.ensureVisible(createPrescriptionButton);
+    await tester.tap(createPrescriptionButton);
+    await tester.pumpAndSettle();
+
+    expect(newQuoteCalled, isFalse);
+    expect(createPrescriptionCalled, isFalse);
+  });
 }
