@@ -499,16 +499,16 @@ pub async fn list_cabinet_quotes(
     Query(params): Query<ListCabinetQuotesQuery>,
 ) -> Result<Json<Vec<CabinetQuoteItem>>, AppError> {
     if params.page.is_some() {
-        return Err(AppError::UnsupportedPageParam("page"));
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
     }
     if params.per_page.is_some() {
-        return Err(AppError::UnsupportedPageParam("per_page"));
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
     }
     if params.per_page_camel.is_some() {
-        return Err(AppError::UnsupportedPageParam("perPage"));
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
     }
     if params.page_size.is_some() {
-        return Err(AppError::UnsupportedPageParam("pageSize"));
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
     }
     if let Some(ref status) = params.status {
         if !VALID_QUOTE_STATUSES.contains(&status.as_str()) {

@@ -32,6 +32,25 @@ pub struct ListQuotesQuery {
     pub status: Option<String>,
     pub limit: Option<i64>,
     pub cursor: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#8882 : jumeau
+    /// patient de `cabinet_quotes::ListCabinetQuotesQuery`, qui rejette déjà
+    /// ces noms — cet endpoint les laissait passer silencieusement).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#8882).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#8882).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#8882).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
+    /// Idem pour `?offset` (#8882) : cet endpoint pagine par curseur
+    /// (`page.next_cursor`), pas par offset — à la différence du jumeau
+    /// cabinet qui honore `offset`. Sans cette garde, `offset` était le plus
+    /// traître des cinq : il fonctionne sur `/v1/cabinet/quotes`, donc un
+    /// appelant qui le réutilise ici se retrouve à reboucler indéfiniment
+    /// sur la première page sans aucun signal.
+    pub offset: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -93,12 +112,37 @@ fn decode_cursor(s: &str) -> Option<(chrono::DateTime<chrono::Utc>, Uuid)> {
 /// passait telle quelle en SQL et renvoyait silencieusement `{data:[]}`,
 /// symétrique au fix #4066 déjà appliqué côté cabinet).
 /// Pagination cursor-based (`limit` + `cursor`), tri `created_at DESC`.
+/// `?page`/`?per_page`/`?perPage`/`?pageSize`/`?offset` sont refusés
+/// explicitement (`400 unsupported_pagination_param`, #8882 : jumeau
+/// patient de `cabinet_quotes::ListCabinetQuotesQuery`, qui rejette déjà
+/// ces noms — `offset` en particulier fonctionne sur le jumeau cabinet
+/// mais n'existe pas ici, où il bouclait silencieusement sur la première
+/// page).
 /// Montants exposés en centimes entiers (`amount_cents`).
 pub async fn list_quotes(
     State(state): State<AppState>,
     claims: PatientAccountClaims,
     Query(params): Query<ListQuotesQuery>,
 ) -> Result<Json<ListQuotesResponse>, AppError> {
+    // #8882 : symétrique à cabinet_quotes::list_cabinet_quotes — cet endpoint
+    // pagine par `limit`/`cursor`, pas par `offset`/`page`/`per_page`/
+    // `perPage`/`pageSize`, qui étaient jetés en silence.
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "cursor"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "cursor"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "cursor"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "cursor"));
+    }
+    if params.offset.is_some() {
+        return Err(AppError::UnsupportedPageParam("offset", "cursor"));
+    }
+
     // #4276 : symétrique à cabinet_quotes::list_cabinet_quotes — une valeur
     // hors énum passait telle quelle en SQL et renvoyait silencieusement
     // `{data:[]}` au lieu de signaler l'erreur d'appel.
