@@ -132,6 +132,7 @@ async fn resolve_context(
         available: None,
         has_saturday_slot: None,
         tiers_payant: None,
+        city: None,
         sort: None,
         page: Some(1),
         per_page: Some(1),

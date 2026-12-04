@@ -593,6 +593,7 @@ pub async fn search_page(
         available: filters.available.clone(),
         has_saturday_slot: None,
         tiers_payant: filters.tiers_payant,
+        city: None,
         sort: Some(
             filters
                 .sort

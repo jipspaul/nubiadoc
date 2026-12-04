@@ -13,6 +13,11 @@ use crate::AppState;
 #[derive(Deserialize)]
 pub struct SearchPharmaciesQuery {
     pub q: Option<String>,
+    /// #8855 : `address.city` est le champ que CETTE réponse publie elle-même
+    /// — un client qui refiltre avec le nom qu'il vient de lire en sortie
+    /// le voyait silencieusement jeté par `Query<…>` (pas de
+    /// `deny_unknown_fields`) : 200 avec l'annuaire entier, sans aucun signal.
+    pub city: Option<String>,
     pub lat: Option<f64>,
     pub lng: Option<f64>,
     pub radius_km: Option<f64>,
@@ -42,7 +47,8 @@ pub struct SearchPharmaciesResponse {
 /// (aucun GUC posé) ; le filtre est répété dans le WHERE en défense en profondeur.
 ///
 /// Filtres : `q` (raison sociale, ville ou code postal, insensible à la casse
-/// ET aux accents — cf. `search_ccam_acts`, #3578), `lat`+`lng` (tri par
+/// ET aux accents — cf. `search_ccam_acts`, #3578), `city` (égalité stricte
+/// sur `address.city`, même pli casse/accents, #8855), `lat`+`lng` (tri par
 /// distance, PostGIS) et `radius_km` (borne la recherche).
 /// `422` si `lat`/`lng` sont fournis l'un sans l'autre ou si `radius_km` est
 /// fourni sans point.
@@ -68,6 +74,9 @@ pub async fn search_pharmacies(
     if let Some(q) = params.q.as_deref() {
         crate::text_validation::reject_nul_byte(q)?;
     }
+    if let Some(city) = params.city.as_deref() {
+        crate::text_validation::reject_nul_byte(city)?;
+    }
 
     let radius_m: Option<f64> = radius_km.map(|r| r * 1000.0);
     let per_page = params.per_page.unwrap_or(20).clamp(1, 50);
@@ -78,8 +87,15 @@ pub async fn search_pharmacies(
         .as_deref()
         .map(|s| s.trim().to_lowercase())
         .filter(|q| !q.is_empty());
+    // #8855 : même normalisation que `q` ; comparaison stricte (pas LIKE) une
+    // fois pliée casse/accents — `city` est un nom de ville, pas un motif.
+    let city = params
+        .city
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|c| !c.is_empty());
 
-    // $1=lat  $2=lng  $3=radius_m  $4=q  $5=limit
+    // $1=lat  $2=lng  $3=radius_m  $4=q  $5=city  $6=limit
     let rows = sqlx::query(
         "SELECT id, raison_sociale, address, phone, \
                 CASE WHEN $1::float8 IS NOT NULL AND geo IS NOT NULL \
@@ -93,17 +109,21 @@ pub async fn search_pharmacies(
                 OR translate(lower(address->>'city'), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
                      LIKE '%' || translate($4, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' \
                 OR address->>'postal_code' ILIKE '%' || $4 || '%') \
+           AND ($5::text IS NULL \
+                OR translate(lower(address->>'city'), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
+                     = translate($5, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn')) \
            AND ($3::float8 IS NULL \
                 OR (geo IS NOT NULL \
                     AND ST_DWithin(geo, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3))) \
          ORDER BY distance_m ASC NULLS LAST, raison_sociale ASC \
-         LIMIT $5",
+         LIMIT $6",
     )
     .bind(near_lat) // $1
     .bind(near_lng) // $2
     .bind(radius_m) // $3
     .bind(q.as_deref()) // $4
-    .bind(per_page) // $5
+    .bind(city.as_deref()) // $5
+    .bind(per_page) // $6
     .fetch_all(&state.db)
     .await
     .map_err(|_| AppError::Internal)?;
