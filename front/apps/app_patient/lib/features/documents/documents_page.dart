@@ -941,10 +941,18 @@ String? _formatSize(int bytes) {
       return (Icons.verified_user_outlined, 'Consentement');
     case DocumentCategory.instructions:
       return (Icons.assignment_outlined, 'Consigne');
+    case DocumentCategory.certificate:
+      return (Icons.fact_check_outlined, 'Attestation');
     case DocumentCategory.mutualCard:
       return (Icons.badge_outlined, 'Carte mutuelle');
     case DocumentCategory.vitalCard:
       return (Icons.credit_card_outlined, 'Carte vitale');
+    case DocumentCategory.letter:
+      return (Icons.mail_outline, 'Courrier');
+    case DocumentCategory.dmsm:
+      return (Icons.medical_information_outlined, 'DMSM');
+    case DocumentCategory.implantPassport:
+      return (Icons.perm_identity_outlined, 'Passeport implantaire');
     case DocumentCategory.other:
       return (Icons.insert_drive_file_outlined, 'Autre');
   }

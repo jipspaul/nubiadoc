@@ -224,10 +224,18 @@ String _categoryLabel(DocumentCategory category) {
       return 'Consentement';
     case DocumentCategory.instructions:
       return 'Consigne';
+    case DocumentCategory.certificate:
+      return 'Attestation';
     case DocumentCategory.mutualCard:
       return 'Carte mutuelle';
     case DocumentCategory.vitalCard:
       return 'Carte vitale';
+    case DocumentCategory.letter:
+      return 'Courrier';
+    case DocumentCategory.dmsm:
+      return 'DMSM';
+    case DocumentCategory.implantPassport:
+      return 'Passeport implantaire';
     case DocumentCategory.other:
       return 'Autre';
   }

@@ -963,9 +963,17 @@ class _AttachmentCard extends StatelessWidget {
         return Icons.verified_user_outlined;
       case DocumentCategory.instructions:
         return Icons.assignment_outlined;
+      case DocumentCategory.certificate:
+        return Icons.fact_check_outlined;
       case DocumentCategory.mutualCard:
       case DocumentCategory.vitalCard:
         return Icons.badge_outlined;
+      case DocumentCategory.letter:
+        return Icons.mail_outline;
+      case DocumentCategory.dmsm:
+        return Icons.medical_information_outlined;
+      case DocumentCategory.implantPassport:
+        return Icons.perm_identity_outlined;
       case DocumentCategory.other:
         return Icons.description_outlined;
     }

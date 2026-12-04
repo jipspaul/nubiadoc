@@ -97,12 +97,19 @@ class DocumentDto {
       case 'consentement':
         return DocumentCategory.consent;
       case 'consigne':
-      case 'attestation':
         return DocumentCategory.instructions;
+      case 'attestation':
+        return DocumentCategory.certificate;
       case 'carte_mutuelle':
         return DocumentCategory.mutualCard;
       case 'carte_vitale':
         return DocumentCategory.vitalCard;
+      case 'courrier':
+        return DocumentCategory.letter;
+      case 'dmsm':
+        return DocumentCategory.dmsm;
+      case 'passeport_implantaire':
+        return DocumentCategory.implantPassport;
       default:
         return DocumentCategory.other;
     }
