@@ -1,3 +1,70 @@
+## Ronde R201 — 2026-12-04 (06:00–09:45 UTC) — **11 audits d'écran, 138 contrôles inventoriés, 47 activés** ; 5/5 apps atteintes (praticien 5 écrans audités · infirmière 2 audités · secrétariat 5 parcourus+capturés · pharmacie et patient : session ouverte, capture partielle à la coupure du budget)
+
+> **Ronde courte sur l'UI, assumée.** Le budget est allé d'abord au diff routage⟷registre (10
+> endpoints jamais exercés, 2 findings) et à la remise en état du harnais, qui était **faux** sur
+> deux points majeurs (ci-dessous). Les totaux d'écrans sont donc bien inférieurs à R200 (137
+> audits) — c'est une ronde de **correction d'outillage**, pas de volume.
+
+> ### Deux défauts du HARNAIS corrigés cette ronde — les deux produisaient des verdicts FAUX
+>
+> 1. **Login « réussi » sur le mauvais bouton.** À défaut d'`aria-label` dans l'arbre Semantics, le
+>    repli prenait le bouton large **le plus bas** : sur `praticien/login` c'est « Créer mon compte
+>    praticien ». Le harnais atterrissait sur `/register-pro`, concluait `ok:true` (l'URL n'est plus
+>    `/login`) et auditait ensuite des écrans déconnectés. **Aucune requête `/v1/auth/login` n'était
+>    partie.** Correctif : le repli prend désormais le bouton large **le plus haut SOUS le champ mot
+>    de passe**, et `ok` exige `POST /v1/auth/login → 200` **observé sur le réseau**.
+> 2. **Seuil « écran blanc » calibré trop bas.** `white > 0.92` marquait BLANK des écrans
+>    parfaitement rendus : la page de login infirmière mesure **0.937** et la capture montre un
+>    formulaire complet. Seuil relevé à `> 0.995`, et le verdict « blanc après clic » exige en plus
+>    un **saut** de `+0.04` par rapport à l'état d'avant-clic.
+>
+> ### Trois règles de verdict ajoutées (elles suppriment des faux MORT)
+>
+> - **Les conteneurs ne sont pas des contrôles.** `role=group|tablist|region|list` sortaient MORT
+>   systématiquement (un clic au centre d'un panneau ne fait rien — c'est normal). Ils sont
+>   désormais comptés `CONTENEUR(non-controle)` et exclus des totaux morts/activés.
+> - **Un contrôle qui ouvre une surcouche bloque tout le lot suivant.** Mesuré sur
+>   `infirmiere /` : « Notifications » ouvre un panneau (white 0.955 → 0.539) et les **11 contrôles
+>   suivants** sortaient « introuvable ». Le harnais détecte maintenant la surcouche (Δwhite > 0.02)
+>   et la referme (Échap, repli re-goto) avant le contrôle suivant.
+> - **Re-localiser par RECT, pas par libellé.** Flutter **vide tous les `aria-label`** de l'arbre
+>   Semantics dès qu'un champ texte prend le focus (mesuré : 11 nœuds, tous `lab:""`). Un locator
+>   par libellé échoue dès le 2ᵉ contrôle. La re-localisation se fait sur `(role, w, h)` + proximité.
+
+| app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | last_check |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` (Disponibilité/Offres/Ma visite) | 390x844 | 12 | 9 | 7 | 2 | 0 | 2026-12-04T06:16Z |
+| infirmiere | `/notification-preferences` | 390x844 | 5 | 3 | 3 | 0 | 0 | 2026-12-04T06:16Z |
+| praticien | `/` tableau de bord | 1280x800 | 31 | 3 | 3 | 0 | 0 | 2026-12-04T08:05Z |
+| praticien | `/agenda` | 1280x800 | 30 | 7 | 7 | 0 | 0 | 2026-12-04T08:20Z |
+| praticien | `/patients` | 1280x800 | 37 | 22 | 18 | 0 | 4 | 2026-12-04T08:50Z |
+| praticien | `/waiting-room` | 1280x800 | 23 | 3 | 3 | 0 | 0 | 2026-12-04T09:10Z |
+| praticien | `/ordonnances` | 1280x800 | — | — | — | — | — | capturé, audit coupé par le budget |
+| secretariat | `/` tableau de bord | 1280x800 | 36 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:35Z |
+| secretariat | `/patients` | 1280x800 | 44 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:36Z |
+| secretariat | `/agenda` | 1280x800 | 79 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:37Z |
+| secretariat | `/salle-attente` | 1280x800 | 26 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:38Z |
+| secretariat | `/devis` | 1280x800 | 56 (sem. roles) | — | — | — | — | capturé 2026-12-04T09:38Z |
+
+> **Les 2 MORT de `infirmiere /` sont expliqués, pas des défauts.** « Disponibilité » est l'onglet
+> **courant** (cliquer l'onglet où l'on est déjà ne change rien — règle n°3 du ledger R200) ; « Ma
+> visite » a été cliqué juste après le retour automatique sur l'onglet Disponibilité, sur un état
+> déjà vide (Δwhite 0.9765 → 0.9768). Les 7 OK incluent les **vraies écritures** :
+> « En ligne », « Rayon d'intervention », le slider et « Référencement dans l'annuaire » émettent
+> chacun `PATCH /v1/nurse/availability`, et les 2 interrupteurs de `/notification-preferences`
+> émettent `PATCH /v1/me/notification-preferences`.
+>
+> **Les 4 CASSÉ de `praticien /patients` appartiennent à la classe « 403 relation de soin »**
+> documentée par R200 (ouvrir la fiche d'un patient jamais suivi émet des 403 que l'app rend
+> explicitement). **Je ne les ai pas rejoués un par un faute de budget** — ils sont donc notés
+> *non confirmés*, et aucune issue n'a été ouverte sur eux. **À rejouer en priorité en R202.**
+>
+> ### Point de départ R202
+> 1. Rejouer individuellement les 4 CASSÉ de `praticien /patients` (confirmer la classe 403).
+> 2. Auditer les contrôles (pas seulement capturer) des 5 écrans secrétariat déjà capturés ici.
+> 3. `pharmacie` et `patient` : parcours de contrôles complet, non fait cette ronde.
+> 4. Relancer le **diff routage⟷registre** : c'est lui qui a sorti les 2 findings.
+
 ## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — **137 audits d'écran (93 routes distinctes, dont 44 aux DEUX viewports), 2 485 contrôles inventoriés, 2 081 activés**, 5/5 apps (patient 45 · secrétariat 39 · praticien 37 · pharmacie 12 · infirmière 4)
 
 > **Confirmation de la leçon R199 : les verdicts « MORT »/« CASSÉ » du harnais restent des FAUX

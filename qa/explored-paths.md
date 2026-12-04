@@ -1,3 +1,58 @@
+## Ronde R201 — 2026-12-04 (06:00–09:45 UTC) — 2 findings (#8848 P1, #8850 P2), **10 endpoints jamais exercés en 200 rondes enfin couverts**, 5/5 apps atteintes
+
+> **Étape 1bis (diff-driven) — rien de neuf à cibler.** `git log -1 --format=%H -- qa/explored-paths.md`
+> rend `0f113385`, qui **est `HEAD`** : aucun commit, donc aucun fichier `front/`, mergé depuis le
+> registre R200. Le budget est donc allé à une veine que la rotation par `last_check` ne pouvait pas
+> désigner : **les endpoints que le registre ne mentionne NULLE PART**.
+
+> **Méthode qui a sorti les 2 findings — le diff routage ⟷ registre.** Plutôt que de faire tourner
+> la rotation, j'ai extrait les **366 endpoints** déclarés dans `api/src/routes/*.rs` + `api/src/lib.rs`
+> et je les ai diffés contre `qa/explored-paths.md`. **10 endpoints n'y figuraient pas du tout** —
+> jamais exercés en 200 rondes. Les deux findings sortent de ce lot. À refaire à chaque ronde : c'est
+> le seul moyen de distinguer « couvert anciennement » de « jamais couvert ».
+>
+> Les 10 : `POST/GET /v1/cabinet/cash-register/closing`, `GET /v1/cabinet/lab-work-orders/today`,
+> `GET /v1/cabinet/messages/pinned`, `PATCH /v1/cabinet/orthodontics/:id`,
+> `POST /v1/cabinet/orthodontics/:id/steps`, `POST/GET /v1/cabinet/sterilization-cycles`,
+> `POST/GET /v1/cabinet/sterilization-cycles/:id/pouches`. **Tous les 10 sont maintenant couverts.**
+
+> ⚠️ **`$PHARMACY_ID` toujours périmé** (`f0000000-…-f1`) — redécouvert indépendamment cette ronde :
+> il produit un `404 not_found` sur `POST /v1/account/prescriptions/:id/order`, qu'on peut prendre à
+> tort pour un bug produit. Le bon id reste **`60000000-0000-0000-0000-000000000001`**. Dette du
+> harnais QA signalée depuis R199 — **3 rondes qu'elle coûte du temps à chaque fois**.
+>
+> ⚠️ **Le piège de refresh signalé par R200 s'est re-confirmé, et il est plus large que décrit.**
+> Rafraîchir les jetons en `curl` (`POST /v1/auth/refresh`) invalide la session Playwright du même
+> compte : le parcours praticien a audité **4 écrans de `/login`** (« Votre session a expiré »)
+> avant que je m'en aperçoive. Correctif appliqué : re-login **proactif** toutes les 9 min, en plus
+> du repli sur détection de `/login`.
+>
+> ⚠️ **Piège de harnais NEUF (à retenir) — le repli « bouton le plus bas » choisit le mauvais bouton.**
+> Mon helper de login prenait, à défaut d'`aria-label`, le bouton large le plus bas de l'écran. Sur
+> `praticien/login` c'est **« Créer mon compte praticien »**, pas « Se connecter » : le harnais
+> partait sur `/register-pro` en annonçant `ok:true`, **sans aucune requête `/v1/auth/login`**. Un
+> parcours entier aurait été rapporté comme vert. Règle : un login n'est « ok » que si
+> `POST /v1/auth/login → 200` a été **observé sur le réseau**, pas si l'URL a changé.
+>
+> ⚠️ **`IP_RATE_MAX_ATTEMPTS = 5 / 60 s`** (`api/src/auth/login.rs:27-28`), et le compteur
+> s'incrémente **aussi sur les logins réussis** (la garde est évaluée avant la vérification du mot de
+> passe, `login.rs:130`). 5 connexions d'apps en moins d'une minute suffisent à se faire jeter en
+> `429` — contrainte structurante pour tout harnais multi-apps : **sérialiser les logins**.
+
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| **sterilisation-cycles-et-sachets (B4 étendu, JAMAIS couvert)** | 2026-12-04T06:05Z | **bug** | #8848 P1. Garde d'accord `test_result`/`status` (#7047) contournable par l'orthographe française : `echec`/`ECHEC`/`non_conforme` → 422 ✔, mais `Échec`, `échec`, `non conforme`, `Non conforme`, `NON CONFORME` → **201**, cycle persisté `status:"conforme"`. Reste du module CLEAN : dup `(autoclave_ref,cycle_number)` → 409, dup `code` sachet → 409, cycle hors tenant → 404, `consultation_act_id` bidon → 404, `cycle_number<=0` → 422, RBAC patient → 403, secretary+ → 200. |
+| **orthodontie PATCH + steps (B4 étendu, JAMAIS couvert)** | 2026-12-04T06:20Z | **bug** | #8850 P2. `delivered_at`/`started_at` sans AUCUNE borne : `2099-12-31` et `1900-01-01` acceptés en 201 et persistés, alors que `implant_passport.rs:619` borne `placement_date` (#7743). Machine à états CLEAN par ailleurs : 12 cas limites tous conformes (voir issue). |
+| **cash-register/closing (B1 étendu, JAMAIS couvert)** | 2026-12-04T08:30Z | OK | Gardes toutes correctes, vérifiées **sans créer de clôture** (opération irréversible) : date future → 422 (#4313), J-32 → 422 (#4393), J-31 accepté, format non ISO → 422, champ inconnu → 422, jour déjà clôturé → 409 `cash_register_already_closed`, RBAC patient → 403. ⚠️ l'historique contient encore des lignes **antérieures aux gardes** (`2099-12-31`, `1974-03-07`) — données héritées, pas un défaut de code actuel. |
+| **messages/pinned + pin/unpin (B9 étendu, JAMAIS couvert)** | 2026-12-04T08:35Z | OK | CRUD complet prouvé : post → pin → présent dans `/pinned` → **le secrétariat voit l'épingle du praticien** (X8 interne) → double pin idempotent (200) → unpin → disparu → unpin répété idempotent → pin d'un id inconnu → 404. RBAC patient → 403. |
+| **lab-work-orders/today (JAMAIS couvert)** | 2026-12-04T08:35Z | OK | `[]` côté API, **recoupé avec l'UI** : l'encart « Prothèses du jour » du tableau de bord praticien affiche « Aucune prothèse attendue aujourd'hui ». RBAC secrétariat → 403 (garde clinique). |
+| soins-domicile-infirmiere (B13, X10 complet) | 2026-12-04T06:19Z | OK | Chaîne X10 entière prouvée : estimate 6300 == prix **figé** à la création 6300 ; `offered` → accept → en_route → arrived → done, patient suit chaque étape. **Aucun cul-de-sac** : en-route avant accept → 409, arrived avant en-route → 409, double accept → 409, cancel patient quand l'infirmière est `arrived` → 409, toute transition après `done` → 409, visite d'autrui → 404. Estimate : acte inconnu/liste vide/lat hors borne → 422 ; doublon d'acte compté une fois (6500). |
+| soins-domicile-infirmiere (X11 disponibilité) | 2026-12-04T06:21Z | OK | `is_listed=false` → retirée de `/search/nurses` ; `is_online=false` → **toujours listée avec `is_online:false`** (conforme : `directory.rs:98` `(NOT $5 OR is_online)`), et `?online_only=true` → `{"data":[]}` ✔ param réellement honoré. **Attribution d'offres** : infirmière hors ligne → la demande reste `status:"requested"`, `/nurse/offers` vide (`requests.rs:277` exige `is_online AND is_listed`). `service_radius_m` -5 et 99999999 → 422. |
+| cloisonnement jetons nurse/pharma/pro | 2026-12-04T06:18Z | OK | Jeton `pro` NON scopé sur `/nurse/offers` et `/nurse/profile` → **403** ; jeton `nurse` sur `/pharmacy/orders` → 403 et sur `/cabinet/appointments` → 403. JWT décodés : `kind:"nurse"`+`nurse_id` après `select-nurse-context`, `kind:"pharma"`+`pharmacy_id` après `select-pharmacy-context`. |
+| ordonnance-patient-vers-pharmacie (X1→X2, re-vérification) | 2026-12-04T08:40Z | OK | **Unique re-vérification de la ronde** (flux signalé par un utilisateur réel). 2a création → 201 + RE-GET persisté `status:"draft"` ; **2c la règle draft/signé prouvée DANS LES DEUX SENS** : brouillon absent de `/account/prescriptions` (100 lignes), puis après `sign` la même ordonnance y apparaît `status:"signed"` ; 2d brouillon commandé → **409** `invalid_status`, signée → 201 `status:"received"` ; 2e arrivée côté pharmacie confirmée. Cloisonnement : commande d'une autre pharmacie → 404, token patient/praticien sur `/pharmacy/orders` → 403. |
+| validation noms patient cabinet | 2026-12-04T08:45Z | OK | Hypothèse **invalidée par la mesure** : `patient_display_name:""` observé sur une commande pharmacie venait d'un dossier hérité, pas d'un trou de garde — `POST /v1/cabinet/patients` avec `first_name`/`last_name` vides **ou espaces seuls** → 422. Pas de finding. |
+| annuaire infirmier — filtres | 2026-12-04T06:21Z | OK | `?online_only`, `?q=` (accent-insensible via `translate()`), `?per_page`, rayon géo : tous honorés. Hors rayon (Paris vs Lyon, ~390 km) → `{"data":[]}`. |
+
 ## Ronde R200 — 2026-12-04 (00:00–03:0x UTC) — 4 findings (#8840 #8841 #8842 **corrigés+déployés+re-vérifiés**, #8846 **corrigé et mergé** — PR #8847, déploiement en attente à la clôture), 5/5 apps parcourues, **12/12 lignes cross-app couvertes**, 137 audits d'écran
 
 > **Étape 1bis (diff-driven).** `git log -1 --format=%H -- qa/explored-paths.md` rend `0c571b49`,
