@@ -165,6 +165,52 @@ async fn search_matches_city_and_postal_code() {
     assert_eq!(data[0]["id"], serde_json::json!(in_city));
 }
 
+// ── Régression #8855 : `?city=` était silencieusement jeté par `Query<…>`
+// (champ non déclaré sur `SearchPharmaciesQuery`, pas de `deny_unknown_fields`)
+// → 200 avec l'annuaire entier au lieu de filtrer, et une ville sans aucune
+// pharmacie rendait tout l'annuaire plutôt qu'une liste vide.
+
+#[tokio::test]
+async fn search_city_filters_pharmacies() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let marker = Uuid::new_v4().simple().to_string();
+    let city = format!("Ville{marker}");
+    let in_city =
+        seed_pharmacy_with_address(&db, &format!("Pharma-{marker} Centre"), &city, "00001").await;
+    seed_pharmacy_with_address(
+        &db,
+        &format!("Pharma-{marker} Ailleurs"),
+        &format!("Autre{marker}"),
+        "00002",
+    )
+    .await;
+
+    // `city` doit filtrer (insensible casse/accents) et exclure l'autre ville.
+    let (status, v) = get_pharmacies(&format!("/v1/pharmacies?city={}", city.to_lowercase())).await;
+    assert_eq!(status, StatusCode::OK);
+    let data = v["data"].as_array().unwrap();
+    assert_eq!(
+        data.len(),
+        1,
+        "city=<ville> doit filtrer l'annuaire (#8855)"
+    );
+    assert_eq!(data[0]["id"], serde_json::json!(in_city));
+
+    // Une ville sans aucune pharmacie doit rendre une liste VIDE, pas
+    // l'annuaire entier (symptôme exact de l'issue : `city=Reykjavik`).
+    let (status, v) = get_pharmacies(&format!("/v1/pharmacies?city=Inexistante-{marker}")).await;
+    assert_eq!(status, StatusCode::OK);
+    let data = v["data"].as_array().unwrap();
+    assert_eq!(
+        data.len(),
+        0,
+        "une ville sans pharmacie doit renvoyer une liste vide, pas l'annuaire entier (#8855)"
+    );
+}
+
 // ── Test 2 : tri par distance + rayon ─────────────────────────────────────────
 
 #[tokio::test]

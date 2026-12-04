@@ -144,6 +144,118 @@ async fn insert_provider_with_specialty(db: &PgPool, suffix: &str, specialty_id:
     provider_id
 }
 
+/// Insère un provider listé rattaché à un établissement dont l'adresse porte
+/// la ville donnée (clé `ville`, même convention que le seed #8855/#7658).
+/// Retourne le provider_id.
+async fn insert_provider_with_city(db: &PgPool, suffix: &str, ville: &str) -> Uuid {
+    let cabinet_id = Uuid::new_v4();
+    let user_id = Uuid::new_v4();
+    let provider_id = Uuid::new_v4();
+    let establishment_id = Uuid::new_v4();
+
+    sqlx::query("INSERT INTO cabinet (id, raison_sociale, specialite) VALUES ($1, $2, 'dentaire')")
+        .bind(cabinet_id)
+        .bind(format!("Cabinet City Test {}", suffix))
+        .execute(db)
+        .await
+        .unwrap();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'pro')",
+    )
+    .bind(user_id)
+    .bind(format!("city-pro-{}@nubia.test", suffix))
+    .execute(db)
+    .await
+    .unwrap();
+
+    sqlx::query("INSERT INTO establishment (id, name, address) VALUES ($1, $2, $3)")
+        .bind(establishment_id)
+        .bind(format!("Établissement {}", suffix))
+        .bind(serde_json::json!({"rue": "1 rue Test", "cp": "00000", "ville": ville}))
+        .execute(db)
+        .await
+        .unwrap();
+
+    sqlx::query(
+        "INSERT INTO provider (id, cabinet_id, user_id, establishment_id, display_name, rpps_verified, is_listed) \
+         VALUES ($1, $2, $3, $4, $5, true, true)",
+    )
+    .bind(provider_id)
+    .bind(cabinet_id)
+    .bind(user_id)
+    .bind(establishment_id)
+    .bind(format!("Dr City {}", suffix))
+    .execute(db)
+    .await
+    .unwrap();
+
+    provider_id
+}
+
+// ── Régression #8855 : `?city=` était silencieusement jeté par `Query<…>`
+// (champ non déclaré sur `SearchProvidersQuery`, pas de `deny_unknown_fields`)
+// → 200 avec l'annuaire national entier au lieu de filtrer.
+
+#[tokio::test]
+async fn search_providers_city_filters_providers() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let suffix = Uuid::new_v4().to_string();
+    let ville = format!("Ville{}", suffix.replace('-', ""));
+    let in_city_id = insert_provider_with_city(&db, &format!("in-{suffix}"), &ville).await;
+    let other_city_id =
+        insert_provider_with_city(&db, &format!("other-{suffix}"), "Autre-Ville").await;
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: "test-secret".into(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/v1/search/providers?per_page=100&city={}",
+                    ville.to_lowercase()
+                ))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let data = v["data"].as_array().expect("data doit être un tableau");
+
+    assert!(
+        data.iter()
+            .any(|e| e["provider_id"].as_str() == Some(&in_city_id.to_string())),
+        "city=<ville> doit retourner le praticien de cette ville (#8855)"
+    );
+    assert!(
+        !data
+            .iter()
+            .any(|e| e["provider_id"].as_str() == Some(&other_city_id.to_string())),
+        "city=<ville> ne doit PAS retourner un praticien d'une autre ville — \
+         le filtre doit être réellement appliqué, pas silencieusement jeté (#8855)"
+    );
+
+    sqlx::query("DELETE FROM provider WHERE id = ANY($1)")
+        .bind([in_city_id, other_city_id].as_slice())
+        .execute(&db)
+        .await
+        .ok();
+}
+
 // ── Test : `q` = nom de profession → retourne les praticiens de cette profession (#3417) ──
 
 #[tokio::test]

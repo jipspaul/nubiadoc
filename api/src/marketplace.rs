@@ -287,6 +287,17 @@ pub struct SearchProvidersQuery {
     /// reste prioritaire si les deux sont fournis.
     pub has_saturday_slot: Option<bool>,
     pub tiers_payant: Option<bool>,
+    /// #8855 : `city` est le nom de filtre le plus naturel pour un annuaire —
+    /// l'annuaire jumeau `/v1/pharmacies` (`SearchPharmaciesQuery::city`) le
+    /// publie déjà sous ce nom dans sa propre réponse (`address.city`). Sans
+    /// ce champ, un client qui réutilise ce nom ici le voyait silencieusement
+    /// jeté par `Query<…>` (pas de `deny_unknown_fields`) : 200 avec
+    /// l'annuaire national entier, sans aucun signal — alors que `place`
+    /// (géocodage + rayon) donnait le bon résultat pour la même requête.
+    /// Distinct de `near`/`place`/`bbox` : égalité stricte sur le nom de
+    /// ville (colonne `establishment.address->>'ville'`), pas une résolution
+    /// géographique.
+    pub city: Option<String>,
     pub sort: Option<String>,
     pub page: Option<i64>,
     pub per_page: Option<i64>,
@@ -945,6 +956,9 @@ pub async fn search_slots(
             }
         }
     }
+    if let Some(city) = params.city.as_deref() {
+        crate::text_validation::reject_nul_byte(city)?;
+    }
     // #8655 : symétrique à InvalidQuoteStatusFilter/InvalidCategoryFilter —
     // une valeur hors de VALID_AVAILABLE_VALUES tombait dans le bras `_ => ""`
     // d'available_time_clause et désactivait silencieusement le filtre.
@@ -968,6 +982,14 @@ pub async fn search_slots(
     // sur `/v1/acts` et `/v1/specialties`) filtrent tous les deux la même
     // colonne.
     let effective_specialty = params.specialty.or(params.specialty_id);
+    // #8855 : même normalisation que `q` — pli casse en Rust, pli accents en
+    // SQL via translate() ; comparaison stricte (pas LIKE), `city` est un nom
+    // de ville, pas un motif.
+    let city_filter = params
+        .city
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|c| !c.is_empty());
     let (near_lat, near_lng, radius_km) = resolve_geo_filter(
         params.near.as_deref(),
         params.lat,
@@ -1108,12 +1130,13 @@ pub async fn search_slots(
     // $1=near_lat  $2=near_lng  $3=radius_m  $4=q  $5=specialty_id
     // $6=sector    $7=teleconsult  $8=pmr     $9=accepts_new(+alias accepts_new_patients)  $10=languages
     // $11=bbox_min_lng  $12=bbox_min_lat  $13=bbox_max_lng  $14=bbox_max_lat
-    // $15=tiers_payant  $16=provider_id  $17=date  $18=from  $19=to
+    // $15=tiers_payant  $16=city  $17=provider_id  $18=date  $19=from  $20=to
     let from_where_clause = format!(
         "FROM availability_slot sl \
          JOIN provider p ON p.id = sl.provider_id \
          LEFT JOIN specialty s ON s.id = p.specialty_id \
          LEFT JOIN profession pr ON pr.id = s.profession_id \
+         LEFT JOIN establishment e ON e.id = p.establishment_id \
          WHERE p.is_listed = true \
              AND {SLOT_BOOKABLE_CLAUSE} \
              AND sl.deleted_at IS NULL \
@@ -1148,10 +1171,13 @@ pub async fn search_slots(
                       AND ST_Within(p.geo::geometry, \
                           ST_MakeEnvelope($11, $12, $13, $14, 4326)))) \
              AND ($15::boolean IS NULL OR p.tiers_payant = $15) \
-             AND ($16::uuid IS NULL OR p.id = $16) \
-             AND ($17::date IS NULL OR sl.starts_at::date = $17) \
-             AND ($18::timestamptz IS NULL OR sl.starts_at >= $18) \
-             AND ($19::timestamptz IS NULL OR sl.starts_at < $19) \
+             AND ($16::text IS NULL \
+                  OR translate(lower(e.address->>'ville'), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
+                       = translate($16, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn')) \
+             AND ($17::uuid IS NULL OR p.id = $17) \
+             AND ($18::date IS NULL OR sl.starts_at::date = $18) \
+             AND ($19::timestamptz IS NULL OR sl.starts_at >= $19) \
+             AND ($20::timestamptz IS NULL OR sl.starts_at < $20) \
              {available_clause}"
     );
 
@@ -1168,7 +1194,7 @@ pub async fn search_slots(
          {from_where_clause} \
          GROUP BY p.id \
          ORDER BY {sort_clause} \
-         LIMIT $20 OFFSET $21"
+         LIMIT $21 OFFSET $22"
     );
 
     let total: i64 = sqlx::query(&count_sql)
@@ -1187,10 +1213,11 @@ pub async fn search_slots(
         .bind(bbox_max_lng) // $13
         .bind(bbox_max_lat) // $14
         .bind(params.tiers_payant) // $15
-        .bind(provider_id_filter) // $16
-        .bind(date_filter) // $17
-        .bind(from_filter) // $18
-        .bind(to_filter) // $19
+        .bind(city_filter.as_deref()) // $16
+        .bind(provider_id_filter) // $17
+        .bind(date_filter) // $18
+        .bind(from_filter) // $19
+        .bind(to_filter) // $20
         .fetch_one(&state.db)
         .await
         .map_err(|_| AppError::Internal)?
@@ -1213,12 +1240,13 @@ pub async fn search_slots(
         .bind(bbox_max_lng) // $13
         .bind(bbox_max_lat) // $14
         .bind(params.tiers_payant) // $15
-        .bind(provider_id_filter) // $16
-        .bind(date_filter) // $17
-        .bind(from_filter) // $18
-        .bind(to_filter) // $19
-        .bind(per_page) // $20
-        .bind(offset) // $21
+        .bind(city_filter.as_deref()) // $16
+        .bind(provider_id_filter) // $17
+        .bind(date_filter) // $18
+        .bind(from_filter) // $19
+        .bind(to_filter) // $20
+        .bind(per_page) // $21
+        .bind(offset) // $22
         .fetch_all(&state.db)
         .await
         .map_err(|_| AppError::Internal)?;
@@ -1338,6 +1366,9 @@ pub async fn search_providers(
             }
         }
     }
+    if let Some(city) = params.city.as_deref() {
+        crate::text_validation::reject_nul_byte(city)?;
+    }
     // #8655 : symétrique à InvalidQuoteStatusFilter/InvalidCategoryFilter —
     // une valeur hors de VALID_AVAILABLE_VALUES tombait dans le bras `_ => ""`
     // d'available_time_clause et désactivait silencieusement le filtre.
@@ -1361,6 +1392,14 @@ pub async fn search_providers(
     // sur `/v1/acts` et `/v1/specialties`) filtrent tous les deux la même
     // colonne.
     let effective_specialty = params.specialty.or(params.specialty_id);
+    // #8855 : même normalisation que `q` — pli casse en Rust, pli accents en
+    // SQL via translate() ; comparaison stricte (pas LIKE), `city` est un nom
+    // de ville, pas un motif.
+    let city_filter = params
+        .city
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|c| !c.is_empty());
     let (near_lat, near_lng, radius_km) = resolve_geo_filter(
         params.near.as_deref(),
         params.lat,
@@ -1475,7 +1514,7 @@ pub async fn search_providers(
     // $1=near_lat  $2=near_lng  $3=radius_m  $4=q  $5=specialty_id
     // $6=sector    $7=teleconsult  $8=pmr     $9=accepts_new(+alias accepts_new_patients)  $10=languages
     // $11=bbox_min_lng  $12=bbox_min_lat  $13=bbox_max_lng  $14=bbox_max_lat
-    // $15=tiers_payant  $16=per_page  $17=offset
+    // $15=tiers_payant  $16=city  $17=per_page  $18=offset
     //
     // from_where_clause est partagé entre la requête paginée et le COUNT
     // dédié ci-dessous (#3840) : COUNT(*) OVER() portait le total par les
@@ -1516,6 +1555,9 @@ pub async fn search_providers(
                       AND ST_Within(p.geo::geometry, \
                           ST_MakeEnvelope($11, $12, $13, $14, 4326)))) \
              AND ($15::boolean IS NULL OR p.tiers_payant = $15) \
+             AND ($16::text IS NULL \
+                  OR translate(lower(e.address->>'ville'), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
+                       = translate($16, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn')) \
              {available_clause}"
     );
 
@@ -1552,7 +1594,7 @@ pub async fn search_providers(
              e.address \
          {from_where_clause} \
          ORDER BY {sort_clause} \
-         LIMIT $16 OFFSET $17"
+         LIMIT $17 OFFSET $18"
     );
 
     let count_sql = format!("SELECT COUNT(*) AS total_count {from_where_clause}");
@@ -1573,6 +1615,7 @@ pub async fn search_providers(
         .bind(bbox_max_lng) // $13
         .bind(bbox_max_lat) // $14
         .bind(params.tiers_payant) // $15
+        .bind(city_filter.as_deref()) // $16
         .fetch_one(&state.db)
         .await
         .map_err(|_| AppError::Internal)?
@@ -1595,8 +1638,9 @@ pub async fn search_providers(
         .bind(bbox_max_lng) // $13
         .bind(bbox_max_lat) // $14
         .bind(params.tiers_payant) // $15
-        .bind(per_page) // $16
-        .bind(offset) // $17
+        .bind(city_filter.as_deref()) // $16
+        .bind(per_page) // $17
+        .bind(offset) // $18
         .fetch_all(&state.db)
         .await
         .map_err(|_| AppError::Internal)?;
