@@ -76,4 +76,41 @@ void main() {
       expect(order.validUntil, DateTime.parse('2026-11-10T00:00:00Z'));
     });
   });
+
+  group('PharmacyOrderDto.patientDisplayName (#8862)', () {
+    final baseJson = {
+      'id': 'o1',
+      'pharmacy_id': 'p1',
+      'prescription_id': 'rx1',
+      'status': 'received',
+      'received_at': '2026-08-01T10:00:00Z',
+    };
+
+    test('chaîne vide → null (pas de repli affiché autrement)', () {
+      final order = PharmacyOrderDto.fromJson({
+        ...baseJson,
+        'patient_display_name': '',
+      }).toDomain();
+
+      expect(order.patientDisplayName, isNull);
+    });
+
+    test('chaîne blanche → null', () {
+      final order = PharmacyOrderDto.fromJson({
+        ...baseJson,
+        'patient_display_name': '   ',
+      }).toDomain();
+
+      expect(order.patientDisplayName, isNull);
+    });
+
+    test('nom renseigné → inchangé', () {
+      final order = PharmacyOrderDto.fromJson({
+        ...baseJson,
+        'patient_display_name': 'Marc D.',
+      }).toDomain();
+
+      expect(order.patientDisplayName, 'Marc D.');
+    });
+  });
 }

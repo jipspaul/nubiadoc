@@ -2,6 +2,15 @@ import 'package:nubia_data/src/remote/pharmacy_directory/pharmacy_dto.dart';
 import 'package:nubia_data/src/remote/prescriptions/prescription_dto.dart';
 import 'package:nubia_domain/src/entities/pharmacy_order.dart';
 
+/// Normalise une chaîne vide/blanche en `null` (#8862) — certaines fiches
+/// patient antérieures aux gardes de création (#422 sur nom vide) ont un
+/// `first_name`/`last_name` vide en base ; le back les snapshote telles
+/// quelles sur `patient_display_name` (`""`, pas `null`). Les widgets
+/// d'affichage ne retombent que sur `??`, donc sans ce filtrage la cellule
+/// Patient reste vide au lieu d'afficher le repli « Patient ».
+String? _blankToNull(String? value) =>
+    (value == null || value.trim().isEmpty) ? null : value;
+
 class PharmacyOrderDto {
   final String id;
   final String pharmacyId;
@@ -83,7 +92,8 @@ class PharmacyOrderDto {
         pharmacyOpeningHours:
             PharmacyDto.formatOpeningHours(json['pharmacy_opening_hours']),
         pharmacyDistanceM: (json['pharmacy_distance_m'] as num?)?.toDouble(),
-        patientDisplayName: json['patient_display_name'] as String?,
+        patientDisplayName:
+            _blankToNull(json['patient_display_name'] as String?),
         orderRef: json['order_ref'] as String?,
         prescriberName: json['prescriber_name'] as String?,
         prescriberPractice: json['prescriber_practice'] as String?,
