@@ -83,16 +83,16 @@ class _QuoteDetailViewState extends State<QuoteDetailView> {
                 if (quote.status == QuoteStatus.signed)
                   AmountHeader(
                     label: 'Reste à votre charge',
-                    amount: formatQuoteCents(quote.patientShareCents),
+                    amount: NubiaMoney.formatCents(quote.patientShareCents),
                     caption: [
                       if (quote.quoteRef.isNotEmpty) quote.quoteRef,
-                      'sur ${formatQuoteCents(quote.totalCents)} · après remboursements',
+                      'sur ${NubiaMoney.formatCents(quote.totalCents)} · après remboursements',
                     ].join(' · '),
                   )
                 else
                   AmountHeader(
                     label: 'Total du plan de soins',
-                    amount: formatQuoteCents(quote.totalCents),
+                    amount: NubiaMoney.formatCents(quote.totalCents),
                     caption: [
                       if (quote.quoteRef.isNotEmpty) quote.quoteRef,
                       if (quote.practitionerName.isNotEmpty)
