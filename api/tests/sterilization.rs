@@ -332,6 +332,64 @@ async fn echec_test_result_rejects_conforme_status() {
     cleanup(&db, &f).await;
 }
 
+// ── Test 1c-bis (#8848) : variantes accentuées/espacées de "echec"/"non_conforme" ──
+
+#[tokio::test]
+async fn accented_or_spaced_test_result_rejects_conforme_status() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_secretary_token(f.user_id, f.cabinet_id);
+
+    for (cycle_number, test_result) in [
+        (1, "Échec"),
+        (2, "échec"),
+        (3, "ECHEC"),
+        (4, "Non conforme"),
+        (5, "non conforme"),
+        (6, "NON CONFORME"),
+    ] {
+        let (status, resp) = call(
+            state_with(app_pool().await),
+            "POST",
+            "/v1/cabinet/sterilization-cycles",
+            &token,
+            Some(json!({
+                "autoclave_ref": "Autoclave-Echec-8848",
+                "cycle_number": cycle_number,
+                "test_kind": "bowie_dick",
+                "test_result": test_result,
+                "status": "conforme"
+            })),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "test_result={test_result:?} doit être reconnu comme un verdict d'échec, quelle que soit son orthographe : {resp}"
+        );
+    }
+
+    let (status, list) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/sterilization-cycles",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        list.as_array().unwrap().len(),
+        0,
+        "aucun des cycles rejetés ne doit être persisté"
+    );
+
+    cleanup(&db, &f).await;
+}
+
 // ── Test 1d (#7047) : plafond de longueur sur `autoclave_ref`/`test_result` ──
 
 #[tokio::test]

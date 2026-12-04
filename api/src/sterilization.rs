@@ -48,6 +48,32 @@ const RESULT_REQUIRED_STATUS: [(&str, &str); 3] = [
     ("echec", "non_conforme"),
 ];
 
+/// Normalise `test_result` pour la comparaison contre
+/// [`RESULT_REQUIRED_STATUS`] (#8848) : minuscules, diacritiques français
+/// repliés (`échec` → `echec`) et espaces repliés en `_` (`non conforme` →
+/// `non_conforme`) — sinon ces deux écritures, pourtant les plus naturelles
+/// pour un francophone, contournaient le garde-fou #7047.
+fn normalize_test_result(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'à' | 'â' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' => 'i',
+            'ô' | 'ö' => 'o',
+            'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            c if c.is_whitespace() => '_',
+            c => c,
+        })
+        .collect::<String>()
+        .split('_')
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("_")
+}
+
 // ── GET/POST /v1/cabinet/sterilization-cycles ────────────────────────────────
 
 /// Un cycle de stérilisation.
@@ -165,8 +191,11 @@ pub async fn create_sterilization_cycle(
     }
     // #7047 : `test_result` en "echec"/"conforme"/"non_conforme" doit
     // s'accorder avec `status` — sinon un test en échec pouvait être
-    // enregistré comme cycle conforme.
-    let normalized_result = test_result.to_lowercase();
+    // enregistré comme cycle conforme. #8848 : `to_lowercase()` seul ne
+    // repliait ni les diacritiques ("Échec" ≠ "echec") ni le séparateur
+    // ("non conforme" ≠ "non_conforme") — la seule orthographe bloquée
+    // était celle qu'un francophone n'écrit jamais.
+    let normalized_result = normalize_test_result(test_result);
     if let Some(&(_, required_status)) = RESULT_REQUIRED_STATUS
         .iter()
         .find(|(result, _)| *result == normalized_result)
@@ -418,4 +447,23 @@ pub async fn list_sterilized_pouches(
         .collect::<Result<Vec<_>, AppError>>()?;
 
     Ok(Json(pouches))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_test_result_folds_accents_and_separators() {
+        assert_eq!(normalize_test_result("echec"), "echec");
+        assert_eq!(normalize_test_result("ECHEC"), "echec");
+        assert_eq!(normalize_test_result("Échec"), "echec");
+        assert_eq!(normalize_test_result("échec"), "echec");
+        assert_eq!(normalize_test_result("non_conforme"), "non_conforme");
+        assert_eq!(normalize_test_result("non conforme"), "non_conforme");
+        assert_eq!(normalize_test_result("Non conforme"), "non_conforme");
+        assert_eq!(normalize_test_result("NON CONFORME"), "non_conforme");
+        assert_eq!(normalize_test_result("  non   conforme  "), "non_conforme");
+        assert_eq!(normalize_test_result("virage complet"), "virage_complet");
+    }
 }
