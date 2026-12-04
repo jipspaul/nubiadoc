@@ -10,8 +10,12 @@ enum DocumentCategory {
   report,
   consent,
   instructions,
+  certificate,
   mutualCard,
   vitalCard,
+  letter,
+  dmsm,
+  implantPassport,
   other,
 }
 

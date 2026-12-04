@@ -12,6 +12,11 @@ void main() {
   // API (categoryCounts additionne) mais le filtre n'en interrogeait qu'une
   // (getByCategory) — getByCategory doit interroger exactement les mêmes
   // codes API que categoryCounts additionne pour cette catégorie.
+  //
+  // #8883 : `attestation`, `courrier`, `dmsm` et `passeport_implantaire` ont
+  // désormais chacune leur propre [DocumentCategory] (elles n'écrasent plus
+  // `instructions`/`other`) — chaque catégorie n'interroge donc plus que son
+  // propre code API.
   group('DocumentRepositoryImpl.getByCategory', () {
     late MockDocumentApi api;
     late DocumentRepositoryImpl repository;
@@ -31,42 +36,81 @@ void main() {
           createdAt: createdAt,
         );
 
-    test(
-        'instructions interroge consigne ET attestation, puis fusionne/trie '
-        'par date', () async {
+    test('instructions interroge uniquement consigne', () async {
       when(() => api.getByCategory('consigne')).thenAnswer(
         (_) async => [dto('c1', 'consigne', '2026-09-18T09:00:00Z')],
-      );
-      when(() => api.getByCategory('attestation')).thenAnswer(
-        (_) async => [dto('a1', 'attestation', '2026-09-30T09:00:00Z')],
       );
 
       final result =
           await repository.getByCategory(DocumentCategory.instructions);
 
       final docs = result.fold((_) => <Document>[], (docs) => docs);
-      expect(docs.map((d) => d.id), ['a1', 'c1']);
+      expect(docs.map((d) => d.id), ['c1']);
       verify(() => api.getByCategory('consigne')).called(1);
-      verify(() => api.getByCategory('attestation')).called(1);
+      verifyNever(() => api.getByCategory('attestation'));
     });
 
-    test(
-        'other interroge les catégories API sans correspondance '
-        '(courrier, dmsm, passeport_implantaire) — jamais "other"', () async {
+    test('certificate interroge uniquement attestation', () async {
+      when(() => api.getByCategory('attestation')).thenAnswer(
+        (_) async => [dto('a1', 'attestation', '2026-09-30T09:00:00Z')],
+      );
+
+      final result =
+          await repository.getByCategory(DocumentCategory.certificate);
+
+      final docs = result.fold((_) => <Document>[], (docs) => docs);
+      expect(docs.map((d) => d.id), ['a1']);
+      verify(() => api.getByCategory('attestation')).called(1);
+      verifyNever(() => api.getByCategory('consigne'));
+    });
+
+    test('letter interroge uniquement courrier', () async {
       when(() => api.getByCategory('courrier')).thenAnswer(
         (_) async => [dto('co1', 'courrier', '2026-09-01T09:00:00Z')],
       );
+
+      final result = await repository.getByCategory(DocumentCategory.letter);
+
+      final docs = result.fold((_) => <Document>[], (docs) => docs);
+      expect(docs.map((d) => d.id), ['co1']);
+      verify(() => api.getByCategory('courrier')).called(1);
+    });
+
+    test('dmsm interroge uniquement dmsm', () async {
       when(() => api.getByCategory('dmsm')).thenAnswer(
         (_) async => [dto('d1', 'dmsm', '2026-09-02T09:00:00Z')],
       );
-      when(() => api.getByCategory('passeport_implantaire'))
-          .thenAnswer((_) async => []);
 
+      final result = await repository.getByCategory(DocumentCategory.dmsm);
+
+      final docs = result.fold((_) => <Document>[], (docs) => docs);
+      expect(docs.map((d) => d.id), ['d1']);
+      verify(() => api.getByCategory('dmsm')).called(1);
+    });
+
+    test('implantPassport interroge uniquement passeport_implantaire',
+        () async {
+      when(() => api.getByCategory('passeport_implantaire')).thenAnswer(
+        (_) async => [dto('p1', 'passeport_implantaire', '2026-09-03T09:00:00Z')],
+      );
+
+      final result =
+          await repository.getByCategory(DocumentCategory.implantPassport);
+
+      final docs = result.fold((_) => <Document>[], (docs) => docs);
+      expect(docs.map((d) => d.id), ['p1']);
+      verify(() => api.getByCategory('passeport_implantaire')).called(1);
+    });
+
+    test(
+        'other n\'interroge aucune catégorie API — les 14 catégories '
+        'serveur ont désormais toutes une correspondance individuelle',
+        () async {
       final result = await repository.getByCategory(DocumentCategory.other);
 
       final docs = result.fold((_) => <Document>[], (docs) => docs);
-      expect(docs.map((d) => d.id), ['d1', 'co1']);
-      verifyNever(() => api.getByCategory('other'));
+      expect(docs, isEmpty);
+      verifyNever(() => api.getByCategory(any()));
     });
   });
 }

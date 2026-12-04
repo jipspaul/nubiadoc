@@ -145,12 +145,12 @@ class DocumentRepositoryImpl implements DocumentRepository {
   }
 
   /// Catégories API connues et leur [DocumentCategory] — utilisé par
-  /// [categoryCounts] pour interroger chaque catégorie séparément. `consigne`
-  /// et `attestation` se replient tous deux sur [DocumentCategory.instructions]
-  /// (même règle que [DocumentDto.parseCategory]) et leurs comptes s'additionnent.
-  /// Les catégories hors de cette liste (ex. courrier, dmsm) ne sont pas
-  /// interrogées individuellement : elles composent le reliquat affiché
-  /// comme « Autre » (totalCount - somme de ces comptes), calculé côté écran.
+  /// [categoryCounts] pour interroger chaque catégorie séparément. Même règle
+  /// que [DocumentDto.parseCategory] : chaque code API de
+  /// `VALID_CATEGORIES` (`api/src/documents.rs`) a désormais sa propre
+  /// [DocumentCategory] (#8883) — `attestation`, `courrier`, `dmsm` et
+  /// `passeport_implantaire` n'écrasent plus ou ne noient plus d'autres
+  /// catégories.
   static const _categoryApiCodes = <(String, DocumentCategory)>[
     ('devis', DocumentCategory.quote),
     ('facture', DocumentCategory.invoice),
@@ -161,22 +161,25 @@ class DocumentRepositoryImpl implements DocumentRepository {
     ('cr', DocumentCategory.report),
     ('consentement', DocumentCategory.consent),
     ('consigne', DocumentCategory.instructions),
-    ('attestation', DocumentCategory.instructions),
+    ('attestation', DocumentCategory.certificate),
     ('carte_mutuelle', DocumentCategory.mutualCard),
+    ('courrier', DocumentCategory.letter),
+    ('dmsm', DocumentCategory.dmsm),
+    ('passeport_implantaire', DocumentCategory.implantPassport),
   ];
 
   /// Catégories API valides (`api/src/documents.rs` VALID_CATEGORIES) sans
   /// correspondance individuelle dans [_categoryApiCodes] — composent le
   /// reliquat affiché comme « Autre » (calculé côté écran, voir
-  /// `documents_page.dart` `_facets`). `other` seul n'existe pas côté API :
-  /// `list_documents` renvoie alors 0 résultat sans même requêter la base.
-  static const _otherApiCodes = ['courrier', 'dmsm', 'passeport_implantaire'];
+  /// `documents_page.dart` `_facets`). Vide depuis #8883 : les 14 catégories
+  /// serveur ont désormais toutes une [DocumentCategory] dédiée ; « Autre »
+  /// ne devrait plus jamais recevoir de document (`carte_vitale` n'est pas
+  /// dans `VALID_CATEGORIES` et ne peut donc jamais en être la source).
+  static const _otherApiCodes = <String>[];
 
   /// Codes API à interroger pour [getByCategory] — doit couvrir exactement
   /// les mêmes codes que [categoryCounts] additionne pour cette catégorie
-  /// (#8375) : sinon une puce annonce un compte qu'elle n'honore pas (ex.
-  /// « Consigne 24 » n'interrogeait que `consigne`, alors que son compte
-  /// additionne `consigne` + `attestation`).
+  /// (#8375) : sinon une puce annonce un compte qu'elle n'honore pas.
   static List<String> _categoryApiCodesFor(DocumentCategory category) {
     if (category == DocumentCategory.other) return _otherApiCodes;
     return [
@@ -205,10 +208,18 @@ class DocumentRepositoryImpl implements DocumentRepository {
         return 'consentement';
       case DocumentCategory.instructions:
         return 'consigne';
+      case DocumentCategory.certificate:
+        return 'attestation';
       case DocumentCategory.mutualCard:
         return 'carte_mutuelle';
       case DocumentCategory.vitalCard:
         return 'carte_vitale';
+      case DocumentCategory.letter:
+        return 'courrier';
+      case DocumentCategory.dmsm:
+        return 'dmsm';
+      case DocumentCategory.implantPassport:
+        return 'passeport_implantaire';
       case DocumentCategory.other:
         return 'other';
     }
