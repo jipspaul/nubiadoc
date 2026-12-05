@@ -4810,3 +4810,12 @@ rendent désormais `60,00 €` / `0,00 €` / `0,00 €` / `60,00 €`, un seul 
 > prêtes. Le pharmacien **désigne la commande AVANT de scanner**, ce qui est exactement la garde que
 > l'API matérialise par `expected_order_id` (prouvée côté API la même ronde : bon code + mauvaise
 > commande → `pickup_order_mismatch`). L'écran rend la garde structurelle, pas seulement déclarative.
+
+### R207 — addendum 5 : 12ᵉ comparaison (Praticien Consultation v2 — « au fauteuil »)
+
+| app | écran/route | viewport | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|---|
+| praticien | `/consultation` → séance ouverte | 1280×800 | `Praticien Consultation v2.html` | **conforme (rendu + MÉCANIQUE prescrite exécutée)** | **Layout 2 colonnes conservé au viewport cible** : à gauche « Schéma dentaire » (grille FDI complète 18→38, légende « Acte de la séance / Soin antérieur / À surveiller / Saine ») puis « **Actes de la séance** » ; à droite recherche « Code CCAM ou libellé » + « **Favoris** » + « **Note de séance** » (⌘S). En-tête de séance : médaillon, **pastilles d'alerte clinique** (Allergie pénicilline, Allergie QA-R91, **Anticoagulant (AVK)**, ALD, Grossesse, Maladie cardiovasculaire), pastille « Séance en cours », **« TOTAL SÉANCE 0,00 € »** et « Terminer la séance ». **La mécanique prescrite par la maquette — « l'encart *Actes de la séance* se remplit RÉELLEMENT quand on ajoute un acte » — est prouvée de bout en bout** : clic sur la dent **16** → bandeau « Dent 16 sélectionnée » + « Effacer la dent sélectionnée » ; clic sur le favori « Pose d'un implant dentaire · HBLD001 » → boîte pré-remplie (**Numéro de dent 16** repris de la sélection, Montant 600,00 €) ; « Ajouter » → **`409 clinical_risk_warning`** et une **alerte clinique** à l'écran (« Patient sous anticoagulants (dossier médical) — vérifier le risque hémorragique avant l'acte HBLD001 (invasif) ») ; bouton « **Compris** » → `POST /v1/cabinet/consultations/:id/acts` **200**, relecture de la séance, et l'encart affiche « **16 · Pose d'un implant dentaire · HBLD001 · 21:11 · 600,00 €** ». Le garde-fou #4057 (`risk_acknowledged`, tracé dans `audit_log`) fonctionne **et** l'écran le rend lisible. | 2026-12-05T20:26Z |
+
+> **Total R207 : 12 écrans comparés à LEUR maquette** (quota : 5) — 3 divergents (#8949, #8950,
+> #8951), 1 défaut de libellé (#8953), 8 conformes, dont **6 avec la mécanique réellement exécutée**.
