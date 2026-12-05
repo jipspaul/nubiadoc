@@ -14599,3 +14599,18 @@ re-vérifié en toute fin : `is_online:true`, `is_listed:true`, `service_radius_
 | B3 coffre-fort documents | 2026-12-05T07:32Z | OK | Upload PNG 201 (+ `sha256`), listé, **download 200 pour le patient seul** (praticien 403, secrétariat 403, anonyme 401). MIME hors liste blanche (`text/plain`) → 422. Catégorie inconnue → 422. **Traversée de chemin neutralisée** : `filename=../../etc/passwd` persiste comme `passwd`. Pas de route `DELETE /v1/documents/:id` (405) — la corbeille patient passe par `/oubliettes`. |
 | B8 notifications | 2026-12-05T07:25Z | OK | `POST /:id/read` → `unread_count` 1 → 0, `is_read:true` persisté ; second appel idempotent ; notification d'un autre compte → 404. `/reminders` rend des rappels liés au bon RDV. |
 | smoke endpoints jamais couverts | 2026-12-05T07:30Z | OK | `/cabinet/agenda?date=` (practitioners+slots), `/cabinet/lab-price-list` (6), `/cabinet/ccam-stock-mappings` (3), `/cabinet/today-notes` (3), `/cabinet/vcard` (vCard 4.0 valide), `/professions` (2), `/specialties` (3), `/acts` (5), `/ccam/acts` (25) — tous 200 et cohérents. |
+
+> ### R205 — trois findings corrigés, mergés, déployés ET re-vérifiés en live DANS la ronde même
+> - **#8916** (P1) — `GET /v1/cabinet/slots?date=2026-12-05` → **`400 unsupported_date_window_param`**,
+>   « Le paramètre `date` n'est pas supporté sur cet endpoint ; utilisez `from` et/ou `to`. » Idem pour
+>   `?from_date=` et `?to_date=`. La doctrine est désormais symétrique entre les deux frères de
+>   `scheduling.rs`.
+> - **#8919** (P2) — `GET /v1/cabinet/tasks?limit=3` → **200 avec 3 éléments** (contre 123 et
+>   157 337 octets quel que soit le paramètre) ; `?page=2` → **`400 unsupported_pagination_param`**.
+> - **#8922** (P2) — devis DEV-4161 rouvert à 390×844 : la barre de ventilation affiche désormais
+>   « 0 € / 0 € / **1 460 €** », à l'unisson de l'en-tête (« 1 460 € »), des actes (« 260 € »,
+>   « 1 200 € ») et de l'acompte (« 438 € »). **Une seule convention monétaire sur tout l'écran**,
+>   comme la maquette `Patient Facturation v2` le prescrit. Capture : `qa/screenshots/patient/verif-8922-390.png`.
+>
+> Restent ouverts à la clôture : **#8918** (P2, raccourcis clavier Devis secrétariat),
+> **#8920** (P2, `?status=` avalé par 5 endpoints), **#8924** (P1, composeur d'équipe secrétariat).
