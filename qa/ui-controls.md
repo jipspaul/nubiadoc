@@ -16855,3 +16855,101 @@ Lecture des verdicts non-OK :
 > `/implant-passport/:id`, `/book`, `/questionnaire-medical/:cabinetId` ; praticien `/patients/:id/courrier`,
 > `/cabinet-setup`, `/lab-stats` (approfondissement) ; secrétariat `/devis/:id`, `/patients/new`
 > (formulaire complet jusqu'à la création) ; pharmacie `/pickup-scan` (écran dédié).
+
+### R207 — chiffres DÉFINITIFS de clôture : 83 écrans, 1 739 contrôles inventoriés, 1 538 activés
+
+> Dernière mise à jour du ledger (les 5 écrans ajoutés après le tableau précédent : patient
+> `/rdv/:id/prepare`, `/reviews`, `/book`, `/forgot-password`, pharmacie `/pickup-scan`).
+> Répartition finale : praticien 25 · patient 24 · secrétariat 23 · pharmacie 9 · infirmière 2.
+> **256 captures** déposées dans `qa/screenshots/` (écrans live, maquettes v2 au même viewport, et
+> sondes de vérification).
+
+| app | écran/route | inventoriés | activés | OK | morts (à vérifier) | cassés | non activés |
+|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 9 | 8 | 7 | 1 | 0 | 1 |
+| infirmiere | `/notification-preferences` | 3 | 3 | 3 | 0 | 0 | 0 |
+| patient | `/` | 18 | 18 | 17 | 1 | 0 | 0 |
+| patient | `/book` | 12 | 10 | 5 | 5 | 0 | 2 |
+| patient | `/coverage-setup` | 7 | 7 | 5 | 2 | 0 | 0 |
+| patient | `/documents` | 29 | 29 | 24 | 5 | 0 | 0 |
+| patient | `/financial` | 8 | 8 | 1 | 0 | 7 | 0 |
+| patient | `/forgot-password` | 3 | 2 | 2 | 0 | 0 | 0 |
+| patient | `/home-care` | 17 | 14 | 14 | 0 | 0 | 3 |
+| patient | `/home-care/new` | 13 | 11 | 7 | 4 | 0 | 0 |
+| patient | `/implant-passport` | 7 | 6 | 6 | 0 | 0 | 1 |
+| patient | `/mes-rdv` | 13 | 12 | 8 | 4 | 0 | 1 |
+| patient | `/messaging` | 14 | 14 | 13 | 1 | 0 | 0 |
+| patient | `/notifications` | 21 | 18 | 17 | 1 | 0 | 3 |
+| patient | `/oubliettes` | 11 | 11 | 11 | 0 | 0 | 0 |
+| patient | `/pharmacy` | 7 | 7 | 5 | 2 | 0 | 0 |
+| patient | `/prescriptions` | 11 | 11 | 11 | 0 | 0 | 0 |
+| patient | `/profile` | 17 | 16 | 14 | 2 | 0 | 0 |
+| patient | `/profile/consents` | 9 | 4 | 4 | 0 | 0 | 3 |
+| patient | `/profile/coverage` | 1 | 1 | 1 | 0 | 0 | 0 |
+| patient | `/profile/dependents` | 19 | 12 | 11 | 1 | 0 | 7 |
+| patient | `/profile/notifications` | 12 | 9 | 9 | 0 | 0 | 0 |
+| patient | `/profile/referring-doctor` | 2 | 2 | 2 | 0 | 0 | 0 |
+| patient | `/rdv/b9fd07c9-5b81-4792-8b41-768f4c6c54fb/prepare` | 2 | 2 | 2 | 0 | 0 | 0 |
+| patient | `/reviews` | 1 | 1 | 1 | 0 | 0 | 0 |
+| patient | `/treatment-plans` | 9 | 9 | 7 | 0 | 2 | 0 |
+| pharmacie | `/` | 26 | 25 | 14 | 4 | 7 | 1 |
+| pharmacie | `/devis` | 25 | 24 | 19 | 5 | 0 | 1 |
+| pharmacie | `/messages` | 11 | 10 | 8 | 2 | 0 | 1 |
+| pharmacie | `/notification-preferences` | 9 | 9 | 9 | 0 | 0 | 0 |
+| pharmacie | `/orders/91829e32-b041-4150-b578-4ece4f442e02` | 31 | 26 | 22 | 4 | 0 | 4 |
+| pharmacie | `/orders/b4be7866-591a-42e6-9eb8-73eaafad819a` | 32 | 30 | 23 | 7 | 0 | 1 |
+| pharmacie | `/orders/b4be7866-591a-42e6-9eb8-73eaafad819a/pickup` | 3 | 2 | 1 | 1 | 0 | 0 |
+| pharmacie | `/pickup-scan` | 1 | 1 | 1 | 0 | 0 | 0 |
+| pharmacie | `/stock` | 36 | 29 | 10 | 19 | 0 | 7 |
+| praticien | `/` | 29 | 24 | 20 | 4 | 0 | 5 |
+| praticien | `/act-categories` | 1 | 1 | 1 | 0 | 0 | 0 |
+| praticien | `/agenda` | 27 | 25 | 18 | 6 | 1 | 2 |
+| praticien | `/cabinet-brief` | 6 | 6 | 6 | 0 | 0 | 0 |
+| praticien | `/consent-templates` | 12 | 9 | 9 | 0 | 0 | 3 |
+| praticien | `/consultation` | 35 | 30 | 18 | 12 | 0 | 5 |
+| praticien | `/devis` | 26 | 23 | 18 | 4 | 1 | 3 |
+| praticien | `/lab-stats` | 2 | 2 | 2 | 0 | 0 | 0 |
+| praticien | `/lab-work-orders` | 26 | 25 | 19 | 6 | 0 | 1 |
+| praticien | `/mes-conges` | 21 | 20 | 19 | 1 | 0 | 1 |
+| praticien | `/messages` | 27 | 26 | 18 | 8 | 0 | 1 |
+| praticien | `/opportunites` | 29 | 24 | 19 | 4 | 1 | 5 |
+| praticien | `/ordonnances` | 20 | 19 | 18 | 1 | 0 | 1 |
+| praticien | `/ordonnances/new` | 20 | 19 | 19 | 0 | 0 | 1 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1` | 41 | 36 | 22 | 14 | 0 | 5 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/courrier` | 46 | 44 | 41 | 3 | 0 | 1 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/dental-chart` | 55 | 53 | 40 | 13 | 0 | 1 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/periodontal-chart` | 58 | 37 | 28 | 9 | 0 | 20 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/treatment-plans` | 34 | 33 | 26 | 7 | 0 | 1 |
+| praticien | `/questionnaire-templates` | 3 | 3 | 2 | 1 | 0 | 0 |
+| praticien | `/stock` | 21 | 20 | 18 | 1 | 1 | 1 |
+| praticien | `/stock-inventory` | 33 | 29 | 21 | 8 | 0 | 4 |
+| praticien | `/tasks` | 5 | 5 | 5 | 0 | 0 | 0 |
+| praticien | `/team-messages` | 24 | 22 | 20 | 2 | 0 | 1 |
+| praticien | `/waiting-room` | 25 | 20 | 18 | 1 | 1 | 1 |
+| secretariat | `/` | 30 | 26 | 16 | 9 | 1 | 4 |
+| secretariat | `/admin-membres` | 21 | 19 | 15 | 3 | 1 | 2 |
+| secretariat | `/admin-secretariats` | 21 | 19 | 15 | 3 | 1 | 2 |
+| secretariat | `/agenda` | 86 | 75 | 23 | 51 | 1 | 11 |
+| secretariat | `/appointment-motifs` | 22 | 20 | 14 | 5 | 1 | 2 |
+| secretariat | `/audit-log` | 25 | 21 | 17 | 3 | 1 | 2 |
+| secretariat | `/bookable-slots` | 25 | 23 | 17 | 5 | 1 | 2 |
+| secretariat | `/cabinet-payouts` | 26 | 22 | 17 | 4 | 1 | 2 |
+| secretariat | `/cabinet-stats` | 22 | 20 | 14 | 5 | 1 | 2 |
+| secretariat | `/conformite` | 8 | 8 | 2 | 5 | 1 | 0 |
+| secretariat | `/conges` | 35 | 34 | 15 | 16 | 3 | 1 |
+| secretariat | `/correspondents` | 47 | 33 | 25 | 6 | 2 | 14 |
+| secretariat | `/devis` | 40 | 34 | 22 | 11 | 1 | 6 |
+| secretariat | `/liste-attente` | 22 | 20 | 15 | 4 | 1 | 2 |
+| secretariat | `/maintenance` | 25 | 23 | 17 | 5 | 1 | 2 |
+| secretariat | `/messages` | 36 | 33 | 24 | 8 | 1 | 3 |
+| secretariat | `/patients` | 38 | 33 | 18 | 14 | 1 | 5 |
+| secretariat | `/patients/new` | 7 | 6 | 2 | 3 | 1 | 0 |
+| secretariat | `/reprise-donnees` | 25 | 22 | 13 | 8 | 1 | 2 |
+| secretariat | `/salle-attente` | 30 | 26 | 19 | 6 | 1 | 2 |
+| secretariat | `/stock` | 40 | 35 | 17 | 17 | 1 | 5 |
+| secretariat | `/tasks` | 5 | 5 | 4 | 0 | 1 | 0 |
+| secretariat | `/team-messages` | 28 | 25 | 17 | 7 | 1 | 2 |
+> **Deux écrans rendent un 404 applicatif propre** (routes devinées par le harnais, pas des défauts) :
+> patient `/profile/coverage` et pharmacie `/pickup-scan` → « **Page introuvable — Le lien que vous
+> avez suivi n'existe plus ou a changé.** » + « Retour à l'accueil ». La vraie entrée du scan est le
+> CTA « Scanner un retrait » de la file des commandes, vérifié et conforme (#6349).
