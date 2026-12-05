@@ -125,8 +125,12 @@ class SchedulingApi {
   /// dès la première page au lieu de suivre `page.next_cursor` jusqu'à
   /// épuisement avant le premier rendu (13 requêtes séquentielles / 4 s de
   /// squelettes sur un historique de 1 300 rendez-vous).
-  Future<({List<AppointmentDto> appointments, String? nextCursor})>
-      getHistoryPage({
+  Future<
+      ({
+        List<AppointmentDto> appointments,
+        String? nextCursor,
+        int? total,
+      })> getHistoryPage({
     int limit = 20,
     String? cursor,
   }) async {
@@ -145,6 +149,7 @@ class SchedulingApi {
           .map((e) => AppointmentDto.fromJson(e as Map<String, dynamic>))
           .toList(),
       nextCursor: page?['next_cursor'] as String?,
+      total: page?['total'] as int?,
     );
   }
 

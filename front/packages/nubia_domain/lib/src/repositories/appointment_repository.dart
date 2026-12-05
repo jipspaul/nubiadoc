@@ -7,10 +7,13 @@ import 'package:nubia_domain/src/entities/directions_result.dart';
 /// Une page unique d'historique de rendez-vous (#8365) : [nextCursor] permet
 /// de charger la suivante à la demande plutôt que de suivre les curseurs
 /// jusqu'à épuisement avant le premier rendu — même doctrine que
-/// `PagedDocuments` (#8279/#8297) et `PagedNotifications` (#8323).
+/// `PagedDocuments` (#8279/#8297) et `PagedNotifications` (#8323). [total]
+/// (`page.total`, #8902) est l'effectif réel correspondant au filtre
+/// demandé, indépendamment du nombre de rendez-vous déjà chargés.
 typedef PagedAppointments = ({
   List<Appointment> appointments,
   String? nextCursor,
+  int? total,
 });
 
 abstract class AppointmentRepository {

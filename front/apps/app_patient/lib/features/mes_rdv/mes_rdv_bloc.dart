@@ -79,6 +79,7 @@ class MesRdvBloc extends Bloc<MesRdvEvent, MesRdvState>
             historyLoading: false,
             historyLoaded: true,
             historyHasMore: page.nextCursor != null,
+            historyTotal: page.total,
           ));
         },
       );
@@ -117,6 +118,7 @@ class MesRdvBloc extends Bloc<MesRdvEvent, MesRdvState>
             history: [...current.history, ...page.appointments],
             historyHasMore: page.nextCursor != null,
             historyLoadingMore: false,
+            historyTotal: page.total,
           ));
         },
       );

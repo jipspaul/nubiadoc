@@ -265,7 +265,7 @@ void main() {
         (tester) async {
       when(() => mockGetUpcoming()).thenAnswer((_) async => const Right([]));
       when(() => mockGetHistory(limit: any(named: 'limit')))
-          .thenAnswer((_) async => const Right((appointments: <Appointment>[], nextCursor: null)));
+          .thenAnswer((_) async => const Right((appointments: <Appointment>[], nextCursor: null, total: 0)));
 
       final bloc = _makeBloc(
         getUpcoming: mockGetUpcoming,
@@ -285,7 +285,7 @@ void main() {
         (tester) async {
       when(() => mockGetUpcoming()).thenAnswer((_) async => Right([_appt]));
       when(() => mockGetHistory(limit: any(named: 'limit')))
-          .thenAnswer((_) async => const Right((appointments: <Appointment>[], nextCursor: null)));
+          .thenAnswer((_) async => const Right((appointments: <Appointment>[], nextCursor: null, total: 0)));
 
       final bloc = _makeBloc(
         getUpcoming: mockGetUpcoming,
@@ -328,7 +328,7 @@ void main() {
       build: () {
         when(() => mockGetUpcoming()).thenAnswer((_) async => const Right([]));
         when(() => mockGetHistory(limit: any(named: 'limit')))
-            .thenAnswer((_) async => const Right((appointments: <Appointment>[], nextCursor: null)));
+            .thenAnswer((_) async => const Right((appointments: <Appointment>[], nextCursor: null, total: 0)));
         return _makeBloc(
           getUpcoming: mockGetUpcoming,
           getHistory: mockGetHistory,
@@ -402,7 +402,7 @@ void main() {
       build: () {
         when(() => mockGetHistory(limit: 20)).thenAnswer(
           (_) async =>
-              Right((appointments: [_appt], nextCursor: 'cursor-1')),
+              Right((appointments: [_appt], nextCursor: 'cursor-1', total: 2)),
         );
         return _makeBloc(
           getUpcoming: mockGetUpcoming,
@@ -452,11 +452,11 @@ void main() {
       build: () {
         when(() => mockGetHistory(limit: 20)).thenAnswer(
           (_) async =>
-              Right((appointments: [_appt], nextCursor: 'cursor-1')),
+              Right((appointments: [_appt], nextCursor: 'cursor-1', total: 2)),
         );
         when(() => mockGetHistory(limit: 20, cursor: 'cursor-1')).thenAnswer(
           (_) async =>
-              Right((appointments: [_historyApptPage2], nextCursor: null)),
+              Right((appointments: [_historyApptPage2], nextCursor: null, total: 2)),
         );
         return _makeBloc(
           getUpcoming: mockGetUpcoming,

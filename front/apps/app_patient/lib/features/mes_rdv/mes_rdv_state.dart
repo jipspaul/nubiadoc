@@ -25,6 +25,11 @@ class MesRdvLoaded extends MesRdvState {
   final bool historyLoaded;
   final String? historyError;
 
+  /// Effectif réel de l'historique (`page.total`, #8902) — indépendant du
+  /// nombre de pages déjà chargées (`history.length`), qui plafonnait la
+  /// pastille à `limit` puis la faisait dériver au gré du défilement.
+  final int? historyTotal;
+
   /// `true` tant qu'une page d'historique suivante reste à charger
   /// (`page.next_cursor` non nul à la dernière page récupérée) — #8365 :
   /// l'historique se charge page par page à la demande (défilement) plutôt
@@ -46,6 +51,7 @@ class MesRdvLoaded extends MesRdvState {
     this.historyError,
     this.historyHasMore = false,
     this.historyLoadingMore = false,
+    this.historyTotal,
   });
 
   MesRdvLoaded copyWith({
@@ -60,6 +66,7 @@ class MesRdvLoaded extends MesRdvState {
     bool clearHistoryError = false,
     bool? historyHasMore,
     bool? historyLoadingMore,
+    int? historyTotal,
   }) =>
       MesRdvLoaded(
         upcoming: upcoming ?? this.upcoming,
@@ -73,6 +80,7 @@ class MesRdvLoaded extends MesRdvState {
             clearHistoryError ? null : (historyError ?? this.historyError),
         historyHasMore: historyHasMore ?? this.historyHasMore,
         historyLoadingMore: historyLoadingMore ?? this.historyLoadingMore,
+        historyTotal: historyTotal ?? this.historyTotal,
       );
 
   @override
@@ -86,6 +94,7 @@ class MesRdvLoaded extends MesRdvState {
         historyError,
         historyHasMore,
         historyLoadingMore,
+        historyTotal,
       ];
 }
 
