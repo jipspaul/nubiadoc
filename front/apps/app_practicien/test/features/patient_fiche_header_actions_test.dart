@@ -25,8 +25,8 @@ class _MockPatientsBloc extends MockBloc<PatientsEvent, PatientsState>
 
 class _MockListPatientTags extends Mock implements ListPatientTagsUseCase {}
 
-class _MockListPatientDocuments extends Mock
-    implements ListPatientDocumentsUseCase {}
+class _MockGetPatientDocumentsPage extends Mock
+    implements GetPatientDocumentsPageUseCase {}
 
 class _MockListPatientJournal extends Mock
     implements ListPatientJournalUseCase {}
@@ -70,11 +70,17 @@ void main() {
     when(() => listTags(any())).thenAnswer((_) async => const Right([]));
     GetIt.instance.registerFactory<ListPatientTagsUseCase>(() => listTags);
 
-    final listDocuments = _MockListPatientDocuments();
-    when(() => listDocuments(any(), category: any(named: 'category')))
-        .thenAnswer((_) async => const Right([]));
+    final listDocuments = _MockGetPatientDocumentsPage();
+    when(() => listDocuments(
+          any(),
+          category: any(named: 'category'),
+          limit: any(named: 'limit'),
+          cursor: any(named: 'cursor'),
+        )).thenAnswer(
+      (_) async => const Right((documents: [], nextCursor: null, total: 0)),
+    );
     GetIt.instance
-        .registerFactory<ListPatientDocumentsUseCase>(() => listDocuments);
+        .registerFactory<GetPatientDocumentsPageUseCase>(() => listDocuments);
 
     final listJournal = _MockListPatientJournal();
     when(() => listJournal(any())).thenAnswer((_) async => const Right([]));

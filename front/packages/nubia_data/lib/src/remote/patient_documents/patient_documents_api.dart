@@ -23,6 +23,41 @@ class PatientDocumentsApi {
         .toList();
   }
 
+  /// Page unique de documents (#8939) : [limit]/[cursor] enchaînent sur
+  /// `page.next_cursor` au lieu de laisser l'API retomber sur sa page par
+  /// défaut (20) sans jamais la dépasser, comme le fait [list]. [page.total]
+  /// est l'effectif réel du dossier pour le filtre demandé — même doctrine
+  /// que `DocumentApi` côté coffre-fort patient (#8279/#8297).
+  Future<
+      ({
+        List<PatientDocumentDto> documents,
+        String? nextCursor,
+        int? total,
+      })> listPage(
+    String patientId, {
+    String? category,
+    int limit = 20,
+    String? cursor,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/cabinet/patients/$patientId/documents',
+      queryParameters: {
+        if (category != null) 'category': category,
+        'limit': limit,
+        if (cursor != null) 'cursor': cursor,
+      },
+    );
+    final data = (response.data!['data'] as List<dynamic>?) ?? [];
+    final page = response.data!['page'] as Map<String, dynamic>?;
+    return (
+      documents: data
+          .map((e) => PatientDocumentDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      nextCursor: page?['next_cursor'] as String?,
+      total: page?['total'] as int?,
+    );
+  }
+
   /// `POST /cabinet/patients/:id/documents` (#4133) — mêmes champs multipart
   /// que le coffre-fort patient (`DocumentApi.upload`, `category`+`file`).
   /// Renvoie uniquement `document_id` (contrat back, `clinical.rs`).

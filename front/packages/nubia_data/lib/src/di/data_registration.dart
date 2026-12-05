@@ -957,6 +957,7 @@ void _registerPro(GetIt gi, {bool includeClinical = true}) {
     ..registerFactory(() => DeleteCabinetCorrespondentUseCase(gi()))
     ..registerFactory(() => GetCorrespondentStatsUseCase(gi()))
     ..registerFactory(() => ListPatientDocumentsUseCase(gi()))
+    ..registerFactory(() => GetPatientDocumentsPageUseCase(gi()))
     ..registerFactory(() => UploadPatientDocumentUseCase(gi()))
     ..registerFactory(() => GetPatientDocumentDownloadUrlUseCase(gi()))
     ..registerFactory(() => ListOrthodonticTreatmentsUseCase(gi()))
