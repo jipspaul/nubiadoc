@@ -184,7 +184,7 @@ void main() {
           'data': [
             {...fullAppointment, 'id': 'appt-1', 'status': 'completed'},
           ],
-          'page': {'next_cursor': 'CURSOR_1', 'limit': 20},
+          'page': {'next_cursor': 'CURSOR_1', 'limit': 20, 'total': 1717},
         }),
       );
 
@@ -192,6 +192,9 @@ void main() {
 
       expect(page.appointments.map((a) => a.id), ['appt-1']);
       expect(page.nextCursor, 'CURSOR_1');
+      // #8902 : `page.total` est l'effectif réel côté serveur, indépendant
+      // du nombre de RDV déjà chargés (`page.appointments.length`, ici 1).
+      expect(page.total, 1717);
       verifyNever(
         () => dio.get<Map<String, dynamic>>(
           '/appointments',

@@ -232,13 +232,18 @@ class _LoadedViewState extends State<_LoadedView> {
                 segments: const ['À venir', 'Historique'],
                 // #6448 : `history` reste `const []` tant que l'onglet n'a
                 // pas été ouvert (chargement paresseux, cf. mes_rdv_bloc.dart)
-                // — afficher `history.length` à ce stade affirmait un faux
-                // « 0 » à un patient qui a un historique. On masque le
-                // compteur (pastille absente) tant que `historyLoaded` est
-                // faux plutôt que de mentir sur la donnée.
+                // — afficher un compteur à ce stade affirmait un faux « 0 »
+                // à un patient qui a un historique. On masque le compteur
+                // (pastille absente) tant que `historyTotal` n'est pas connu
+                // plutôt que de mentir sur la donnée.
+                // #8902 : `historyTotal` (`page.total`) est l'effectif réel
+                // côté serveur — `history.length` ne l'est pas depuis #8365
+                // (chargement par page de 20, cf. mes_rdv_bloc.dart) : il
+                // plafonnait la pastille à `limit` puis la faisait dériver
+                // au gré du défilement.
                 counts: [
                   upcoming.length,
-                  widget.state.historyLoaded ? history.length : null,
+                  widget.state.historyTotal,
                 ],
                 selectedIndex: _selectedIndex,
                 onChanged: (i) {

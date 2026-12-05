@@ -102,10 +102,38 @@ void main() {
       upcoming: const [],
       history: history,
       historyLoaded: true,
+      historyTotal: 3,
     );
     await pump(tester, state);
 
     expect(find.bySemanticsLabel(RegExp(r'Historique \(3\)')), findsOneWidget);
+  });
+
+  testWidgets(
+      // #8902 : le compteur doit refléter `page.total` (effectif réel côté
+      // serveur), PAS `history.length` (RDV déjà chargés, bornés par page de
+      // 20 depuis #8365) — sans quoi la pastille annonce « Historique (20) »
+      // pour un patient qui a 1 717 RDV passés, et change de valeur au fil
+      // du défilement.
+      'historique partiellement chargé (1 page de 20 sur 1 717 réels) : le '
+      'compteur affiche le total réel, pas le nombre déjà chargé',
+      (tester) async {
+    final loadedPage =
+        List.generate(20, (i) => apptAt('rdv-$i', DateTime(2026, 7, 10, 9)));
+    final state = MesRdvLoaded(
+      upcoming: const [],
+      history: loadedPage,
+      historyLoaded: true,
+      historyHasMore: true,
+      historyTotal: 1717,
+    );
+    await pump(tester, state);
+
+    expect(
+      find.bySemanticsLabel(RegExp(r'Historique \(1717\)')),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(RegExp(r'Historique \(20\)')), findsNothing);
   });
 
   testWidgets(

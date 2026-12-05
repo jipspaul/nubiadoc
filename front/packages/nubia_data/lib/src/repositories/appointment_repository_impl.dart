@@ -48,6 +48,7 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
       return Right((
         appointments: page.appointments.map((d) => d.toDomain()).toList(),
         nextCursor: page.nextCursor,
+        total: page.total,
       ));
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {

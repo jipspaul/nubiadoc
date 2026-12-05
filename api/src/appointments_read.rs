@@ -93,6 +93,13 @@ pub struct AppointmentItem {
 pub struct PageInfo {
     pub next_cursor: Option<String>,
     pub limit: i64,
+    /// Effectif réel correspondant au filtre courant (`filter=upcoming|history`),
+    /// indépendant de la pagination — même rôle que `page.total` dans
+    /// `notifications.rs` (#6279/#8342) et `documents.rs` (#8279). Jusqu'ici
+    /// absente ici, seule liste paginée du produit à ne pas l'exposer (#8902) :
+    /// le front n'avait alors que `data.len()` chargé comme badge de compteur,
+    /// plafonné à `limit` puis dérivant au gré du défilement.
+    pub total: i64,
 }
 
 #[derive(Serialize)]
@@ -268,6 +275,19 @@ pub async fn list_appointments(
             .map_err(|_| AppError::Internal)?,
     };
 
+    // Total indépendant de la pagination (#8902) : même filtre que la requête
+    // de liste (`status_clause`), sans la clause de curseur ni le `LIMIT` —
+    // même rôle que `PageInfo.total` dans `notifications.rs` (#8342).
+    let count_sql = format!(
+        "SELECT COUNT(*) FROM appointment a \
+         WHERE a.deleted_at IS NULL \
+         {status_clause}"
+    );
+    let total: i64 = sqlx::query_scalar(&count_sql)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|_| AppError::Internal)?;
+
     tx.commit().await.map_err(|_| AppError::Internal)?;
 
     let has_more = rows.len() > limit as usize;
@@ -389,7 +409,11 @@ pub async fn list_appointments(
 
     Ok(Json(AppointmentsResponse {
         data,
-        page: PageInfo { next_cursor, limit },
+        page: PageInfo {
+            next_cursor,
+            limit,
+            total,
+        },
     }))
 }
 
