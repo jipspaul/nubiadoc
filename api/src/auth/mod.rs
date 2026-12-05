@@ -2593,17 +2593,60 @@ pub struct CabinetMemberItem {
     joined_at: String,
 }
 
-/// `GET /v1/cabinet/members` — liste tous les membres (y compris inactifs) du cabinet courant.
+/// Query de `GET /v1/cabinet/members`.
+#[derive(Deserialize)]
+pub struct ListCabinetMembersQuery {
+    /// `limit` (défaut 200, max 500) et `offset` bornent le résultat (#8930 :
+    /// avant, l'endpoint renvoyait tout le roster du cabinet, sans aucune
+    /// borne). Même doctrine que `cabinet_tasks::ListCabinetTasksQuery`
+    /// (#8919).
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#8930).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#8930).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#8930).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#8930).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
+}
+
+/// `GET /v1/cabinet/members[?limit=&offset=]` — liste tous les membres (y compris inactifs) du cabinet courant.
 ///
 /// Accès secrétariat+ (secretary, practitioner, admin) — #7351 : lire le
 /// roster de son propre cabinet n'est pas un acte d'administration, c'est le
 /// pré-requis du sélecteur « Assigné à » des tâches (#7210/#7211), inatteignable
 /// pour ces deux rôles tant que l'endpoint était réservé à `admin`.
 /// `cabinet_id` toujours extrait du JWT. RLS scoped via `SET LOCAL`.
+///
+/// `limit`/`offset` bornent le résultat ; `?page`/`?per_page`/`?perPage`/
+/// `?pageSize` sont refusés explicitement (`400 unsupported_pagination_param`,
+/// #8930 : avant, aucun extracteur de pagination n'existait et l'endpoint
+/// rendait systématiquement le roster entier, quels que soient les
+/// paramètres fournis).
 pub async fn get_cabinet_members(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
+    Query(params): Query<ListCabinetMembersQuery>,
 ) -> Result<Json<Vec<CabinetMemberItem>>, AppError> {
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
+    let limit: i64 = params.limit.unwrap_or(200).clamp(1, 500);
+    let offset: i64 = params.offset.unwrap_or(0).max(0);
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
@@ -2620,9 +2663,12 @@ pub async fn get_cabinet_members(
         "SELECT user_id, role, active, created_at AS joined_at \
          FROM cabinet_membership \
          WHERE cabinet_id = $1 \
-         ORDER BY created_at ASC",
+         ORDER BY created_at ASC \
+         LIMIT $2 OFFSET $3",
     )
     .bind(claims.cabinet_id)
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;

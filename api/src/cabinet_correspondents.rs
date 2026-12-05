@@ -14,7 +14,7 @@
 //! comme « courrier envoyé ».
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     Json,
 };
@@ -92,14 +92,58 @@ fn correspondent_dto_from_row(row: &sqlx::postgres::PgRow) -> Result<Corresponde
 
 // ── GET /v1/cabinet/correspondents ───────────────────────────────────────────
 
-/// `GET /v1/cabinet/correspondents` — liste l'annuaire du cabinet, trié par nom.
+/// Query de `GET /v1/cabinet/correspondents`.
+#[derive(Deserialize)]
+pub struct ListCorrespondentsQuery {
+    /// `limit` (défaut 200, max 500) et `offset` bornent le résultat (#8930 :
+    /// avant, l'endpoint renvoyait l'annuaire entier du cabinet, sans aucune
+    /// borne). Même doctrine que `cabinet_tasks::ListCabinetTasksQuery`
+    /// (#8919).
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#8930).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#8930).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#8930).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#8930).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
+}
+
+/// `GET /v1/cabinet/correspondents[?limit=&offset=]` — liste l'annuaire du
+/// cabinet, trié par nom.
 ///
 /// Token pro `secretary`/`practitioner`/`admin` requis (même garde que
 /// `letters::list_letter_templates`). RLS scopée via `app.current_cabinet_id`.
+///
+/// `limit`/`offset` bornent le résultat ; `?page`/`?per_page`/`?perPage`/
+/// `?pageSize` sont refusés explicitement (`400 unsupported_pagination_param`,
+/// #8930 : avant, aucun extracteur de pagination n'existait et l'endpoint
+/// rendait systématiquement l'annuaire entier, quels que soient les
+/// paramètres fournis).
 pub async fn list_correspondents(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
+    Query(params): Query<ListCorrespondentsQuery>,
 ) -> Result<Json<Vec<CorrespondentDto>>, AppError> {
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
+    let limit: i64 = params.limit.unwrap_or(200).clamp(1, 500);
+    let offset: i64 = params.offset.unwrap_or(0).max(0);
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
@@ -112,8 +156,11 @@ pub async fn list_correspondents(
         "SELECT id, display_name, specialty, email, phone, address, rpps, notes, \
                 created_at, updated_at \
          FROM cabinet_correspondent \
-         ORDER BY display_name",
+         ORDER BY display_name \
+         LIMIT $1 OFFSET $2",
     )
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;

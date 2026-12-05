@@ -8,7 +8,7 @@
 //! décision clinique — même pattern que `sterilization.rs`.
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     Json,
 };
@@ -54,11 +54,55 @@ pub struct StockItemDto {
     pub alert_threshold: Option<i32>,
 }
 
-/// `GET /v1/cabinet/stock-items` — liste les articles du cabinet, par référence.
+/// Query de `GET /v1/cabinet/stock-items`.
+#[derive(Deserialize)]
+pub struct ListStockItemsQuery {
+    /// `limit` (défaut 200, max 500) et `offset` bornent le résultat (#8930 :
+    /// avant, l'endpoint renvoyait tout l'inventaire du cabinet, sans aucune
+    /// borne). Même doctrine que `cabinet_tasks::ListCabinetTasksQuery`
+    /// (#8919).
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#8930).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#8930).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#8930).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#8930).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
+}
+
+/// `GET /v1/cabinet/stock-items[?limit=&offset=]` — liste les articles du
+/// cabinet, par référence.
+///
+/// `limit`/`offset` bornent le résultat ; `?page`/`?per_page`/`?perPage`/
+/// `?pageSize` sont refusés explicitement (`400 unsupported_pagination_param`,
+/// #8930 : avant, aucun extracteur de pagination n'existait et l'endpoint
+/// rendait systématiquement l'inventaire entier, quels que soient les
+/// paramètres fournis).
 pub async fn list_stock_items(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
+    Query(params): Query<ListStockItemsQuery>,
 ) -> Result<Json<Vec<StockItemDto>>, AppError> {
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
+    let limit: i64 = params.limit.unwrap_or(200).clamp(1, 500);
+    let offset: i64 = params.offset.unwrap_or(0).max(0);
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
@@ -71,9 +115,12 @@ pub async fn list_stock_items(
         "SELECT id, reference, label, unit, quantity_on_hand, alert_threshold \
          FROM stock_item \
          WHERE cabinet_id = $1 \
-         ORDER BY reference",
+         ORDER BY reference \
+         LIMIT $2 OFFSET $3",
     )
     .bind(claims.cabinet_id)
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;

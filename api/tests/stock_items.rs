@@ -904,3 +904,119 @@ async fn create_stock_item_fields_over_max_len_return_422() {
 
     cleanup(&db, &f).await;
 }
+
+// ── Tests (#8930) : GET /v1/cabinet/stock-items borne via limit/offset ──────
+//
+// Aucun extracteur de pagination n'existait sur ce handler (doctrine
+// #8882/#8908/#8919) : l'inventaire entier du cabinet était rendu quel que
+// soit le paramètre fourni.
+
+#[tokio::test]
+async fn list_limit_and_offset_paginate_by_reference() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_secretary_token(f.user_id, f.cabinet_id);
+
+    for reference in ["AAA-GANTS", "BBB-MASQUES", "CCC-COMPRESSES"] {
+        let (status, created) = call(
+            state_with(app_pool().await),
+            "POST",
+            "/v1/cabinet/stock-items",
+            &token,
+            Some(json!({
+                "reference": reference,
+                "label": format!("Label {reference}"),
+                "unit": "u"
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{created}");
+    }
+
+    let (status, page1) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/stock-items?limit=1",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let data1 = page1.as_array().unwrap();
+    assert_eq!(data1.len(), 1, "?limit=1 doit borner à 1 élément : {page1}");
+    assert_eq!(data1[0]["reference"], "AAA-GANTS");
+
+    let (status, page2) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/stock-items?limit=1&offset=1",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let data2 = page2.as_array().unwrap();
+    assert_eq!(data2.len(), 1, "?limit=1&offset=1 : {page2}");
+    assert_eq!(data2[0]["reference"], "BBB-MASQUES");
+
+    let (status, all) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/stock-items",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        all.as_array().unwrap().len(),
+        3,
+        "sans limit/offset, défaut 200 doit toujours couvrir les 3 articles : {all}"
+    );
+
+    cleanup(&db, &f).await;
+}
+
+#[tokio::test]
+async fn list_page_param_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_secretary_token(f.user_id, f.cabinet_id);
+
+    for (query, expected_param) in [
+        ("page=2", "page"),
+        ("per_page=2", "per_page"),
+        ("perPage=2", "perPage"),
+        ("pageSize=2", "pageSize"),
+    ] {
+        let (status, resp) = call(
+            state_with(app_pool().await),
+            "GET",
+            &format!("/v1/cabinet/stock-items?{query}"),
+            &token,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "query: {query} : {resp}");
+        assert_eq!(
+            resp["code"], "unsupported_pagination_param",
+            "query: {query}"
+        );
+        assert!(
+            resp["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            resp["message"]
+        );
+    }
+
+    cleanup(&db, &f).await;
+}

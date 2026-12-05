@@ -698,3 +698,126 @@ async fn scan_from_other_cabinet_returns_404() {
 
     cleanup(&db, &f).await;
 }
+
+// ── Tests (#8930) : GET /v1/cabinet/sterilization-cycles borne via limit/offset
+//
+// #8920 avait propagé `?status=` à cet endpoint sans appliquer la doctrine
+// jumelle de pagination (#8882/#8908/#8919) : tous les cycles du cabinet
+// étaient rendus quel que soit le paramètre fourni.
+
+#[tokio::test]
+async fn list_limit_and_offset_paginate_by_started_at_desc() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_secretary_token(f.user_id, f.cabinet_id);
+
+    for cycle_number in [1, 2, 3] {
+        let (status, created) = call(
+            state_with(app_pool().await),
+            "POST",
+            "/v1/cabinet/sterilization-cycles",
+            &token,
+            Some(json!({
+                "autoclave_ref": "Autoclave-Pagination",
+                "cycle_number": cycle_number,
+                "test_kind": "helix",
+                "test_result": "conforme",
+                "status": "conforme"
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{created}");
+    }
+
+    // On ne présume pas quel cycle_number gagne le tie-break de `started_at
+    // DESC` (résolution micro-seconde du défaut `now()`) : on vérifie plutôt
+    // que chaque offset renvoie bien un élément distinct des autres (preuve
+    // que `limit`/`offset` sont honorés, pas avalés comme avant #8930, où
+    // `?limit=1` et `?limit=1&offset=1` renvoyaient tous deux les 3 cycles).
+    let mut seen_cycle_numbers = Vec::new();
+    for offset in [0, 1, 2] {
+        let (status, page) = call(
+            state_with(app_pool().await),
+            "GET",
+            &format!("/v1/cabinet/sterilization-cycles?limit=1&offset={offset}"),
+            &token,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let data = page.as_array().unwrap();
+        assert_eq!(
+            data.len(),
+            1,
+            "?limit=1&offset={offset} doit borner à 1 élément : {page}"
+        );
+        seen_cycle_numbers.push(data[0]["cycle_number"].as_i64().unwrap());
+    }
+    seen_cycle_numbers.sort_unstable();
+    assert_eq!(
+        seen_cycle_numbers,
+        vec![1, 2, 3],
+        "les 3 offsets doivent couvrir les 3 cycles sans doublon"
+    );
+
+    let (status, all) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/sterilization-cycles",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        all.as_array().unwrap().len(),
+        3,
+        "sans limit/offset, défaut 200 doit toujours couvrir les 3 cycles : {all}"
+    );
+
+    cleanup(&db, &f).await;
+}
+
+#[tokio::test]
+async fn list_page_param_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_secretary_token(f.user_id, f.cabinet_id);
+
+    for (query, expected_param) in [
+        ("page=2", "page"),
+        ("per_page=2", "per_page"),
+        ("perPage=2", "perPage"),
+        ("pageSize=2", "pageSize"),
+    ] {
+        let (status, resp) = call(
+            state_with(app_pool().await),
+            "GET",
+            &format!("/v1/cabinet/sterilization-cycles?{query}"),
+            &token,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "query: {query} : {resp}");
+        assert_eq!(
+            resp["code"], "unsupported_pagination_param",
+            "query: {query}"
+        );
+        assert!(
+            resp["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            resp["message"]
+        );
+    }
+
+    cleanup(&db, &f).await;
+}
