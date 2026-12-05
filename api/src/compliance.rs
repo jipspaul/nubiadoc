@@ -26,7 +26,7 @@
 //! échéancier libre, sans connaître le contenu métier de la grille.
 
 use axum::{
-    extract::{Extension, Path, State},
+    extract::{Extension, Path, Query, State},
     http::StatusCode,
     Json,
 };
@@ -42,6 +42,9 @@ use crate::{
 
 /// Valeurs de `compliance_item.kind` (CHECK, migration 0289).
 const VALID_KINDS: [&str; 4] = ["training", "equipment_check", "register", "other"];
+
+/// Valeurs de `compliance_item.status` (CHECK, migration 0289).
+const VALID_STATUSES: [&str; 3] = ["pending", "done", "overdue"];
 
 /// Bornes hautes sur les champs texte libres — même doctrine que
 /// `letters::MAX_NAME_CHARS`/`cabinet_tasks::MAX_TASK_TITLE_LEN` (#7226 et
@@ -216,13 +219,31 @@ fn compliance_item_dto_from_row(
     })
 }
 
-/// `GET /v1/cabinet/compliance-items` — liste l'échéancier du cabinet,
-/// échéance croissante. Chaque item porte `alert_level` (`overdue`/
+/// Query de `GET /v1/cabinet/compliance-items`.
+#[derive(Deserialize)]
+pub struct ListComplianceItemsQuery {
+    pub status: Option<String>,
+}
+
+/// `GET /v1/cabinet/compliance-items[?status=]` — liste l'échéancier du
+/// cabinet, échéance croissante. Chaque item porte `alert_level` (`overdue`/
 /// `due_j7`/`due_j30`) calculé sur `due_date`, pour le dashboard.
+///
+/// `?status=` (#8920, propagation de la doctrine #8884) : valeur hors de
+/// [`VALID_STATUSES`] → `422`, sinon restreint la liste à ce statut — avant
+/// ce fix, l'extracteur n'existait même pas sur ce handler et le paramètre
+/// passait inaperçu.
 pub async fn list_compliance_items(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
+    Query(params): Query<ListComplianceItemsQuery>,
 ) -> Result<Json<Vec<ComplianceItemDto>>, AppError> {
+    if let Some(ref status) = params.status {
+        if !VALID_STATUSES.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
@@ -236,9 +257,11 @@ pub async fn list_compliance_items(
                 recurrence_months, status, done_at, evidence_document_id, created_at \
          FROM compliance_item \
          WHERE cabinet_id = $1 \
+           AND ($2::text IS NULL OR status = $2) \
          ORDER BY due_date ASC, created_at ASC",
     )
     .bind(claims.cabinet_id)
+    .bind(params.status.as_deref())
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;

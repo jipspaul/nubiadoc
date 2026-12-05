@@ -28,6 +28,9 @@ use crate::{
     AppState, JobDispatcher,
 };
 
+/// Valeurs de `pharmacy_quote.status` (CHECK, migration 0127).
+const VALID_STATUSES: [&str; 5] = ["draft", "sent", "accepted", "refused", "expired"];
+
 // ── DTO ───────────────────────────────────────────────────────────────────────
 
 /// Un devis d'officine dans les réponses API (mêmes clés des deux bords).
@@ -111,6 +114,7 @@ fn quote_from_row(row: &PgRow) -> Result<QuoteDto, AppError> {
 pub struct ListPharmacyQuotesQuery {
     pub limit: Option<i64>,
     pub cursor: Option<String>,
+    pub status: Option<String>,
 }
 
 /// Métadonnées de pagination.
@@ -334,6 +338,13 @@ pub async fn list_pharmacy_quotes(
         Some(s) => Some(decode_pharmacy_quote_cursor(s).ok_or(AppError::ValidationError)?),
         None => None,
     };
+    // `?status=` (#8920, propagation de la doctrine #8884) : valeur hors de
+    // `VALID_STATUSES` → 422, sinon restreint la liste à ce statut.
+    if let Some(ref status) = params.status {
+        if !VALID_STATUSES.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
     sqlx::query("SELECT set_config('app.current_pharmacy_id', $1, true)")
@@ -343,14 +354,14 @@ pub async fn list_pharmacy_quotes(
         .map_err(|_| AppError::Internal)?;
 
     let cursor_clause = if cursor.is_some() {
-        " AND (created_at < $2 OR (created_at = $2 AND id < $3))"
+        " AND (created_at < $3 OR (created_at = $3 AND id < $4))"
     } else {
         ""
     };
 
     let sql = format!(
         "SELECT {QUOTE_COLUMNS} FROM pharmacy_quote \
-         WHERE true{cursor_clause} \
+         WHERE ($2::text IS NULL OR status = $2){cursor_clause} \
          ORDER BY created_at DESC, id DESC LIMIT $1",
     );
 
@@ -358,6 +369,7 @@ pub async fn list_pharmacy_quotes(
     let rows = match cursor {
         Some((created_at, id)) => sqlx::query(&sql)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .bind(created_at)
             .bind(id)
             .fetch_all(&mut *tx)
@@ -365,6 +377,7 @@ pub async fn list_pharmacy_quotes(
             .map_err(|_| AppError::Internal)?,
         None => sqlx::query(&sql)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .fetch_all(&mut *tx)
             .await
             .map_err(|_| AppError::Internal)?,
@@ -625,6 +638,7 @@ pub(crate) async fn expire_sent_quotes_for_order(
 pub struct ListAccountPharmacyQuotesQuery {
     pub limit: Option<i64>,
     pub cursor: Option<String>,
+    pub status: Option<String>,
 }
 
 /// Métadonnées de pagination, avec total indépendant de la page (#8667,
@@ -664,6 +678,13 @@ pub async fn list_account_pharmacy_quotes(
         Some(s) => Some(decode_pharmacy_quote_cursor(s).ok_or(AppError::ValidationError)?),
         None => None,
     };
+    // `?status=` (#8920, propagation de la doctrine #8884) : valeur hors de
+    // `VALID_STATUSES` → 422, sinon restreint la liste à ce statut.
+    if let Some(ref status) = params.status {
+        if !VALID_STATUSES.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
     let fetch_limit = limit + 1;
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
@@ -674,20 +695,21 @@ pub async fn list_account_pharmacy_quotes(
         .map_err(|_| AppError::Internal)?;
 
     let cursor_clause = if cursor.is_some() {
-        " AND (created_at < $2 OR (created_at = $2 AND id < $3))"
+        " AND (created_at < $3 OR (created_at = $3 AND id < $4))"
     } else {
         ""
     };
 
     let sql = format!(
         "SELECT {QUOTE_COLUMNS} FROM pharmacy_quote \
-         WHERE true{cursor_clause} \
+         WHERE ($2::text IS NULL OR status = $2){cursor_clause} \
          ORDER BY created_at DESC, id DESC LIMIT $1",
     );
 
     let rows = match cursor {
         Some((created_at, id)) => sqlx::query(&sql)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .bind(created_at)
             .bind(id)
             .fetch_all(&mut *tx)
@@ -695,6 +717,7 @@ pub async fn list_account_pharmacy_quotes(
             .map_err(|_| AppError::Internal)?,
         None => sqlx::query(&sql)
             .bind(fetch_limit)
+            .bind(params.status.as_deref())
             .fetch_all(&mut *tx)
             .await
             .map_err(|_| AppError::Internal)?,
