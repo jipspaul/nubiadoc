@@ -4819,3 +4819,19 @@ rendent désormais `60,00 €` / `0,00 €` / `0,00 €` / `60,00 €`, un seul 
 
 > **Total R207 : 12 écrans comparés à LEUR maquette** (quota : 5) — 3 divergents (#8949, #8950,
 > #8951), 1 défaut de libellé (#8953), 8 conformes, dont **6 avec la mécanique réellement exécutée**.
+
+### R207 — addendum 6 : 2 comparaisons de plus (14 au total)
+
+| app | écran/route | viewport | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|---|
+| patient | `/notifications` | 390×844 | `Patient Notifications v2.html` | **conforme** | En-tête « Notifications » + **sous-titre compteur** « 4 non lues » + action « Tout marquer lu » ; **puces de filtre à compteur** (Toutes 4200 · Rendez-vous 1273 · Documents 51 · Paiements 1196 · Autres 1680) qui **se replient sur plusieurs lignes** au lieu de déborder ; en-tête de section « AUJOURD'HUI » ; lignes à **tuile d'icône colorée par type**, titre, corps, horodatage, et surtout l'**action contextuelle par ligne** prescrite par la maquette — « Donner mon avis », « Voir le rendez-vous », « Voir le devis ». **Le non-lu est bien rendu** : titre en gras + horodatage en `brand700` gras (`notifications_page.dart:367-387`), confronté à l'API (`is_read:false` sur les 6 premières). Écart non retenu : la maquette teinte le **fond** des lignes non lues là où le live joue sur la graisse et la couleur de l'horodatage — même information, traitement différent. | 2026-12-05T20:20Z |
+| patient | `/documents` | 390×844 | `Patient Documents et Proches v2.html` | **conforme** | **Sous-titre compteur** (« 1033 documents · 20 ajoutés cette semaine ») — le patron de famille est tenu ici aussi ; recherche ; **14 puces de catégorie à compteur** (Tous 1033 · Devis 200 · Facture 52 · Ordonnance 604 · Radio 32 · CBCT 3 · Photo 25 · Compte-rendu 10 · Consentement 10 · Consigne 11 · Attestation 18 · Carte mutuelle 33 · Courrier 29 · DMSM 6) **repliées en `Wrap` sur 5 lignes, donc toutes atteignables** — contre-exemple instructif des trois carrousels praticien de #8949/#8950/#8951 ; en-tête de section daté avec son décompte (« CETTE SEMAINE · 20 documents ») ; lignes à tuile d'icône, **pastille « Nouveau » + point vert**, émetteur et poids, bouton de téléchargement ; CTA collant « Ajouter un document ». Les compteurs correspondent à l'API (`?category=` vérifié le même jour). | 2026-12-05T20:24Z |
+
+> **Total R207 : 14 écrans comparés à LEUR maquette** (quota : 5) — 3 divergents (#8949, #8950,
+> #8951), 1 défaut de libellé (#8953), 10 conformes, dont **6 avec la mécanique réellement exécutée**.
+>
+> **Ce que la comparaison des familles apprend cette ronde** : les puces de filtre du **patient**
+> (notifications, documents) sont en `Wrap` — elles se replient et **tout est atteignable** ; les
+> barres horizontales du **praticien** (facettes du journal, onglets de la fiche, carrousel de modèles)
+> sont en `SingleChildScrollView` horizontal — elles débordent, sans affordance, et ne défilent pas au
+> glisser souris. **La bonne solution existe déjà dans le produit, sur l'app voisine.**
