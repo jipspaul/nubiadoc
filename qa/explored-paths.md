@@ -14870,3 +14870,9 @@ rend trois heures plus tard. **La persistance tient sur toute la chaîne métier
 *(Deux entrées passent en `201` et c'est normal : un libellé contenant `<script>` et un libellé
 contenant le mot « nul » sont du texte, stocké tel quel ; les apps rendent du texte, pas du HTML.
 Le filtre d'octet NUL réel, lui, est testé ailleurs — cf. `reject_nul_byte` dans les handlers.)*
+
+### R207 — correspondants du cabinet (CRUD, jamais couvert cette ronde)
+
+| scénario | last_check ISO | last_status | brief |
+|---|---|---|---|
+| **`/v1/cabinet/correspondents`** | 2026-12-05T20:39Z | **OK** | Création `201` avec l'objet complet (`display_name`, `specialty`, `email`, et les champs optionnels à `null`), **relecture confirmée** dans la liste côté praticien, suppression **204**. Validations **nommant le champ fautif** — une finesse qu'on voit rarement : `display_name` vide → `422 {"code":"validation_error","field":"display_name"}` ; e-mail malformé → `422 {"code":"validation_error","field":"email"}`. |
