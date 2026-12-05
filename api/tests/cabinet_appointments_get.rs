@@ -380,7 +380,8 @@ async fn list_appointments_per_page_variants_return_400() {
     .await;
 }
 
-// ── Test (#8840) : `from`/`to` sont refusés explicitement, pas jetés ─────────
+// ── Test (#8840, #8871) : `from`/`to`/`to_date` sont refusés explicitement,
+// pas jetés ───────────────────────────────────────────────────────────────
 //
 // Avant #8840, `from`/`to` n'existaient pas dans `CabinetAppointmentsQuery` :
 // `axum::extract::Query` (serde) les désérialisait dans le néant sans erreur,
@@ -388,6 +389,11 @@ async fn list_appointments_per_page_variants_return_400() {
 // les plus anciens du cabinet) en croyant avoir filtré sur une fenêtre de
 // dates — `from`/`to` sont pourtant honorés par l'endpoint sœur
 // `GET /v1/cabinet/slots` du même domaine scheduling.
+//
+// Avant #8871, `to_date` (sibling le plus plausible de `from_date`, et celui
+// vers lequel le message d'erreur `from`/`to` pousse l'appelant) subissait le
+// même sort : jeté en silence, laissant `from_date` seul appliquer sa
+// fenêtre ouverte de 100 ans au lieu de la borne de fin demandée.
 
 #[tokio::test]
 async fn list_appointments_from_to_return_400() {
@@ -402,6 +408,8 @@ async fn list_appointments_from_to_return_400() {
         ("from=2026-12-04", "from"),
         ("to=2026-12-05", "to"),
         ("from=2026-12-04&to=2026-12-05", "from"),
+        ("to_date=2026-12-05", "to_date"),
+        ("from_date=2026-12-04&to_date=1999-01-01", "to_date"),
     ] {
         let state = AppState {
             db: app_pool().await,

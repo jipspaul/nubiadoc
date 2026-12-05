@@ -1597,6 +1597,14 @@ pub struct CabinetAppointmentsQuery {
     pub from: Option<String>,
     /// Idem pour `?to` (#8840).
     pub to: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?to_date` (#8871) :
+    /// sibling le plus plausible de `from_date` (même préfixe), jamais
+    /// honoré par cet endpoint — avant, il était jeté en silence par
+    /// `axum::extract::Query`, laissant `from_date` seul appliquer sa
+    /// fenêtre ouverte de 100 ans (`cabinet_local_days_utc_range(d, 365 *
+    /// 100)` ci-dessous) au lieu de la borne de fin demandée. Même doctrine
+    /// que `from`/`to` ci-dessus.
+    pub to_date: Option<String>,
 }
 
 /// Valeurs valides de `appointment.status` (CHECK, migration 0005). Même
@@ -1665,7 +1673,10 @@ pub struct CabinetAppointmentsResponse {
 /// `/v1/cabinet/slots` dans le même domaine scheduling, donc un appelant qui
 /// les réutilise ici se retrouvait avec la liste entière jetée en silence —
 /// les RDV les plus anciens du cabinet plutôt que ceux de la fenêtre
-/// demandée).
+/// demandée). `?to_date` est refusé de la même façon (#8871 : sibling le
+/// plus plausible de `from_date`, jamais honoré ici — avant, il était jeté
+/// en silence, laissant `from_date` seul appliquer sa fenêtre ouverte de
+/// 100 ans au lieu de la borne de fin demandée).
 pub async fn get_cabinet_appointments(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -1688,6 +1699,9 @@ pub async fn get_cabinet_appointments(
     }
     if params.to.is_some() {
         return Err(AppError::UnsupportedDateWindowParam("to"));
+    }
+    if params.to_date.is_some() {
+        return Err(AppError::UnsupportedDateWindowParam("to_date"));
     }
     // #4420 : symétrique à list_cabinet_quotes — un status hors énum doit
     // être refusé (400), pas renvoyer silencieusement une liste vide.
