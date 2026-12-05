@@ -339,15 +339,14 @@ pub async fn list_notifications(
     // retombait sur `unread_only=false`, donc sur l'absence totale de
     // filtre, alors que la valeur avait été validée comme appartenant à
     // `VALID_STATUSES`).
-    let is_read_filter = if params.unread_only.unwrap_or(false)
-        || params.status.as_deref() == Some("unread")
-    {
-        Some(false)
-    } else if params.status.as_deref() == Some("read") {
-        Some(true)
-    } else {
-        None
-    };
+    let is_read_filter =
+        if params.unread_only.unwrap_or(false) || params.status.as_deref() == Some("unread") {
+            Some(false)
+        } else if params.status.as_deref() == Some("read") {
+            Some(true)
+        } else {
+            None
+        };
 
     // `?type=` (#8342) : valeur hors des 4 familles connues → `400
     // invalid_type_filter` (#8724), même convention que `?category=`
