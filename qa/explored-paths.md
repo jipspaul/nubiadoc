@@ -14894,3 +14894,13 @@ Le filtre d'octet NUL réel, lui, est testé ailleurs — cf. `reject_nul_byte` 
 | scénario | last_check ISO | last_status | brief |
 |---|---|---|---|
 | **`/v1/cabinet/stock-items`** | 2026-12-05T20:42Z | **partiel** | **Lecture OK** : la liste rend `reference`, `label`, `unit`, `quantity_on_hand`, `alert_threshold` ; `?limit=` honoré. **Validation OK** : `quantity` négative → **422**. **Création non aboutie** : mon corps (`label`/`unit`/`quantity`/`threshold`) est refusé en 422 — la forme attendue n'a pas été déterminée dans le temps de la ronde (le champ `reference` semble requis). **À finir en R208** : création, mouvement de stock (`/movements`), décrément et seuil d'alerte. Noté explicitement pour ne pas laisser croire que le bloc est couvert. |
+
+### R207 — 2ᵉ boucle refermée dans la ronde : #8953 corrigée et re-vérifiée
+
+| scénario | last_check ISO | last_status | brief |
+|---|---|---|---|
+| **#8953 (déposée à 20:12) → corrigée et RE-VÉRIFIÉE à 21:04** | 2026-12-05T21:04Z | **OK (corrigé pendant la ronde)** | PR **#8954** (« Corrige l'accord genré figé de la pastille d'état praticien ») mergée pendant la ronde. Re-test en live sur le tableau de bord secrétariat : la carte « Praticiens aujourd'hui » rend désormais « **Dr Hugo Marin · 9 RDV · en consultation · [En consultation]** » — le libellé neutre que proposait l'issue, au lieu de « Présente ». La pastille voisine (« Départ 9h ») est inchangée. |
+
+> **Bilan des boucles refermées pendant la ronde : 2 findings sur 8** (#8946 P1 et #8953 P3) ont été
+> corrigés, mergés **et re-prouvés en live** avant la clôture. Les 6 autres restent ouverts, tous
+> assignés en round-robin et porteurs de leur bloc `qa-verify`.
