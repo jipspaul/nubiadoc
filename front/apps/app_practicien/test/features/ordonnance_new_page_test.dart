@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1206,6 +1207,72 @@ void main() {
       expect(find.byKey(const Key('template_card_tmpl-2')), findsOneWidget);
       expect(find.text('Post-extraction'), findsOneWidget);
       expect(find.text('Cabinet · 2 lignes'), findsOneWidget);
+    });
+
+    testWidgets(
+        'OrdonnancesInitial → carrousel de modèles trop nombreux pour la '
+        'largeur disponible : défilable au glisser souris et via des '
+        'chevrons qui signalent le débordement (#8951)', (tester) async {
+      final manyTemplates = List.generate(
+        21,
+        (i) => PrescriptionTemplate(
+          id: 'tmpl-many-$i',
+          label: 'Modèle cabinet $i',
+          items: const [_templateItem],
+          isGlobal: false,
+        ),
+      );
+      when(() => bloc.loadTemplates()).thenAnswer((_) async => manyTemplates);
+
+      await tester.pumpWidget(_wrap(bloc));
+      await tester.pumpAndSettle();
+
+      // Débordement visible : le chevron "précédent" est désactivé (début
+      // de liste), le chevron "suivant" est actif.
+      final forwardFinder =
+          find.byKey(const Key('template_section_scroll_forward'));
+      expect(
+        tester
+            .widget<IconButton>(
+                find.byKey(const Key('template_section_scroll_back')))
+            .onPressed,
+        isNull,
+      );
+      expect(tester.widget<IconButton>(forwardFinder).onPressed, isNotNull);
+
+      // Glisser souris (`PointerDeviceKind.mouse`) : avant #8951, le
+      // `ScrollBehavior` par défaut sur Flutter web ignore ce geste pour les
+      // listes défilantes.
+      await tester.drag(
+        find.byKey(const Key('template_section_list')),
+        const Offset(-300, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<IconButton>(
+                find.byKey(const Key('template_section_scroll_back')))
+            .onPressed,
+        isNotNull,
+      );
+
+      // Chevron "suivant" : fait défiler sans geste souris, jusqu'au bout
+      // de la liste (21 modèles).
+      for (var i = 0; i < 30; i++) {
+        if (tester.widget<IconButton>(forwardFinder).onPressed == null) break;
+        await tester.tap(forwardFinder);
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        tester.widget<IconButton>(forwardFinder).onPressed,
+        isNull,
+        reason: 'le dernier modèle doit rester atteignable aux chevrons',
+      );
+      expect(find.byKey(const Key('template_card_tmpl-many-20')),
+          findsOneWidget);
     });
 
     testWidgets(
