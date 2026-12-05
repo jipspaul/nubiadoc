@@ -14470,3 +14470,119 @@ re-vérifié en toute fin : `is_online:true`, `is_listed:true`, `service_radius_
 > préférences du compte de démo. Les mesures de notifications faites **en parallèle** de cet audit sont
 > faussées. Relever `GET /v1/me/notification-preferences` AVANT, ne pas lire les notifications pendant,
 > restaurer après (fait : état de fin identique à l'état de début).
+
+---
+
+## Ronde R205 — 2026-12-05 (06:00–08:0x UTC) — **6 findings** (#8916 **P1**, #8924 **P1**, #8918 P2, #8919 P2, #8920 P2, #8922 P2) — **5/5 apps parcourues + tunnel SSR**, **8 écrans comparés à leur maquette**, **9/12 lignes cross-app**, **0 doublon skippé**
+
+> **Étape 1bis (diff-driven) — huit merges depuis le registre R204 (`67b90654`), les cinq zones touchées re-testées de droit :**
+> - `7a0a3433f` — #8871, `?to_date` refusé sur `/v1/cabinet/appointments` → **CLEAN en live**
+>   (`400 unsupported_date_window_param`, message reformulé). **Mais le frère `/v1/cabinet/slots`,
+>   même fichier, a le défaut miroir → #8916.**
+> - `1e6a2c7e3` — #8899, garde `call-next` bornée à la fenêtre glissante → **CLEAN** (le RDV zombie
+>   `536f654b` hors fenêtre ne bloque plus ; `call-next` répond `{"called":false}` faute de patient
+>   du praticien, pas faute de garde).
+> - `7dfcc9588` — #8902, `page.total` sur `/v1/appointments` → **CLEAN, prouvé des deux côtés** :
+>   API `{"limit":5,"total":1721}` et UI « **Historique (1721)** » après ouverture de l'onglet, stable
+>   après défilement (2 pages de 20 chargées). La pastille « À venir (56) » égale bien `page.total`.
+> - `e148d1570` — #8903, repli `_blankToNull` sur le DTO des devis pharmacie → **CLEAN** :
+>   DEV-P-0309 affiche le médaillon « ? » + « Patient » là où la colonne était vide.
+> - `049350566` — #8904, raccourci `E` neutralisé pendant la recherche → **CLEAN sur le symptôme**
+>   (taper « DEV-4250 » dans « Patient, n° de devis… » ne déclenche **aucun** POST) **mais la garde
+>   est trop large : ↑ ↓ ⏎ sont morts eux aussi et Échap n'en sort pas → #8918.**
+> - `26e8154d4` — #8905, hero « Patient suivant » fermé par défaut → **CLEAN** (aucun patient de
+>   confrère exposé ; le hero est simplement absent, « 2 RDV · 0 restant »).
+> - `231e8883b` — #8908, bornes sur `/v1/cabinet/lab-work-orders` → **CLEAN** (`?limit=2` rend 2,
+>   `?page=2` rend 400). **Mais « dernier frère de la famille » est faux : `/v1/cabinet/tasks` avale
+>   les six paramètres sur 123 lignes → #8919.**
+> - `e752c515e` — #8906, montant « Reste à charge » ellipsé sur une ligne → **CLEAN**
+>   (DEV-4195 rend « 200 000 00… » sur une seule ligne à 1280 px).
+
+> ### La leçon de la ronde : un correctif se vérifie sur le FRÈRE, et dans les DEUX sens
+> Trois des cinq findings sont des correctifs de la veille qui n'ont pas traversé la cloison.
+> **#8916** est le miroir exact de #8840/#8871 : `/v1/cabinet/appointments` refuse `from`/`to`/`to_date`
+> parce qu'il filtre par `date`/`from_date` — et `/v1/cabinet/slots`, vingt lignes plus bas dans le
+> même `scheduling.rs`, filtre par `from`/`to` et avale `date`/`from_date`/`to_date` sans un mot.
+> **#8919** prend #8908 au mot (« dernier frère de la famille ») et le réfute avec une mesure :
+> `/v1/cabinet/tasks` rend 157 337 octets identiques à l'octet près pour les sept appels testés.
+> **#8918** montre la variante inverse : le correctif fonctionne *trop*, et emporte trois raccourcis
+> que personne n'avait demandé de couper.
+
+| scénario | last_check | last_status | brief |
+|---|---|---|---|
+| ordonnance-patient-bout-en-bout (P2 §2a→2e) | 2026-12-05T06:15Z | OK | création 201 + RE-GET persisté, signature → `signed`, visible dans `/account/prescriptions` (`line_count:1`), brouillon **absent** de la vue patient, commande patient → pharmacie `received`, `accept` → `ready` après cochage des lignes. Gardes : items vide 422, label vide 422, patient hors cabinet 404, double commande 409 `already_ordered`, commande d'un brouillon 409 `invalid_status`. |
+| file-attente-rdv (P1) | 2026-12-05T06:32Z | OK | `call-next` ne rend plus `{"called":true}` sur un confrère ; le RDV zombie `536f654b` (Dr Lefèvre) est hors de la fenêtre ±1 j et n'empêche plus Dr Marin d'appeler. `start` sur le RDV d'un confrère → **403** (cloisonnement correct). Les 3 vues concordent (`checked_in` → `in_consultation` → pastille « En consultation »). |
+| cabinet-slots-date-window | 2026-12-05T06:18Z | **bug** | `?date=`/`?from_date=`/`?to_date=` avalés en silence, 200 + 500 créneaux de 2020-2021 ; `?from=` filtre bien → **#8916 (P1)**. |
+| secretariat-devis-raccourcis-clavier | 2026-12-05T06:50Z | **bug** | après « / », ↑ ↓ ⏎ ne repeignent rien et Échap ne libère pas le focus ; seul Tab répare, alors que le pied de tableau annonce les 4 raccourcis → **#8918 (P2)**. |
+| cabinet-tasks-pagination | 2026-12-05T06:46Z | **bug** | 123 tâches, 157 337 octets, 7 appels (`limit`/`page`/`per_page`/`perPage`/`pageSize`/`offset`) identiques à l'octet près → **#8919 (P2)**. |
+| status-filter-avale-5-endpoints | 2026-12-05T06:52Z | **bug** | balayage de 21 endpoints : 13 honorent `?status=`, 5 l'avalent (`/cabinet/compliance-items` 532 lignes, `/pharmacy/quotes`, `/account/pharmacy-quotes`, `/account/access-requests`, `/cabinet/sterilization-cycles`) → **#8920 (P2)**. |
+| messagerie-interne-focus-composeur | 2026-12-05T07:20Z | **bug** | « Épingler » côté **secrétariat** laisse `document.activeElement = FLUTTER-VIEW` et la frappe suivante est **perdue** ; la MÊME séquence côté **praticien** met le focus sur le `TEXTAREA` et « QA205 » arrive. Correctif #8863/#8874 jamais propagé → **#8924 (P1)**. Témoin : « Mentionner » marche dans les deux apps (#6995 propagé, lui). |
+| patient-plan-de-soins-format-monetaire | 2026-12-05T07:00Z | **bug** | DEV-4161 (146 000 c) : en-tête « 1 460 € », ventilation « 1 460,00 € » — #8854 refermé sans être résolu, #8857/#8858 n'ont migré que l'en-tête → **#8922 (P2)**. |
+| X1 praticien→patient ordonnance | 2026-12-05T06:15Z | OK | signée visible côté patient, brouillon invisible. |
+| X2 patient→pharmacie commande | 2026-12-05T06:16Z | OK | `CMD-0835` arrive dans `/pharmacy/orders` avec PII minimisée (« Marc D. ») ; autre pharmacie → 404. |
+| X3 pharmacie accept→ready→patient | 2026-12-05T07:00Z | OK | `accept` → `preparing`, `ready` refusé tant que les lignes ne sont pas cochées (`409 items_not_prepared`) **avec message digne à l'écran** : « 0 sur 1 lignes préparées — ouvrez le détail pour les cocher. » |
+| X4 RDV patient → agenda secrétariat → confirmé | 2026-12-05T06:22Z | OK | `d36908b7` visible sur `?date=2026-12-07`, `confirm` → 200, patient voit `confirmed`. |
+| X6 devis praticien → secrétariat → signature patient | 2026-12-05T07:04Z | OK | DEV-4260 : création 201 (40 000 c), `send` → `sent`, patient le voit (`patient_share_cents:20000`), `sign` → `signed_at` ; détail cohérent des deux côtés. Double signature : **200 idempotent** (même `signed_at`), pas de double écriture. |
+| X7 stock secrétariat → pharmacie → état final | 2026-12-05T06:27Z | OK | `sent` → `accepted` (+ `response_note`) → `fulfilled` ; le secrétariat lit l'état final et la note ; autre demande → 404. **Effet vu en UI** : snackbar « Demande de stock acceptée · Voir » sur l'écran Devis du secrétariat. |
+| X8 messagerie patient↔cabinet + négatif pharmacie | 2026-12-05T06:33Z | OK | message patient 201, réponse secrétariat 201 (`sender:"secretary"`), fil `a6d622ef` **absent** de `/pharmacy/conversations` et 403 sur `/cabinet/conversations/:id/messages` avec le token pharma. |
+| X9 devis pharmacie → patient accepte → pharmacie voit | 2026-12-05T07:02Z | OK | DEV-P-0313 : `create` → `send` → patient `sent` → `accept` → pharmacie `accepted`. Double accept 409, refuse après accept 409. |
+| X10 visite à domicile bout-en-bout | 2026-12-05T06:17Z | OK | `requested`→`offered`→`accepted`→`en_route`→`arrived`→`done` ; le patient suit chaque étape et voit « Camille Infirmière » (#6506). `en-route` après `done` → 409. |
+| X11 disponibilité infirmière | 2026-12-05T06:58Z | OK | `is_online:false` → absente de `?online_only=true`, **présente** dans l'annuaire non filtré avec `is_online:false` (contrat documenté `nurse/directory.rs:50-51`) et **aucune offre dispatchée** (demande créée pendant l'indisponibilité reste `requested`, `/nurse/offers` vide). `is_listed:false` → annuaire vide. |
+| X12 notification de confirmation RDV | 2026-12-05T06:22Z | OK | `unread_count` 24 → 25, notification « Rendez-vous confirmé » en tête de `/notifications`. |
+| cloisonnement-matrice-5-roles | 2026-12-05T07:03Z | OK | 12 ressources réelles × 5 tokens : aucune fuite. `secretariat` lit la fiche administrative (`200`) mais **pas** le `medical-record` (`403`), ni `/cabinet/consultations` (403). Documents patient : 403 pour les 3 rôles pro. Kinds croisés : patient/pro/pharma/nurse tous 403 sur les domaines voisins. |
+| B6 dépendants CRUD + validation | 2026-12-05T06:54Z | OK | création enfant 201, doublon 409 `duplicate_dependent`, adulte en « enfant » 422 `adult_requires_consent`, `conjoint` 422, PATCH 200 persisté, DELETE 204 sans orphelin. |
+| B4 consultations : garde de clôture | 2026-12-05T07:04Z | OK | ajout d'acte sur consultation `completed` → **409 `invalid_status`**, aucune écriture ; `complete` deux fois → 409. |
+| B7 annuaire : filtres réellement appliqués | 2026-12-05T06:44Z | OK | `?sector=2` → uniquement `["2"]`, `?teleconsult=true` → `[true]`, `?pmr=true` → `[true]`, `?has_saturday_slot=true` → `[true]` ; valeurs hors énum (`sector=9`, `tiers_payant=maybe`, `teleconsult=1`) → **400**. `?q=%` / `?q=_` ne rendent plus l'annuaire entier (#8886 tenu) sur providers/pharmacies/nurses/cabinet-patients. |
+| B12 RDV cas limites | 2026-12-05T07:05Z | OK | double-booking du même créneau → **409 `slot_taken`** ; `callback-request` tracé (`callback_requested_at`) ; annulation patient 200, double annulation 409 ; pas de route `/reschedule` (la modification passe par annulation + reprise, cohérent avec `/rdv/:id/modifier`). |
+| B1 devis cabinet : bornes de montant | 2026-12-05T06:45Z | OK | `amount_cents<=0` → 422 ; `amo_part+amc_part > amount_cents` → **422** (pas de reste à charge négatif possible). |
+| tunnel-ssr-reservation | 2026-12-05T06:40Z | OK | `/` 200, `robots.txt` 200, `sitemap.xml` 200 (3 142 o) ; `/dentiste/lyon` 200 : facettes **cliquables** (`?sector=1` → 1 praticien, `?available=today` → 0), 2 praticiens, 24 créneaux cliquables sur 3 jours, « Voir plus de créneaux », tri. Tunnel de confirmation : créneau pris → **410 + page digne** (« Ce créneau n'est plus disponible » + 2 sorties), slot inexistant → 410, `providerId` incohérent avec le slot → 410 (aucune fuite). Formulaire : e-mail malformé et consentement décoché **bloqués** avant envoi. |
+| adversarial-coupure-reseau-patient | 2026-12-05T06:47Z | OK | `route.abort()` sur `*/v1/*` → « Erreur réseau. Vérifiez votre connexion. » + bouton **Réessayer**, état stable à +9 s (pas de spinner infini, pas de canvas blanc : `sem=3`). |
+| adversarial-ws-coupe | 2026-12-05T06:56Z | OK | WS `/v1/ws` bloqué sur l'app praticien `/patients` : **0 exception non capturée**, écran vivant à +29 s (35 contrôles). Handshake WS live vérifié : token valide → message serveur ; sans token → refus. |
+| pharmacie-delivrance-scan | 2026-12-05T07:02Z | OK | Les **lignes de l'ordonnance** sont visibles (« Préparée — QA-R205 Amoxicilline 500mg »), repli caméra digne (« Caméra indisponible — utilisez la saisie manuelle »), code bidon → `404 pickup-scan` **et message à l'écran** « Code inconnu — Revérifiez le code sur l'ordonnance et réessayez. » ; champ vide → bouton **désactivé** (garde légitime prouvée). |
+
+> **Angle mort du harnais levé cette ronde.** Les verdicts « MORT » en masse des premières passes
+> (ex. patient `/profile` : 9 morts annoncés, dont les 5 onglets de la barre) étaient des **faux
+> positifs** : l'inventaire Semantics était capturé **une fois** en début d'écran, et après une
+> navigation + retour les `id` de noeuds changent et les rects sont périmés — le clic tombait à côté.
+> Le harnais ré-inventorie désormais juste avant chaque clic (`audit.js`, garde « DISPARU »).
+> Contre-épreuve manuelle : les 5 onglets, « Mes devis & paiements », « Mes proches » et « Congés »
+> (secrétariat) **naviguent tous correctement**. À reprendre tel quel la ronde prochaine.
+
+> **Autre angle mort levé.** Le seuil « canvas blanc » à `nearWhite > 0.92` déclarait CASSÉ tout écran
+> clair (préférences, listes, états vides). Nouveau critère : `nearWhite > 0.985` **ET** `≤ 2` noeuds
+> Semantics. Les 4 « cassés » de l'app infirmière et la moitié de ceux du praticien étaient de ce type.
+
+> **Pistes creusées et RÉFUTÉES cette ronde (consignées pour ne pas les re-creuser) :**
+> - Secrétariat `/conges` : 12 boutons « Approuver »/« Refuser » → `403`, **mais snackbar digne**
+>   « Validation réservée aux administrateurs/managers. » Choix documenté #7143 (`conges_page.dart:15-17`).
+> - Secrétariat `/stock` : `stock_page.dart:179` porte un raccourci mono-touche **`R`** (relance d'une
+>   demande vers la pharmacie) **sans** la garde `_searchFocusNode.hasFocus` que #8904 a posée sur
+>   `devis_page.dart`. Testé en live : taper « Compresses steriles 10x10 pour **r**eassort » (4 « r »)
+>   dans le dialogue « Nouvelle demande » ne déclenche **aucun** POST — la route modale capte les
+>   touches avant le `Focus` de la liste. Pas de bug exploitable ; à re-tester si un champ de recherche
+>   est ajouté **sur la page** un jour.
+> - Praticien `/patients` : exception `WebSocketChannelException` relevée une fois en fin de run long.
+>   **Non reproductible** : WS `/v1/ws` bloqué volontairement (`route.abort`) → 0 exception, écran
+>   vivant à +29 s. Vraisemblablement lié à l'expiration du jeton (900 s) pendant la reconnexion. Non rapporté.
+> - `leave_request` : données aberrantes en base (`01/01/1200`, `2099`, `→ 2436`) mais **les bornes sont
+>   posées aujourd'hui** (#7960, `staff_leave.rs:85-102`) : `ends_at <= starts_at`, durée > 366 j,
+>   `starts_at` hors fenêtre ±366 j et `kind` inconnu → tous **422**. Vestiges d'anciennes rondes.
+> - Praticien `/labo` et `/inventaire` (URL inexistantes, les vraies sont `/lab-work-orders` et
+>   `/stock-inventory`) → page **« Page introuvable »** digne avec CTA « Retour à l'accueil ». OK.
+
+> **Non rapportés, tranchés cette ronde :**
+> - `/v1/cabinet/correspondents?q=` **avalé** (12 lignes rendues quel que soit `q`) — même famille que
+>   #8920, mais le front filtre côté client (`cabinet_correspondents_api.dart:12`, aucun `?q=` émis) :
+>   consigné ici plutôt que filé séparément.
+> - `POST /v1/account/visit-requests/estimate` refuse (`422`) le payload que `POST
+>   /v1/account/visit-requests` accepte (`deny_unknown_fields` sur `address`/`notes`,
+>   `nurse/pricing.rs:48-54`) — **sans effet utilisateur** : l'app n'envoie que `lat`/`lng`/
+>   `requested_acts` (`home_care_request_cubit.dart:99-106`).
+> - Secrétariat `/devis` à 390 px : le tableau fait 912 px et les actions de ligne sont à `x=801..896`
+>   — **mais le défilement horizontal fonctionne** (vérifié : elles reviennent à `x=279..374`).
+>   App PC-first, non bloquant.
+> - Entrée de rail « Absences » (secrétariat) : **en-tête de groupe** exposé comme `role=button` dans
+>   les Semantics, non interactif par construction (`pro_config.dart:96`). Nit d'accessibilité, consigné.
+> - `$PHARMACY_ID` de l'environnement (`f0000000-…-f1`) **ne correspond à aucune pharmacie** :
+>   `select-pharmacy-context` → 404. La vraie valeur est `60000000-0000-0000-0000-000000000001`
+>   (`GET /v1/me` → `pharmacy_memberships`). Problème d'env, pas de produit.

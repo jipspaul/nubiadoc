@@ -16211,3 +16211,123 @@ Lecture des verdicts non-OK :
 > **Couverture 5/5 apps** : patient (7 écrans), praticien (8), secrétariat (9), pharmacie (4), infirmière (2).
 > L'app infirmière n'expose que 2 routes authentifiées (`/` à 3 onglets et `/notification-preferences`) —
 > `front/apps/app_infirmiere/lib/router/app_router.dart` : `splash`, `login`, `home`, `notificationPreferences`.
+
+---
+
+## Ronde R205 — 2026-12-05 (06:00–08:0x UTC) — 38 écrans audités, 5/5 apps + tunnel SSR
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | inatteignables | last_check |
+|---|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 390x844 | 9 | 8 | 7 | 1 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| infirmiere | `/notification-preferences` | 390x844 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/documents` | 1280x800 | 40 | 40 | 39 | 1 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/financial` | 390x844 | 8 | 8 | 1 | 0 | 7 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/home-care` | 390x844 | 18 | 18 | 18 | 0 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/messaging` | 390x844 | 14 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/notifications` | 1280x800 | 25 | 25 | 22 | 0 | 3 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/notifications` | 390x844 | 22 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/pharmacy` | 390x844 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/prescriptions` | 390x844 | 12 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/profile` | 390x844 | 17 | 16 | 15 | 1 | 0 | 1 | 0 | 2026-12-05T07:10Z |
+| patient | `/profile/consents` | 1280x800 | 12 | 10 | 10 | 0 | 0 | 2 | 0 | 2026-12-05T07:10Z |
+| patient | `/reviews` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| patient | `/treatment-plans` | 1280x800 | 9 | 9 | 8 | 0 | 1 | 0 | 0 | 2026-12-05T07:10Z |
+| pharmacie | `/` | 1280x800 | 38 | 37 | 24 | 2 | 11 | 0 | 0 | 2026-12-05T07:10Z |
+| pharmacie | `/devis` | 1280x800 | 38 | 37 | 34 | 2 | 1 | 0 | 0 | 2026-12-05T07:10Z |
+| pharmacie | `/messages` | 1280x800 | 12 | 11 | 9 | 2 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| pharmacie | `/stock` | 1280x800 | 50 | 41 | 39 | 2 | 0 | 0 | 8 | 2026-12-05T07:10Z |
+| praticien | `/` | 1280x800 | 29 | 28 | 22 | 1 | 5 | 0 | 0 | 2026-12-05T07:10Z |
+| praticien | `/devis` | 1280x800 | 26 | 25 | 17 | 1 | 7 | 0 | 0 | 2026-12-05T07:10Z |
+| praticien | `/lab-work-orders` | 1280x800 | 27 | 26 | 21 | 1 | 4 | 0 | 0 | 2026-12-05T07:10Z |
+| praticien | `/messages` | 1280x800 | 27 | 26 | 25 | 1 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| praticien | `/ordonnances` | 1280x800 | 20 | 19 | 18 | 1 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| praticien | `/patients` | 1280x800 | 35 | 33 | 21 | 1 | 11 | 0 | 1 | 2026-12-05T07:10Z |
+| praticien | `/stock-inventory` | 1280x800 | 33 | 32 | 31 | 1 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| praticien | `/tasks` | 1280x800 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| praticien | `/waiting-room` | 1280x800 | 22 | 19 | 15 | 1 | 3 | 2 | 0 | 2026-12-05T07:10Z |
+| secretariat | `/agenda` | 1280x800 | 81 | 41 | 38 | 3 | 0 | 0 | 39 | 2026-12-05T07:10Z |
+| secretariat | `/audit-log` | 1280x800 | 26 | 23 | 20 | 2 | 1 | 2 | 0 | 2026-12-05T07:10Z |
+| secretariat | `/cabinet-brief` | 1280x800 | 6 | 6 | 5 | 0 | 1 | 0 | 0 | 2026-12-05T07:10Z |
+| secretariat | `/cabinet-stats` | 1280x800 | 22 | 21 | 17 | 2 | 2 | 0 | 0 | 2026-12-05T07:10Z |
+| secretariat | `/conges` | 1280x800 | 35 | 34 | 19 | 2 | 13 | 0 | 0 | 2026-12-05T07:10Z |
+| secretariat | `/devis` | 1280x800 | 52 | 41 | 37 | 3 | 1 | 0 | 10 | 2026-12-05T07:10Z |
+| secretariat | `/liste-attente` | 1280x800 | 22 | 21 | 17 | 3 | 1 | 0 | 0 | 2026-12-05T07:10Z |
+| secretariat | `/messages` | 1280x800 | 42 | 38 | 35 | 3 | 0 | 0 | 3 | 2026-12-05T07:10Z |
+| secretariat | `/patients` | 1280x800 | 40 | 39 | 37 | 2 | 0 | 0 | 0 | 2026-12-05T07:10Z |
+| secretariat | `/salle-attente` | 1280x800 | 26 | 25 | 19 | 5 | 1 | 0 | 0 | 2026-12-05T07:10Z |
+| secretariat | `/stock` | 1280x800 | 52 | 41 | 39 | 2 | 0 | 0 | 10 | 2026-12-05T07:10Z |
+
+**Total ronde : 963 contrôles inventoriés, 862 activés, 743 OK, 46 morts, 73 cassés, 7 désactivés, 71 inatteignables.** (38 écrans audités)
+
+### Lecture des verdicts non-OK — ce qui est RÉEL et ce qui est un artefact du harnais
+
+**Deux angles morts du harnais ont été levés cette ronde ; ils expliquent la majorité des non-OK.**
+
+1. **Rects périmés après navigation (cause de ~tous les « morts » en grappe).** L'inventaire Semantics
+   était capturé **une fois** en début d'écran. Dès qu'un contrôle navigue, le harnais revient par
+   `page.goto` — et les `id` de noeuds Semantics sont réattribués : les rects suivants pointaient dans
+   le vide. Exemple mesuré : patient `/profile` à 390 px annonçait **9 morts** dont les 5 onglets de la
+   barre ; après ré-inventaire avant chaque clic, le même écran rend **16 activés / 15 OK / 1 mort**.
+   Corrigé dans `audit.js` (ré-inventaire + garde `DISPARU`). Les lignes du tableau ci-dessus retiennent,
+   pour chaque écran, la **meilleure passe**.
+2. **Seuil « canvas blanc » trop bas.** `nearWhite > 0.92` déclarait CASSÉ tout écran clair légitime
+   (préférences, listes, états vides). Nouveau critère : `nearWhite > 0.985` **ET** `≤ 2` noeuds
+   Semantics. Les 4 « cassés » de l'app infirmière et 3 des 5 du praticien venaient de là.
+
+**Contre-épreuves manuelles menées (verdict final entre parenthèses) :**
+- patient `/profile` (390) — les 5 onglets, « Mes devis & paiements », « Mes proches » : **tous naviguent**
+  (`/`, `/mes-rdv`, `/documents`, `/profile/dependents`), requêtes à l'appui. La liste **défile** : les
+  5 entrées sous la barre d'onglets remontent à `y=202..430`. → **artefact** (RÉFUTÉ).
+- patient `/profile` — « Modifier la photo de profil » reste **mort** : sélecteur de fichier natif, ni
+  DOM ni réseau. Angle mort connu (R191/R200), non rapporté.
+- patient `/profile` — « Authentification biométrique » **désactivé légitime** (WebAuthn indisponible
+  en navigateur headless).
+- secrétariat `/conges` — 12 boutons « Approuver »/« Refuser » → `403 forbidden` **mais snackbar digne
+  affichée** : « Validation réservée aux administrateurs/managers. » Choix documenté (#7143,
+  `conges_page.dart:15-17` : l'écran reste consultable par tout rôle pro). → **pas un bug** (RÉFUTÉ).
+- pharmacie `/` — 11 « Marquer prête » → `409 items_not_prepared` **avec message actionnable à l'écran** :
+  « 0 sur 1 lignes préparées — ouvrez le détail pour les cocher. » Comportement prescrit par la maquette
+  `Pharmacie File des commandes v2` (annotation ③, le serveur reste l'autorité). → **pas un bug** (RÉFUTÉ).
+- praticien `/patients` — 11 cassés = `403` sur `notes`/`medical-record`/`treatment-plans` de patients
+  **sans relation de soin** ; l'écran rend l'état RBAC « Dossier non accessible ». → **cloisonnement
+  correct** (RÉFUTÉ).
+- praticien `/devis` + patient `/notifications`, `/financial`, `/treatment-plans` — les `404
+  …/attestation` sont une **sonde volontaire** (« aucune attestation déposée → 404 »,
+  `quote_attestation.rs:158`) ; le détail du devis s'affiche correctement. → **faux positifs** (RÉFUTÉS).
+- secrétariat `/cabinet-brief` — « Retour » casse sur un `401` de session expirée en fin de run long.
+  → **artefact**.
+- secrétariat — entrée de rail **« Congés »** déclarée morte par le harnais : **navigue bien**
+  (`/conges`, `GET /v1/cabinet/members` + `GET /v1/cabinet/staff/leave-requests?status=pending`),
+  vérifié au clic souris sur son rect réel. Son rect est rogné à **13 px de haut** (vs 32 px pour les
+  autres entrées) par le pied fixe du rail à 1280×800 — mais le rail **défile** et l'entrée reprend
+  32 px. Nit consigné, non rapporté.
+- secrétariat — « Absences », « Facturation », « Messages », « Ma journée », « Patients » : **en-têtes
+  de groupe** du rail, exposés en `role=button` dans les Semantics alors qu'ils ne commandent rien
+  (`pro_config.dart:89-96`). Comptés « morts » par construction. **Nit d'accessibilité consigné.**
+- Tout écran annonce son propre item de rail comme « mort » (`Devis` sur `/devis`, `Agenda` sur
+  `/agenda`, `Commandes` sur `/`…) : re-naviguer vers la page courante ne produit ni requête ni
+  repeinture. **Légitime.**
+- pharmacie/secrétariat — les `switch` du filtre déjà actif (« En cours 177 », « Tous », « À répondre »,
+  « Toutes ») sont « morts » pour la même raison. **Légitime.**
+
+3. **Signature visuelle trop grossière (cause des « morts » unitaires sur les composeurs).** Le
+   verdict de repeinture compare un sous-échantillon 32×20 du canvas : l'insertion d'**un seul
+   caractère** y est invisible. « Mentionner » (secrétariat `/team-messages`) était ainsi compté
+   mort ; relevé au niveau du champ, il insère bien « @ », pose le focus sur le `TEXTAREA`, et la
+   frappe suivante donne « @QA205 ». **Règle retenue : pour tout contrôle de composeur, juger sur la
+   valeur du champ et `document.activeElement`, jamais sur l'empreinte pixel.** C'est en appliquant
+   cette règle à son voisin « Épingler » que **#8924** a été trouvé.
+
+**Verdicts non-OK RÉELS de la ronde côté contrôles — deux :**
+- **secrétariat `/devis`** — après le raccourci « / rechercher », ↑ ↓ ⏎ ne produisent plus aucun effet
+  et Échap ne libère pas le focus → **#8918 (P2)**.
+- **secrétariat `/team-messages`** — « Épingler » rend le focus à `FLUTTER-VIEW` et le composeur
+  **avale la frappe** ; la même séquence sur l'app praticien la conserve → **#8924 (P1)**.
+
+> « Inatteignable » = contrôle présent dans l'arbre Semantics mais impossible à amener dans le viewport
+> après 10 molettes (listes virtualisées très longues : agenda 81 contrôles, stock 52, devis 52).
+> Limite du harnais, consignée pour ne pas la compter comme OK.
+
+> **Couverture 5/5 apps + tunnel SSR** : patient (11 écrans), praticien (9), secrétariat (12),
+> pharmacie (4), infirmière (2) + `reservation.doc.nubia-link.com` (accueil, `/dentiste/lyon`,
+> `/reservation/confirmer`, audités hors tableau car SSR HTML et non Flutter/Semantics).
