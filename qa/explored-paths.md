@@ -14888,3 +14888,9 @@ Le filtre d'octet NUL réel, lui, est testé ailleurs — cf. `reject_nul_byte` 
 | scénario | last_check ISO | last_status | brief |
 |---|---|---|---|
 | **`/bookable-slots`** | 2026-12-05T20:41Z | **OK** | L'écran rend « **Créneaux disponibles** » : sélecteur « Praticien » (« Tous les praticiens »), filtre « Toutes les dates », compteur « **199 créneau(x)** », groupement **par praticien puis par jour** (« Dr Claire Lefèvre · 92 » / « lundi 7 décembre »), une carte par créneau avec plage horaire, praticien et **pastille d'état** (`Disponible` / `Indisponible`), et un FAB « **Créer un créneau** ». Il s'alimente sur `GET /v1/cabinet/slots`, dont les filtres `from`/`to` ont été vérifiés cette ronde (#8916 tenu). Les créneaux ouverts par R207 pour les scénarios de réservation y apparaissent bien. |
+
+### R207 — inventaire de stock cabinet (partiellement couvert, à finir en R208)
+
+| scénario | last_check ISO | last_status | brief |
+|---|---|---|---|
+| **`/v1/cabinet/stock-items`** | 2026-12-05T20:42Z | **partiel** | **Lecture OK** : la liste rend `reference`, `label`, `unit`, `quantity_on_hand`, `alert_threshold` ; `?limit=` honoré. **Validation OK** : `quantity` négative → **422**. **Création non aboutie** : mon corps (`label`/`unit`/`quantity`/`threshold`) est refusé en 422 — la forme attendue n'a pas été déterminée dans le temps de la ronde (le champ `reference` semble requis). **À finir en R208** : création, mouvement de stock (`/movements`), décrément et seuil d'alerte. Noté explicitement pour ne pas laisser croire que le bloc est couvert. |
