@@ -26,8 +26,8 @@ void main() {
     });
 
     testWidgets(
-        '#5385 : une ligne par praticien, pastille Présente/Départ selon '
-        'la consultation en cours', (tester) async {
+        '#8953 : une ligne par praticien, pastille En consultation/Départ '
+        'selon la consultation en cours, sans accord genré', (tester) async {
       final rousseau = PractitionerToday(
         practitionerId: 'pA',
         practitionerName: 'Dr Amélie Rousseau',
@@ -51,7 +51,7 @@ void main() {
 
       expect(find.text('Dr Amélie Rousseau'), findsOneWidget);
       expect(find.text('5 RDV · en consultation'), findsOneWidget);
-      expect(find.text('Présente'), findsOneWidget);
+      expect(find.text('En consultation'), findsOneWidget);
 
       expect(find.text('Dr Marc Lefèvre'), findsOneWidget);
       expect(find.text('4 RDV · termine à 18h'), findsOneWidget);
