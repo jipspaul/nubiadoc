@@ -390,8 +390,7 @@ async fn search_page_reaches_second_page_and_publishes_total() {
         ids.push(seed_pharmacy(&db, &format!("Pharma-{marker}-{i}"), true, None).await);
     }
 
-    let (status, v) =
-        get_pharmacies(&format!("/v1/pharmacies?q=Pharma-{marker}&per_page=3")).await;
+    let (status, v) = get_pharmacies(&format!("/v1/pharmacies?q=Pharma-{marker}&per_page=3")).await;
     assert_eq!(status, StatusCode::OK);
     let page1 = v["data"].as_array().unwrap();
     assert_eq!(page1.len(), 3);
