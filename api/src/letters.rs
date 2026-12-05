@@ -569,12 +569,14 @@ fn insert_opt(values: &mut BTreeMap<String, String>, key: &str, value: Option<St
 /// - Placeholder sans valeur (pas de RDV, pas de RPPS, correspondant…) et
 ///   sans override → `422 missing_placeholder_values { placeholders }`.
 /// - Contexte : `rdv.*` = prochain RDV non annulé du patient dans le cabinet,
-///   sinon le dernier passé — sauf pour `kind = "attestation"` (#8936), où
-///   `rdv.*` vise exclusivement le dernier RDV honoré (`status = 'done'`),
-///   jamais un RDV à venir ni simplement passé sans avoir eu lieu ; sans un
-///   tel RDV, les placeholders `rdv.*` restent absents (`422
-///   missing_placeholder_values`). `praticien.*` = le praticien appelant si
-///   `role = practitioner`, sinon celui du RDV retenu ; `cabinet.*` depuis
+///   sinon le dernier passé — sauf pour `kind = "attestation"` (#8936,
+///   #8946), où `rdv.*` vise exclusivement le dernier RDV honoré
+///   (`status = 'done'` ET `starts_at <= now()`, un RDV futur pouvant être
+///   marqué `done` par erreur), jamais un RDV à venir ni simplement passé
+///   sans avoir eu lieu ; sans un tel RDV, les placeholders `rdv.*` restent
+///   absents (`422 missing_placeholder_values`). `praticien.*` = le
+///   praticien appelant si `role = practitioner`, sinon celui du RDV
+///   retenu ; `cabinet.*` depuis
 ///   `cabinet.raison_sociale` / `settings.address` / `settings.contact.phone`,
 ///   `cabinet.adresse` retombant sur l'annuaire (`establishment`, #3557/#7242)
 ///   quand `settings` n'a pas d'adresse.
@@ -878,16 +880,18 @@ async fn resolve_context(
     insert_opt(&mut values, "cabinet.adresse", cabinet_address.clone());
     insert_opt(&mut values, "cabinet.telephone", cabinet_phone.clone());
 
-    // RDV : pour une attestation (#8936), elle doit témoigner d'une présence
-    // déjà honorée, jamais d'un RDV à venir (ni même d'un RDV passé mais
-    // annulé/non honoré) — donc le dernier RDV `status = 'done'`, point.
+    // RDV : pour une attestation (#8936, #8946), elle doit témoigner d'une
+    // présence déjà honorée, jamais d'un RDV à venir (ni même d'un RDV passé
+    // mais annulé/non honoré) — donc le dernier RDV `status = 'done'` ET
+    // `starts_at <= now()` (un RDV futur peut être marqué `done` par erreur,
+    // cf. #8946 ; `status = 'done'` seul n'implique pas « passé »).
     // Pour les autres `kind` (convocation/relance/…) : prochain non annulé,
     // sinon le dernier passé.
     let rdv_row = if kind == "attestation" {
         sqlx::query(
             "SELECT starts_at, practitioner_id FROM appointment \
              WHERE patient_id = $1 AND cabinet_id = $2 \
-               AND deleted_at IS NULL AND status = 'done' \
+               AND deleted_at IS NULL AND status = 'done' AND starts_at <= now() \
              ORDER BY starts_at DESC \
              LIMIT 1",
         )
