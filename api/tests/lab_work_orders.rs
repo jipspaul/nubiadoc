@@ -1357,7 +1357,11 @@ async fn list_limit_and_offset_paginate_most_recent_first() {
     let token = make_practitioner_token(f.user_id, f.cabinet_id);
 
     let mut order_ids = Vec::new();
-    for lab_name in ["Labo Dentaire Un", "Labo Dentaire Deux", "Labo Dentaire Trois"] {
+    for lab_name in [
+        "Labo Dentaire Un",
+        "Labo Dentaire Deux",
+        "Labo Dentaire Trois",
+    ] {
         let (status, created) = call(
             state_with(app_pool().await),
             "POST",
@@ -1403,7 +1407,11 @@ async fn list_limit_and_offset_paginate_most_recent_first() {
     assert_eq!(status, StatusCode::OK);
     let data1 = page1.as_array().unwrap();
     assert_eq!(data1.len(), 1, "?limit=1 doit borner à 1 élément : {page1}");
-    assert_eq!(data1[0]["id"], json!(order_ids[2]), "le plus récent d'abord");
+    assert_eq!(
+        data1[0]["id"],
+        json!(order_ids[2]),
+        "le plus récent d'abord"
+    );
 
     let (status, page2) = call(
         state_with(app_pool().await),
@@ -1460,7 +1468,10 @@ async fn list_page_param_variants_return_400() {
         )
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "query: {query} : {resp}");
-        assert_eq!(resp["code"], "unsupported_pagination_param", "query: {query}");
+        assert_eq!(
+            resp["code"], "unsupported_pagination_param",
+            "query: {query}"
+        );
         assert!(
             resp["message"]
                 .as_str()
