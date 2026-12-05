@@ -333,8 +333,20 @@ pub async fn list_notifications(
             return Err(AppError::ValidationError);
         }
     }
-    let unread_only =
-        params.unread_only.unwrap_or(false) || params.status.as_deref() == Some("unread");
+    // Trois états possibles (pas un booléen) : pas de filtre / non-lues
+    // seulement / lues seulement — `status=read` est le complément
+    // symétrique de `status=unread` (#8900 : avant ce fix, `status=read`
+    // retombait sur `unread_only=false`, donc sur l'absence totale de
+    // filtre, alors que la valeur avait été validée comme appartenant à
+    // `VALID_STATUSES`).
+    let is_read_filter =
+        if params.unread_only.unwrap_or(false) || params.status.as_deref() == Some("unread") {
+            Some(false)
+        } else if params.status.as_deref() == Some("read") {
+            Some(true)
+        } else {
+            None
+        };
 
     // `?type=` (#8342) : valeur hors des 4 familles connues → `400
     // invalid_type_filter` (#8724), même convention que `?category=`
@@ -346,10 +358,10 @@ pub async fn list_notifications(
         }
     }
 
-    let unread_clause = if unread_only {
-        " AND n.is_read = false"
-    } else {
-        ""
+    let unread_clause = match is_read_filter {
+        Some(false) => " AND n.is_read = false",
+        Some(true) => " AND n.is_read = true",
+        None => "",
     };
     let type_clause = match params.r#type.as_deref() {
         Some(t) => format!(" AND {}", type_filter_sql(t)),
