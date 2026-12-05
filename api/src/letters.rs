@@ -16,7 +16,8 @@
 //! Le PDF (en-tête/pied cabinet + RPPS, pagination) est produit par
 //! `pdf_text::build_text_pdf` (même mécanique sans crate que les devis et
 //! ordonnances) et stocké comme document patient (`document.category =
-//! 'courrier'`, Object Storage) — pas de stockage dédié.
+//! 'courrier'`, ou `'courrier_confrere'` pour la correspondance entre
+//! praticiens — #8952, Object Storage) — pas de stockage dédié.
 //!
 //! `POST /v1/letter-templates/import` (#7157) permet en plus d'importer un
 //! modèle `.docx` (cabinet avec sa propre mise en forme/logo) : le fichier
@@ -586,8 +587,10 @@ fn insert_opt(values: &mut BTreeMap<String, String>, key: &str, value: Option<St
 ///   (`letter_docx::render`), converti en PDF si `soffice` est disponible,
 ///   sinon stocké tel quel (`.docx`, `document.mime_type` = MIME OOXML).
 /// - Dans les deux cas : uploadé dans l'Object Storage, `document.category =
-///   'courrier'`, audit `generate_letter`. Retourne `201 { document_id,
-///   filename, size_bytes, body }` (`body` = texte brut de prévisualisation).
+///   'courrier'` (`'courrier_confrere'` si `kind == "courrier_confrere"` —
+///   #8952, masqué au secrétariat comme `cr`), audit `generate_letter`.
+///   Retourne `201 { document_id, filename, size_bytes, body }` (`body` =
+///   texte brut de prévisualisation).
 pub async fn generate_patient_letter(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -738,6 +741,15 @@ pub async fn generate_patient_letter(
         claims.cabinet_id, document_id, extension
     );
     let filename = format!("courrier-{}-{}.{}", ctx.kind, document_id, extension);
+    // #8952 : `courrier_confrere` est de la correspondance médicale entre
+    // praticiens — elle suit le régime clinique (masquée au secrétariat),
+    // comme `cr`, et non celui, administratif, des autres types de lettres
+    // (`NON_CLINICAL_CATEGORIES`, clinical.rs).
+    let category = if ctx.kind == "courrier_confrere" {
+        "courrier_confrere"
+    } else {
+        "courrier"
+    };
 
     // Même pattern que `billing::generate_quote_document` : la clé doit
     // référencer un objet effectivement écrit.
@@ -750,12 +762,13 @@ pub async fn generate_patient_letter(
         "INSERT INTO document \
          (id, cabinet_id, patient_id, category, storage_key, filename, mime_type, \
           sha256, scan_status, uploaded_by, size_bytes, correspondent_id) \
-         VALUES ($1, $2, $3, 'courrier', $4, $5, $6, \
-                 encode(digest($7, 'sha256'), 'hex'), 'clean', $8, $9, $10)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, \
+                 encode(digest($8, 'sha256'), 'hex'), 'clean', $9, $10, $11)",
     )
     .bind(document_id)
     .bind(claims.cabinet_id)
     .bind(patient_id)
+    .bind(category)
     .bind(&storage_key)
     .bind(&filename)
     .bind(mime_type)

@@ -411,6 +411,43 @@ async fn cabinet_document_download_secretary_clinical_category_returns_404() {
     cleanup(&db, &f).await;
 }
 
+// ── Test 4c (#8952) : secrétaire, `courrier_confrere` → 404 comme une catégorie clinique ─
+//
+// `courrier_confrere` (correspondance médicale entre praticiens) n'est pas dans
+// `NON_CLINICAL_CATEGORIES` — elle doit être masquée au secrétariat exactement
+// comme `ordonnance`/`cr` (test 4), et non traitée comme `courrier` (administratif).
+
+#[tokio::test]
+async fn cabinet_document_download_secretary_courrier_confrere_returns_404() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db, "courrier_confrere", true).await;
+
+    let response = app(state_with(app_pool().await))
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri(download_uri(f.patient_id, f.doc_id))
+                .header(
+                    "Authorization",
+                    format!(
+                        "Bearer {}",
+                        make_secretary_jwt(f.prac_user_id, f.cabinet_id, Some(f.secretariat_id))
+                    ),
+                )
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    cleanup(&db, &f).await;
+}
+
 // ── Test 4b : secrétaire hors scope secrétariat (R10) → 404, même catégorie non-clinique ─
 //
 // Pas de fuite d'existence via un 403 — même contrat que list_patient_documents.
