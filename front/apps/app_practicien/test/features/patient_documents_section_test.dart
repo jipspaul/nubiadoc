@@ -19,8 +19,8 @@ import 'package:nubia_domain/nubia_domain.dart';
 
 import 'package:app_practicien/features/patients/patient_fiche.dart';
 
-class _MockListPatientDocuments extends Mock
-    implements ListPatientDocumentsUseCase {}
+class _MockGetPatientDocumentsPage extends Mock
+    implements GetPatientDocumentsPageUseCase {}
 
 class _MockUploadPatientDocument extends Mock
     implements UploadPatientDocumentUseCase {}
@@ -41,17 +41,17 @@ PatientDocument _doc(String suffix, {String category = 'ordonnance'}) =>
     );
 
 void main() {
-  late _MockListPatientDocuments listDocs;
+  late _MockGetPatientDocumentsPage listDocs;
   late _MockUploadPatientDocument uploadDoc;
   late _MockGetPatientDocumentDownloadUrl getDownloadUrl;
   late _MockFilePickerService filePicker;
 
   setUp(() {
-    listDocs = _MockListPatientDocuments();
+    listDocs = _MockGetPatientDocumentsPage();
     uploadDoc = _MockUploadPatientDocument();
     getDownloadUrl = _MockGetPatientDocumentDownloadUrl();
     filePicker = _MockFilePickerService();
-    GetIt.instance.registerFactory<ListPatientDocumentsUseCase>(
+    GetIt.instance.registerFactory<GetPatientDocumentsPageUseCase>(
       () => listDocs,
     );
     GetIt.instance.registerFactory<UploadPatientDocumentUseCase>(
@@ -74,8 +74,9 @@ void main() {
       );
 
   testWidgets('liste vide — affiche le message vide', (tester) async {
-    when(() => listDocs('patient-1', category: null))
-        .thenAnswer((_) async => const Right([]));
+    when(() => listDocs('patient-1', category: null)).thenAnswer(
+      (_) async => const Right((documents: [], nextCursor: null, total: 0)),
+    );
 
     await tester.pumpWidget(buildSection());
     await tester.pumpAndSettle();
@@ -86,7 +87,11 @@ void main() {
 
   testWidgets('liste remplie — affiche les documents', (tester) async {
     when(() => listDocs('patient-1', category: null)).thenAnswer(
-      (_) async => Right([_doc('a'), _doc('b'), _doc('c')]),
+      (_) async => Right((
+        documents: [_doc('a'), _doc('b'), _doc('c')],
+        nextCursor: null,
+        total: 3,
+      )),
     );
 
     await tester.pumpWidget(buildSection());
@@ -99,8 +104,10 @@ void main() {
   testWidgets(
       "#8120 : taper un document demande l'URL signée au cabinet, pas au "
       'patient', (tester) async {
-    when(() => listDocs('patient-1', category: null))
-        .thenAnswer((_) async => Right([_doc('a')]));
+    when(() => listDocs('patient-1', category: null)).thenAnswer(
+      (_) async =>
+          Right((documents: [_doc('a')], nextCursor: null, total: 1)),
+    );
     when(() => getDownloadUrl('patient-1', 'doc-a')).thenAnswer(
       (_) async => const Left(
         ServerFailure(message: 'Téléchargement impossible.', statusCode: 500),
@@ -120,8 +127,10 @@ void main() {
   testWidgets(
       '#8120 : le bandeau périmé (#4286) ne doit plus prétendre que le '
       "back ne sert jamais le contenu au cabinet", (tester) async {
-    when(() => listDocs('patient-1', category: null))
-        .thenAnswer((_) async => Right([_doc('a')]));
+    when(() => listDocs('patient-1', category: null)).thenAnswer(
+      (_) async =>
+          Right((documents: [_doc('a')], nextCursor: null, total: 1)),
+    );
 
     await tester.pumpWidget(buildSection());
     await tester.pumpAndSettle();
@@ -157,10 +166,17 @@ void main() {
 
   testWidgets('filtre catégorie radio → relance la liste avec ?category=radio',
       (tester) async {
-    when(() => listDocs('patient-1', category: null))
-        .thenAnswer((_) async => Right([_doc('a')]));
-    when(() => listDocs('patient-1', category: 'radio'))
-        .thenAnswer((_) async => Right([_doc('b', category: 'radio')]));
+    when(() => listDocs('patient-1', category: null)).thenAnswer(
+      (_) async =>
+          Right((documents: [_doc('a')], nextCursor: null, total: 1)),
+    );
+    when(() => listDocs('patient-1', category: 'radio')).thenAnswer(
+      (_) async => Right((
+        documents: [_doc('b', category: 'radio')],
+        nextCursor: null,
+        total: 1,
+      )),
+    );
 
     await tester.pumpWidget(buildSection());
     await tester.pumpAndSettle();
@@ -173,10 +189,46 @@ void main() {
     expect(find.byType(ListRow), findsNWidgets(1));
   });
 
+  testWidgets(
+      '#8939 : une page suivante disponible affiche « Voir plus », qui '
+      'charge et ajoute la page suivante à la liste déjà affichée',
+      (tester) async {
+    when(() => listDocs('patient-1', category: null)).thenAnswer(
+      (_) async => Right((
+        documents: [_doc('a')],
+        nextCursor: 'cursor-1',
+        total: 2,
+      )),
+    );
+    when(() => listDocs('patient-1', category: null, cursor: 'cursor-1'))
+        .thenAnswer(
+      (_) async =>
+          Right((documents: [_doc('b')], nextCursor: null, total: 2)),
+    );
+
+    await tester.pumpWidget(buildSection());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ListRow), findsNWidgets(1));
+    final loadMore = find.byKey(const Key('patient_documents_load_more'));
+    expect(loadMore, findsOneWidget);
+
+    await tester.ensureVisible(loadMore);
+    await tester.tap(loadMore);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ListRow), findsNWidgets(2));
+    expect(
+      find.byKey(const Key('patient_documents_load_more')),
+      findsNothing,
+    );
+  });
+
   testWidgets('upload : sélection fichier + catégorie appelle le use case',
       (tester) async {
-    when(() => listDocs('patient-1', category: null))
-        .thenAnswer((_) async => const Right([]));
+    when(() => listDocs('patient-1', category: null)).thenAnswer(
+      (_) async => const Right((documents: [], nextCursor: null, total: 0)),
+    );
     when(() => filePicker.pickFile()).thenAnswer(
       (_) async => PickedFile(
         path: null,
@@ -224,8 +276,9 @@ void main() {
 
   testWidgets('upload : annuler la sélection referme le choix sans uploader',
       (tester) async {
-    when(() => listDocs('patient-1', category: null))
-        .thenAnswer((_) async => const Right([]));
+    when(() => listDocs('patient-1', category: null)).thenAnswer(
+      (_) async => const Right((documents: [], nextCursor: null, total: 0)),
+    );
     when(() => filePicker.pickFile()).thenAnswer(
       (_) async => PickedFile(
         path: null,

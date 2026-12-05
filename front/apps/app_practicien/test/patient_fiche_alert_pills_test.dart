@@ -8,8 +8,8 @@ import 'package:nubia_domain/nubia_domain.dart';
 
 import 'package:app_practicien/features/patients/patient_fiche.dart';
 
-class _MockListPatientDocuments extends Mock
-    implements ListPatientDocumentsUseCase {}
+class _MockGetPatientDocumentsPage extends Mock
+    implements GetPatientDocumentsPageUseCase {}
 
 class _MockListPatientJournal extends Mock
     implements ListPatientJournalUseCase {}
@@ -36,10 +36,16 @@ final _patient = CabinetPatient(
 // dans l'en-tête du dossier patient, à côté du nom.
 void main() {
   setUp(() {
-    final listDocuments = _MockListPatientDocuments();
-    when(() => listDocuments(any(), category: any(named: 'category')))
-        .thenAnswer((_) async => const Right([]));
-    GetIt.instance.registerFactory<ListPatientDocumentsUseCase>(
+    final listDocuments = _MockGetPatientDocumentsPage();
+    when(() => listDocuments(
+          any(),
+          category: any(named: 'category'),
+          limit: any(named: 'limit'),
+          cursor: any(named: 'cursor'),
+        )).thenAnswer(
+      (_) async => const Right((documents: [], nextCursor: null, total: 0)),
+    );
+    GetIt.instance.registerFactory<GetPatientDocumentsPageUseCase>(
       () => listDocuments,
     );
 

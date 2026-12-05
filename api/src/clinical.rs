@@ -1295,9 +1295,21 @@ pub struct PatientDocumentItem {
 }
 
 #[derive(Serialize)]
+pub struct PatientDocumentsPageInfo {
+    pub next_cursor: Option<String>,
+    pub limit: i64,
+    /// Effectif réel correspondant au filtre courant (catégorie éventuelle),
+    /// indépendant de la pagination — même rôle que `page.total` dans
+    /// `documents.rs` (#8279) et `appointments_read.rs` (#8902). Jusqu'ici
+    /// absent ici : le front n'avait que `data.len()` (20 au plus, défaut de
+    /// `limit`) comme compteur de pastille (#8939).
+    pub total: i64,
+}
+
+#[derive(Serialize)]
 pub struct ListPatientDocumentsResponse {
     pub data: Vec<PatientDocumentItem>,
-    pub page: PageInfo,
+    pub page: PatientDocumentsPageInfo,
 }
 
 fn doc_encode_cursor(created_at: chrono::DateTime<chrono::Utc>, id: Uuid) -> String {
@@ -1337,10 +1349,10 @@ pub async fn list_patient_documents(
     let empty_response = || {
         Ok(Json(ListPatientDocumentsResponse {
             data: vec![],
-            page: PageInfo {
+            page: PatientDocumentsPageInfo {
                 next_cursor: None,
                 limit,
-                offset: 0,
+                total: 0,
             },
         }))
     };
@@ -1506,11 +1518,35 @@ pub async fn list_patient_documents(
     )
     .bind(patient_id)
     .bind(claims.cabinet_id)
-    .bind(category_filter)
+    .bind(category_filter.clone())
     .bind(cursor_at)
     .bind(cursor_id)
     .bind(fetch_limit)
     .fetch_all(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?;
+
+    // Total indépendant de la pagination (#8939) : même filtre que la requête
+    // de liste ci-dessus (mêmes deux familles de documents, même
+    // `category_filter`), sans la clause de curseur ni le `LIMIT` — même
+    // rôle que `page.total` dans `documents.rs` (#8279) et
+    // `appointments_read.rs` (#8902).
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM document d \
+         WHERE ( \
+           (d.patient_id = $1 AND d.cabinet_id = $2) \
+           OR (d.cabinet_id IS NULL \
+               AND d.patient_account_id = ( \
+                 SELECT patient_account_id FROM patient WHERE id = $1 \
+               )) \
+         ) \
+         AND d.deleted_at IS NULL \
+         AND ($3::text[] IS NULL OR d.category = ANY($3))",
+    )
+    .bind(patient_id)
+    .bind(claims.cabinet_id)
+    .bind(category_filter)
+    .fetch_one(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
 
@@ -1567,10 +1603,10 @@ pub async fn list_patient_documents(
 
     Ok(Json(ListPatientDocumentsResponse {
         data,
-        page: PageInfo {
+        page: PatientDocumentsPageInfo {
             next_cursor,
             limit,
-            offset: 0,
+            total,
         },
     }))
 }

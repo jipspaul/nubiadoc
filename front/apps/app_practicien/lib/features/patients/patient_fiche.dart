@@ -110,6 +110,12 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
   List<TreatmentPlan> _treatmentPlans = const [];
   List<PatientDocument> _documents = const [];
 
+  /// Effectif réel du dossier (`page.total`, #8939) — distinct de
+  /// `_documents.length` : [_documents] reste une seule page (taille
+  /// suffisante pour [_RecentDocumentsCard], qui n'en affiche que 4), la
+  /// pastille doit en revanche annoncer le total, pas la page chargée.
+  int _documentsTotal = 0;
+
   /// #8431 — même garde « relation de soin » (RLS §14) que
   /// [_medicalRecordAccessDenied] : sans ce drapeau, un 403 sur
   /// `treatment-plans` était indiscernable d'une liste de plans réellement
@@ -155,11 +161,16 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
 
   Future<void> _loadDocuments() async {
     final result =
-        await GetIt.instance<ListPatientDocumentsUseCase>()(widget.patient.id);
+        await GetIt.instance<GetPatientDocumentsPageUseCase>()(
+      widget.patient.id,
+    );
     if (!mounted) return;
     result.fold(
       (_) {},
-      (documents) => setState(() => _documents = documents),
+      (page) => setState(() {
+        _documents = page.documents;
+        _documentsTotal = page.total ?? page.documents.length;
+      }),
     );
   }
 
@@ -456,7 +467,7 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                       key: const Key('patient_fiche_tab_documents'),
                       icon: Icons.folder,
                       label: 'Documents',
-                      badgeCount: _documents.length,
+                      badgeCount: _documentsTotal,
                     ),
                     _FicheTab(
                       key: const Key('patient_fiche_tab_questionnaire'),
@@ -1469,12 +1480,47 @@ class _PatientDocumentsSectionState extends State<PatientDocumentsSection>
   PickedFile? _pendingFile;
   String? _openingDocumentId;
 
+  /// Curseur de la page suivante (`page.next_cursor`, #8939) — `null` une
+  /// fois la dernière page atteinte, affiche alors le bouton « Voir plus ».
+  String? _nextCursor;
+  bool _loadingMore = false;
+
   @override
   Future<Either<Failure, List<PatientDocument>>> fetchSection() =>
-      GetIt.instance<ListPatientDocumentsUseCase>()(
+      GetIt.instance<GetPatientDocumentsPageUseCase>()(
         widget.patientId,
         category: _categoryFilter,
-      );
+      ).then((result) => result.map((page) {
+            _nextCursor = page.nextCursor;
+            return page.documents;
+          }));
+
+  /// Charge la page suivante (#8939) et l'ajoute à [data] plutôt que de la
+  /// remplacer — contrairement à [loadSection] (filtre/retry), qui repart de
+  /// la première page.
+  Future<void> _loadMore() async {
+    final cursor = _nextCursor;
+    if (cursor == null || _loadingMore) return;
+    setState(() => _loadingMore = true);
+    final result = await GetIt.instance<GetPatientDocumentsPageUseCase>()(
+      widget.patientId,
+      category: _categoryFilter,
+      cursor: cursor,
+    );
+    if (!mounted) return;
+    result.fold(
+      (failure) {
+        setState(() => _loadingMore = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failure.message)));
+      },
+      (page) => setState(() {
+        data = [...(data ?? const []), ...page.documents];
+        _nextCursor = page.nextCursor;
+        _loadingMore = false;
+      }),
+    );
+  }
 
   /// Ouvre un document du dossier via l'URL signée du cabinet (#4286,
   /// `GET /v1/cabinet/patients/:id/documents/:doc_id/download`) — câblage
@@ -1658,6 +1704,23 @@ class _PatientDocumentsSectionState extends State<PatientDocumentsSection>
                             color: cs.onSurfaceVariant,
                           ),
                     onTap: () => _openDocument(doc),
+                  ),
+                if (_nextCursor != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Center(
+                      child: _loadingMore
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : TextButton(
+                              key: const Key('patient_documents_load_more'),
+                              onPressed: _loadMore,
+                              child: const Text('Voir plus'),
+                            ),
+                    ),
                   ),
               ],
             ),

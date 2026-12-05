@@ -9,8 +9,8 @@ import 'package:nubia_domain/nubia_domain.dart';
 
 import 'package:app_practicien/features/patients/patient_fiche.dart';
 
-class _MockListPatientDocuments extends Mock
-    implements ListPatientDocumentsUseCase {}
+class _MockGetPatientDocumentsPage extends Mock
+    implements GetPatientDocumentsPageUseCase {}
 
 class _MockListPatientJournal extends Mock
     implements ListPatientJournalUseCase {}
@@ -41,13 +41,20 @@ final _patient = CabinetPatient(
 // place des deux onglets Résumé/Documents de #4133.
 void main() {
   late _MockListTreatmentPlans listTreatmentPlans;
+  late _MockGetPatientDocumentsPage getDocumentsPage;
 
   setUp(() {
-    final listDocuments = _MockListPatientDocuments();
-    when(() => listDocuments(any(), category: any(named: 'category')))
-        .thenAnswer((_) async => const Right([]));
+    getDocumentsPage = _MockGetPatientDocumentsPage();
+    when(() => getDocumentsPage(
+          any(),
+          category: any(named: 'category'),
+          limit: any(named: 'limit'),
+          cursor: any(named: 'cursor'),
+        )).thenAnswer(
+      (_) async => const Right((documents: [], nextCursor: null, total: 0)),
+    );
     GetIt.instance
-        .registerFactory<ListPatientDocumentsUseCase>(() => listDocuments);
+        .registerFactory<GetPatientDocumentsPageUseCase>(() => getDocumentsPage);
 
     final listJournal = _MockListPatientJournal();
     when(() => listJournal(any())).thenAnswer((_) async => const Right([]));
@@ -166,6 +173,50 @@ void main() {
     );
     expect(find.descendant(of: documentsTab, matching: find.byType(NubiaBadge)),
         findsNothing);
+  });
+
+  testWidgets(
+      '#8939 : le badge « Documents » affiche le total réel serveur, pas '
+      'la taille de la page chargée (998 documents, 1 page de 20)',
+      (tester) async {
+    final page = List.generate(
+      20,
+      (i) => PatientDocument(
+        id: 'doc-$i',
+        category: 'radio',
+        filename: 'doc_$i.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 1024,
+        createdAt: DateTime(2026, 1, 1),
+      ),
+    );
+    when(() => getDocumentsPage(
+          any(),
+          category: any(named: 'category'),
+          limit: any(named: 'limit'),
+          cursor: any(named: 'cursor'),
+        )).thenAnswer(
+      (_) async => Right((
+        documents: page,
+        nextCursor: 'cursor-1',
+        total: 998,
+      )),
+    );
+
+    await pumpFiche(tester);
+
+    final documentsTab = find.ancestor(
+      of: tabLabel('Documents'),
+      matching: find.byWidgetPredicate((w) => w is Tab),
+    );
+    expect(
+      find.descendant(of: documentsTab, matching: find.text('998')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: documentsTab, matching: find.text('20')),
+      findsNothing,
+    );
   });
 
   testWidgets(

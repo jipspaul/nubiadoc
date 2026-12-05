@@ -32,6 +32,38 @@ class PatientDocumentsRepositoryImpl implements PatientDocumentsRepository {
   }
 
   @override
+  Future<Either<Failure, PagedPatientDocuments>> getPage(
+    String patientId, {
+    String? category,
+    int limit = 20,
+    String? cursor,
+  }) async {
+    try {
+      final page = await _api.listPage(
+        patientId,
+        category: category,
+        limit: limit,
+        cursor: cursor,
+      );
+      return Right((
+        documents: page.documents.map((d) => d.toDomain()).toList(),
+        nextCursor: page.nextCursor,
+        total: page.total,
+      ));
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) {
+        return const Left(UnauthorizedFailure());
+      }
+      return Left(ServerFailure(
+        message: 'Impossible de charger les documents.',
+        statusCode: e.response?.statusCode,
+      ));
+    } catch (e) {
+      return const Left(ParseFailure());
+    }
+  }
+
+  @override
   Future<Either<Failure, String>> upload(
     String patientId, {
     required List<int> bytes,
