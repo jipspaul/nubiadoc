@@ -4719,3 +4719,15 @@ rendent désormais `60,00 €` / `0,00 €` / `0,00 €` / `60,00 €`, un seul 
 > le portent, le cinquième ne l'a pas (#8932). La comparaison écran-par-écran ne l'aurait pas fait
 > ressortir ; c'est la comparaison **des frères entre eux**, dans la même ronde, qui l'a rendu visible.
 > À reconduire : quand une maquette prescrit un composant, vérifier s'il est tenu **sur toute la famille**.
+
+### R206 — seconde moitié : 1 écran de plus (total **7 comparaisons**)
+
+| app | écran/route | viewport | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|---|
+| secretariat | `/cabinet-payouts` (Encaissements) | 1280×800 | `Secretariat Encaissements v2.html` | **conforme (rendu + MÉCANIQUE exécutée)** | Structure tenue au mois **qui porte des données** : titre « Rapprochement bancaire » + navigateur de mois ‹ Juillet 2026 ›, bandeau d'avertissement « Aucun compte de paiement connecté… » + « Connecter Stripe » (grisé, raison en infobulle), **4 KPI** (« 10 234,99 € virements reçus · 3 virements rapprochés · 0 à vérifier · 0,00 € écart cumulé »), **tableau aux 6 colonnes exactes** de la maquette (`Virement` avec pastille `STR`/`GCL` + date + référence · `Montant reçu` · `Paiements internes` · `Écart` · `Statut` · `Action`), action « Détail » par ligne, pied « 3 virements affichés sur 3 · Total reçu 10 234,99 € · Écart cumulé 0,00 € ». **Mécanique prouvée** : 5 clics « Mois précédent » re-interrogent `GET /v1/cabinet/payouts` et remplissent la table ; « Exporter (CSV) » **s'active** avec les données (il était grisé à vide). *Écart non retenu* : la colonne « Écart » affiche `0,00 €` sur des virements à `internal_payments = 0` — c'est **voulu**, `CabinetPayout.differenceCents` (`cabinet_payout.dart:68-71`) force 0 quand le statut est `reconciled` (ici un rapprochement **manuel** enregistré par une ronde QA antérieure). | 2026-12-05T13:17Z |
+| praticien + secretariat | palette ⌘K (Spotlight) | 1280×800 | `Nubia Spotlight.html` | **conforme (mécanique ré-exécutée)** | « Recherche globale » ; « **Demander à Nubia** » (puce `IA`) **en premier résultat**, avec le repli honnête « Réponse en langage naturel indisponible pour le moment. » ; la saisie « Dubois » rend les 4 patients réels ; ↑/↓ déplacent la sélection ; **Échap referme sans écran blanc** et restaure l'inventaire complet (31 → 15 → 31). La note « Recherche patients. Actes et ordonnances : à venir. » est assumée dans la maquette. | 2026-12-05T13:10Z |
+
+> **Quota de la ronde : 7 écrans comparés à LEUR maquette** (minimum requis : 5) — `Patient Consentements v2`,
+> `Patient Passeport implantaire v2`, `Patient Mon plan de soins v2`, `Patient Messagerie v2`,
+> `Praticien Dossier patient v2`, `Praticien Salle d'attente v2`, `Secretariat Encaissements v2`,
+> plus la re-vérification de `Nubia Spotlight`. **2 divergents** (#8932, #8937+#8938), 5 conformes.

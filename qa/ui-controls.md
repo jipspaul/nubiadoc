@@ -16558,3 +16558,51 @@ Lecture des verdicts non-OK :
   activés, 0 mort.
 - **infirmière** : `/` (Disponibilité / Offres / Ma visite) aux **deux** viewports + `/notification-preferences`,
   22 contrôles activés, 0 mort. Chaîne métier prouvée à l'API la même ronde (X10, cf. `explored-paths.md`).
+
+### R206 — seconde moitié de ronde : 14 écrans-viewports de plus (total **55 lignes d'audit, 1 073 contrôles inventoriés, 676 activés et jugés**)
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | inatteignables | last_check |
+|---|---|---|---|---|---|---|---|---|---|---|
+| patient | `/prescriptions` | 1280x800 | 16 | 15 | 12 | 0 | 0 | 0 | 3 | 2026-12-05T13:08Z |
+| patient | `/documents` | 1280x800 | 30 | 23 | 23 | 0 | 0 | 0 | 0 | 2026-12-05T13:09Z |
+| patient | `/profile/dependents` | 1280x800 | 26 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-05T13:10Z |
+| patient | `/notifications` | 1280x800 | 24 | 13 | 10 | 0 | 0 | 0 | 3 | 2026-12-05T13:11Z |
+| patient | `/book` | 390x844 | 16 | 12 | 10 | 0 | 1 | 0 | 1 | 2026-12-05T13:12Z |
+| patient | `/home-care/new` | 390x844 | 14 | 12 | 10 | 0 | 0 | 2 | 0 | 2026-12-05T13:13Z |
+| patient | `/profile/notifications` | 390x844 | 17 | 17 | 8 | 1 | 0 | 3 | 1 | 2026-12-05T13:14Z |
+| secretariat | `/liste-attente` | 1280x800 | 27 | 23 | 22 | 0 | 0 | 0 | 0 | 2026-12-05T13:21Z |
+| secretariat | `/conformite` (2ᵉ passe, après filtre) | 1280x800 | 50 | 8 | 8 | 0 | 0 | 0 | 0 | 2026-12-05T13:22Z |
+| praticien | `/patients` | 390x844 | 20 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-05T13:06Z |
+| praticien | `/ordonnances` | 390x844 | 9 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T13:07Z |
+| praticien | `/devis` | 390x844 | 11 | 10 | 2 | 0 | 8 | 0 | 0 | 2026-12-05T13:13Z |
+| praticien | `/waiting-room` | 390x844 | 9 | 6 | 4 | 0 | 0 | 2 | 0 | 2026-12-05T13:14Z |
+| praticien | `/stock` | 390x844 | 7 | 4 | 4 | 0 | 0 | 0 | 0 | 2026-12-05T13:15Z |
+| pharmacie | `/` + `/devis` + `/stock` + `/notification-preferences` | 1280x800 | 42+ | — | — | — | — | — | — | 2026-12-05T13:24Z |
+| praticien | `/` (ciblé : Spotlight ⌘K) | 1280x800 | 31 | 5 | 5 | 0 | 0 | 0 | 0 | 2026-12-05T13:10Z |
+| secretariat | `/cabinet-payouts` (ciblé : navigation de mois) | 1280x800 | 29 | 6 | 6 | 0 | 0 | 0 | 0 | 2026-12-05T13:17Z |
+| infirmiere | `/` (ciblé : offre → accept) | 390x844 | 12 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-05T13:17Z |
+| praticien | `/patients/:id` onglet Documents (ciblé) | 1280x800 | 46 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-05T13:12Z |
+| patient | `/profile/notifications` (ciblé : bascules) | 390x844 | 17 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-05T13:23Z |
+
+**Cumul R206 : 1 073 contrôles inventoriés, 676 activés et jugés, 505 OK.**
+
+### Verdicts non-OK de la seconde moitié — tous dépouillés
+
+| verdict | écran | conclusion |
+|---|---|---|
+| `MORT` — bascule « **Suivi de commande pharmacie** » | patient `/profile/notifications` @390 | **FAUX**. Rejoué en ciblé avec lecture d'`aria-checked` avant/après et écoute réseau : `checked: true → false` et **`PATCH /v1/me/notification-preferences`** part bien. L'état serveur suit (`inapp_stock`/`push_stock` basculés). L'interrupteur est à `y=836` sur un viewport de 844 px — le harnais le clique en bordure et ne voyait pas le changement dans sa fenêtre d'observation. |
+| `CASSE` — créneau « 11:00 » | patient `/book` @390 | **artefact**. `Access to XMLHttpRequest at …/v1/slots/:id/hold … from ori…` : le clic **navigue** (`url:true`) et la XHR en vol est annulée — Chromium rapporte l'annulation comme une erreur CORS. Reproduction en curl avec `Origin: https://patient.doc.nubia-link.com` : le préflight `OPTIONS` rend `access-control-allow-origin: *`, le `POST` rend **200** + en-têtes CORS, et les réponses d'**erreur** en portent aussi (404 testé, **429 testé** → `access-control-allow-origin: *` + `{"code":"too_many_requests"}`). Pas de défaut CORS. |
+| `CASSE` ×8 — ouverture d'un devis | praticien `/devis` @390 | `404 GET /v1/cabinet/quotes/:id/attestation` — même sonde documentée que côté patient (« aucune attestation déposée → 404 »), absorbée sans message d'erreur. |
+| `DESACTIVE` ×2 — « Obtenir un devis » / « Confirmer la demande » | patient `/home-care/new` @390 | **légitime** : formulaire incomplet (aucun acte sélectionné). Les deux s'activent dès qu'un acte est coché. |
+| `DESACTIVE` ×3 — « Confirmation et modification » (Toujours activé), « Rappel 48 h avant » / « Rappel 2 h avant » (**Bientôt disponible**) | patient `/profile/notifications` @390 | **légitimes et étiquetés** : la raison est écrite dans le sous-titre de chaque ligne. |
+| `DESACTIVE` ×2 | praticien `/waiting-room` @390 | boutons « Appeler » des patients déjà basculés en consultation. |
+
+### Cas adversariaux ajoutés en seconde moitié
+
+| cas | résultat |
+|---|---|
+| **⌘K (Spotlight) sur praticien `/agenda`** | ouvre « Recherche globale » ; la saisie « Dubois » rend **« Demander à Nubia » en PREMIER** (bloc IA + repli honnête « Réponse en langage naturel indisponible pour le moment. ») puis les 4 patients Dubois ; **↑ et ↓ changent la sélection** ; **Échap referme et restaure l'inventaire complet** (31 → 15 → 31 contrôles, canvas vivant). |
+| **Navigation de mois sur `/cabinet-payouts`** | 5 clics « Mois précédent » → **Juillet 2026** : la table se remplit (3 virements STR/GCL avec date, référence, montant, paiements internes, écart, statut « Rapproché », action « Détail »), les 4 KPI passent à « 10 234,99 € / 3 / 0 / 0,00 € », le pied affiche « 3 virements affichés sur 3 », et « **Exporter (CSV)** » **s'active** (il était grisé à vide — garde légitime confirmée). Chaque changement de mois **re-interroge** `GET /v1/cabinet/payouts`. |
+| **Flux infirmière piloté depuis l'UI** | onglet « Offres » rend la carte « Marc D. · 45,00 € · Prise de sang · Lyon 69003 · QA R206 UI infirmiere » ; « **Accepter** » → `POST /v1/nurse/visits/:id/accept` ; l'écran bascule sur « Ma visite » avec l'action suivante « **Je pars** ». Vue patient simultanée : `status: accepted`, `nurse_display_name: "Camille Infirmière"`. |
+| **Injection SQL dans un filtre** | `GET /v1/cabinet/patients?q=' OR 1=1--` → **200 avec 0 résultat** (et non la table entière). |
+| **JWT falsifié / en-tête malformé / mauvais `kind`** | 401 / 401 / 403. |
