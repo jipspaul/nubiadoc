@@ -824,3 +824,126 @@ async fn create_rejects_due_date_beyond_business_horizon() {
 
     cleanup(&db, &f).await;
 }
+
+// ── Tests (#8919) : GET /v1/cabinet/tasks borne via limit/offset ───────────
+//
+// Jusqu'ici l'endpoint n'avait aucun extracteur de pagination et rendait
+// systématiquement la liste entière du cabinet (200), sans aucun signal — à
+// la différence des jumeaux déjà corrigés (`cabinet_quotes`,
+// `cabinet/lab-work-orders`, #8830/#8908).
+
+#[tokio::test]
+async fn list_limit_and_offset_paginate_by_due_date() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_token(f.secretary_id, f.cabinet_id, "secretary");
+
+    let mut task_ids = Vec::new();
+    for (title, due_date) in [
+        ("Tâche Un", "2026-12-10"),
+        ("Tâche Deux", "2026-12-11"),
+        ("Tâche Trois", "2026-12-12"),
+    ] {
+        let (status, created) = call(
+            state_with(app_pool().await),
+            "POST",
+            "/v1/cabinet/tasks",
+            &token,
+            Some(json!({ "title": title, "due_date": due_date })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        task_ids.push(created["id"].as_str().unwrap().to_string());
+    }
+
+    let (status, page1) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/tasks?limit=1",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let data1 = page1.as_array().unwrap();
+    assert_eq!(data1.len(), 1, "?limit=1 doit borner à 1 élément : {page1}");
+    assert_eq!(
+        data1[0]["id"],
+        json!(task_ids[0]),
+        "échéance la plus proche d'abord"
+    );
+
+    let (status, page2) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/tasks?limit=1&offset=1",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let data2 = page2.as_array().unwrap();
+    assert_eq!(data2.len(), 1, "?limit=1&offset=1 : {page2}");
+    assert_eq!(data2[0]["id"], json!(task_ids[1]));
+
+    let (status, all) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/tasks",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        all.as_array().unwrap().len(),
+        3,
+        "sans limit/offset, défaut 200 doit toujours couvrir les 3 tâches : {all}"
+    );
+
+    cleanup(&db, &f).await;
+}
+
+#[tokio::test]
+async fn list_page_param_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_token(f.secretary_id, f.cabinet_id, "secretary");
+
+    for (query, expected_param) in [
+        ("page=2", "page"),
+        ("per_page=2", "per_page"),
+        ("perPage=2", "perPage"),
+        ("pageSize=2", "pageSize"),
+    ] {
+        let (status, resp) = call(
+            state_with(app_pool().await),
+            "GET",
+            &format!("/v1/cabinet/tasks?{query}"),
+            &token,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "query: {query} : {resp}");
+        assert_eq!(
+            resp["code"], "unsupported_pagination_param",
+            "query: {query}"
+        );
+        assert!(
+            resp["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            resp["message"]
+        );
+    }
+
+    cleanup(&db, &f).await;
+}

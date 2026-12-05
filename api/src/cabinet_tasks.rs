@@ -216,6 +216,24 @@ pub struct ListCabinetTasksQuery {
     pub assignee_id: Option<Uuid>,
     pub status: Option<String>,
     pub patient_id: Option<Uuid>,
+    /// `limit` (défaut 200, max 500) et `offset` bornent le résultat (#8919 :
+    /// avant, l'endpoint renvoyait toutes les tâches du cabinet en tableau
+    /// nu, sans aucune borne). Même doctrine que
+    /// `lab_work_orders::ListLabWorkOrdersQuery` (#8908).
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#8919 : pagine
+    /// via `limit`/`offset`, pas `page` — jumeau de la garde posée sur
+    /// `cabinet_quotes`/`cabinet/lab-work-orders`, #8830/#8908).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#8919).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#8919).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#8919).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
 }
 
 /// Une tâche du cabinet.
@@ -249,16 +267,35 @@ pub struct CabinetTaskItem {
 /// en dernier), puis création la plus récente.
 ///
 /// `?status=` hors `open`/`done`/`cancelled` (CHECK, migration 0273) → 422.
+/// `limit` (défaut 200, max 500) et `offset` bornent le résultat ;
+/// `?page`/`?per_page`/`?perPage`/`?pageSize` sont refusés explicitement
+/// (`400 unsupported_pagination_param`, #8919 : avant, aucun extracteur de
+/// pagination n'existait et l'endpoint rendait systématiquement la liste
+/// entière, quels que soient les paramètres fournis).
 pub async fn list_cabinet_tasks(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
     Query(query): Query<ListCabinetTasksQuery>,
 ) -> Result<Json<Vec<CabinetTaskItem>>, AppError> {
+    if query.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
+    }
+    if query.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
+    }
+    if query.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
+    }
+    if query.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
     if let Some(ref status) = query.status {
         if !VALID_STATUSES.contains(&status.as_str()) {
             return Err(AppError::ValidationError);
         }
     }
+    let limit: i64 = query.limit.unwrap_or(200).clamp(1, 500);
+    let offset: i64 = query.offset.unwrap_or(0).max(0);
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
@@ -278,12 +315,15 @@ pub async fn list_cabinet_tasks(
            AND ($2::uuid IS NULL OR t.assignee_user_id = $2) \
            AND ($3::text IS NULL OR t.status = $3) \
            AND ($4::uuid IS NULL OR t.patient_id = $4) \
-         ORDER BY t.due_date ASC NULLS LAST, t.created_at DESC",
+         ORDER BY t.due_date ASC NULLS LAST, t.created_at DESC \
+         LIMIT $5 OFFSET $6",
     )
     .bind(claims.cabinet_id)
     .bind(query.assignee_id)
     .bind(query.status.as_deref())
     .bind(query.patient_id)
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
