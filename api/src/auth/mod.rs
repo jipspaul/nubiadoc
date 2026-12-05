@@ -487,15 +487,17 @@ pub(crate) enum AppError {
     /// le registre RGPD ne soit jamais en contradiction avec un partage qui
     /// a effectivement lieu.
     ConsentRevoked,
-    /// `GET /v1/cabinet/appointments` (#8840) : `?from`/`?to` ne sont pas
-    /// des paramètres supportés par cet endpoint (qui filtre la fenêtre de
-    /// dates via `date`/`from_date`) — avant, ils étaient désérialisés dans
-    /// le néant par `axum::extract::Query` et jetés sans aucun signal,
-    /// renvoyant silencieusement les RDV les plus anciens du cabinet au
-    /// lieu de ceux de la fenêtre demandée. Même doctrine que
-    /// `UnsupportedPageParam` (#7223/#8816/#8822/#8830), appliquée ici à la
-    /// famille fenêtre de dates plutôt qu'à la pagination. Porte le nom du
-    /// paramètre reçu.
+    /// `GET /v1/cabinet/appointments` (#8840, #8871) : `?from`/`?to`/`?to_date`
+    /// ne sont pas des paramètres supportés par cet endpoint (qui filtre la
+    /// fenêtre de dates via `date`/`from_date`) — avant, ils étaient
+    /// désérialisés dans le néant par `axum::extract::Query` et jetés sans
+    /// aucun signal. Pour `from`/`to`, ça renvoyait silencieusement les RDV
+    /// les plus anciens du cabinet au lieu de ceux de la fenêtre demandée ;
+    /// pour `to_date` (#8871), ça laissait `from_date` seul appliquer sa
+    /// fenêtre ouverte de 100 ans, rendant une borne de fin manifestement
+    /// ignorée. Même doctrine que `UnsupportedPageParam`
+    /// (#7223/#8816/#8822/#8830), appliquée ici à la famille fenêtre de
+    /// dates plutôt qu'à la pagination. Porte le nom du paramètre reçu.
     UnsupportedDateWindowParam(&'static str),
 }
 
@@ -591,7 +593,9 @@ impl IntoResponse for AppError {
                     "code": "unsupported_date_window_param",
                     "message": format!(
                         "Le paramètre `{param}` n'est pas supporté sur cet endpoint ; \
-                        utilisez `date` ou `from_date` pour filtrer sur la fenêtre de dates."
+                        utilisez `date` pour un jour précis, ou `from_date` pour filtrer à \
+                        partir d'une date (sans borne de fin — cet endpoint n'a pas de \
+                        paramètre de borne de fin)."
                     ),
                 })),
             )
