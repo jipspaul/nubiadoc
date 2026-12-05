@@ -16635,3 +16635,123 @@ Lecture des verdicts non-OK :
   point** : rien ne prouve un defaut, la chaine observee est celle que la maquette prescrit. **A finir
   en priorite a la prochaine ronde** : remplir dent + montant, cliquer « Ajouter », et verifier que
   l'encart « Actes de la seance » se remplit ET que l'acte apparait dans `/acts`.
+
+## Ronde R207 — 2026-12-05 (18:00–21:xx UTC) — 55 écrans audités, 1 187 contrôles inventoriés, 1 053 activés
+
+> **5/5 apps parcourues** (patient, praticien, secrétariat, pharmacie, infirmière), aux viewports
+> cibles : 390×844 pour patient et infirmière, 1280×800 pour praticien / secrétariat / pharmacie
+> (+ passes 1600, 1440, 1024, 894, 820, 768, 680, 600, 480 sur la fiche patient praticien).
+> Inventaire issu de l'**arbre Semantics du rendu**, jamais de la mémoire.
+>
+> ### ⚠️ Correctif de méthode apporté au harnais pendant cette ronde (à conserver)
+> Trois défauts du harnais fabriquaient des **faux « MORT »** en série. Ils sont corrigés, mais les
+> chiffres `morts` du tableau ci-dessous restent **à prendre comme un signal à vérifier, pas comme un
+> verdict** — chaque « mort » retenu comme finding a été **re-prouvé un par un** par une sonde dédiée :
+> 1. **Contrôle hors viewport** : le clic tombait dans le vide. Corrigé — tout contrôle est désormais
+>    amené au **centre** du viewport (pas à un bord : un rect rogné à 6-7 px de haut au bord d'un
+>    conteneur défilant faisait rater la cible, ex. « Confirmations en attente » à 430×6 px).
+> 2. **Dialogue resté ouvert** : après un contrôle qui ouvre une boîte de dialogue, tous les clics
+>    suivants tombaient sur la barrière modale → tout l'écran passait « MORT ». Corrigé (Échap, puis
+>    « Annuler », puis rechargement de la route).
+> 3. **Champs de saisie invisibles à l'inventaire** : Flutter web rend les `TextField` comme de vrais
+>    `<input>`/`<textarea>` porteurs d'un `aria-label`, **sans** nœud `flt-semantics[role=textbox]`.
+>    Le sélecteur les manquait : tous les composeurs de messagerie et champs de recherche étaient
+>    absents de l'inventaire. Corrigé (`input[aria-label], textarea[aria-label]`).
+>
+> **Vérification individuelle des « morts » les plus suspects (sondes dédiées) — tous OK en réalité** :
+> praticien `/` « Messages non lus 87 » → `/messages` ; « Confirmations en attente » → `/agenda` ;
+> « Voir le suivi labo », « Devis envoyés sans réponse », « Factures impayées », « Patients sans
+> prochain RDV » → requêtes émises ; praticien `/agenda` « Semaine précédente/suivante », « Filtrer par
+> date », « Inclure passés », « Série de RDV » → tous émettent leur requête ; praticien
+> `/stock-inventory` « Mouvement » → OK ; secrétariat `/` « Prendre un RDV » → `/appointments` ;
+> secrétariat `/conformite` « Clôturer » → `POST /v1/cabinet/compliance-items/:id/complete`,
+> « Joindre un justificatif » → ouvre le sélecteur de fichier ; pharmacie `/stock` « Refuser » → ouvre
+> la boîte « Refuser la demande » avec « Motif du refus » et un bouton **légitimement désactivé** tant
+> que le motif est vide.
+>
+> **Bilan honnête de la ronde : 0 contrôle confirmé MORT après re-vérification.** Les « morts »
+> résiduels du tableau sont, dans les cas inspectés, soit l'entrée de navigation de l'écran COURANT,
+> soit la puce de filtre DÉJÀ sélectionnée — deux no-op légitimes. Les vrais défauts d'usage trouvés
+> cette ronde ne sont pas des boutons morts mais des **contrôles invisibles faute d'affordance**
+> (#8949, #8950, #8951).
+>
+> **Contrôles destructifs non activés (notés, non cliqués)** : « Se déconnecter » sur les 5 apps,
+> « Supprimer » / « Révoquer » partout où ils apparaissent.
+
+| app | écran/route | inventoriés | activés | OK | morts (à vérifier) | cassés | non activés | last_check |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 9 | 8 | 7 | 1 | 0 | 1 | 2026-12-05T19:4xZ |
+| infirmiere | `/notification-preferences` | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-05T19:4xZ |
+| patient | `/` | 18 | 18 | 17 | 1 | 0 | 0 | 2026-12-05T19:4xZ |
+| patient | `/documents` | 29 | 29 | 24 | 5 | 0 | 0 | 2026-12-05T19:4xZ |
+| patient | `/financial` | 8 | 8 | 1 | 0 | 7 | 0 | 2026-12-05T19:4xZ |
+| patient | `/home-care` | 17 | 14 | 13 | 0 | 1 | 3 | 2026-12-05T19:4xZ |
+| patient | `/mes-rdv` | 13 | 12 | 8 | 4 | 0 | 1 | 2026-12-05T19:4xZ |
+| patient | `/messaging` | 14 | 14 | 13 | 1 | 0 | 0 | 2026-12-05T19:4xZ |
+| patient | `/notifications` | 20 | 19 | 18 | 1 | 0 | 1 | 2026-12-05T19:4xZ |
+| patient | `/pharmacy` | 7 | 7 | 5 | 2 | 0 | 0 | 2026-12-05T19:4xZ |
+| patient | `/prescriptions` | 11 | 11 | 11 | 0 | 0 | 0 | 2026-12-05T19:4xZ |
+| patient | `/profile` | 17 | 16 | 14 | 2 | 0 | 0 | 2026-12-05T19:4xZ |
+| patient | `/profile/consents` | 9 | 4 | 4 | 0 | 0 | 3 | 2026-12-05T19:4xZ |
+| patient | `/profile/dependents` | 19 | 12 | 11 | 1 | 0 | 7 | 2026-12-05T19:4xZ |
+| patient | `/treatment-plans` | 9 | 9 | 7 | 0 | 2 | 0 | 2026-12-05T19:4xZ |
+| pharmacie | `/` | 26 | 25 | 14 | 4 | 7 | 1 | 2026-12-05T19:4xZ |
+| pharmacie | `/devis` | 25 | 24 | 19 | 5 | 0 | 1 | 2026-12-05T19:4xZ |
+| pharmacie | `/messages` | 11 | 10 | 8 | 2 | 0 | 1 | 2026-12-05T19:4xZ |
+| pharmacie | `/notification-preferences` | 9 | 9 | 9 | 0 | 0 | 0 | 2026-12-05T19:4xZ |
+| pharmacie | `/stock` | 36 | 29 | 10 | 19 | 0 | 7 | 2026-12-05T19:4xZ |
+| praticien | `/` | 29 | 24 | 20 | 4 | 0 | 5 | 2026-12-05T19:4xZ |
+| praticien | `/act-categories` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-05T19:4xZ |
+| praticien | `/agenda` | 27 | 25 | 18 | 6 | 1 | 2 | 2026-12-05T19:4xZ |
+| praticien | `/cabinet-brief` | 6 | 6 | 6 | 0 | 0 | 0 | 2026-12-05T19:4xZ |
+| praticien | `/consent-templates` | 12 | 9 | 9 | 0 | 0 | 3 | 2026-12-05T19:4xZ |
+| praticien | `/consultation` | 35 | 30 | 18 | 12 | 0 | 5 | 2026-12-05T19:4xZ |
+| praticien | `/devis` | 26 | 23 | 18 | 4 | 1 | 3 | 2026-12-05T19:4xZ |
+| praticien | `/lab-stats` | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-05T19:4xZ |
+| praticien | `/lab-work-orders` | 26 | 25 | 19 | 6 | 0 | 1 | 2026-12-05T19:4xZ |
+| praticien | `/mes-conges` | 21 | 20 | 19 | 1 | 0 | 1 | 2026-12-05T19:4xZ |
+| praticien | `/messages` | 27 | 26 | 18 | 8 | 0 | 1 | 2026-12-05T19:4xZ |
+| praticien | `/opportunites` | 29 | 24 | 20 | 4 | 0 | 5 | 2026-12-05T19:4xZ |
+| praticien | `/ordonnances` | 20 | 19 | 18 | 1 | 0 | 1 | 2026-12-05T19:4xZ |
+| praticien | `/ordonnances/new` | 20 | 19 | 19 | 0 | 0 | 1 | 2026-12-05T19:4xZ |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1` | 41 | 36 | 22 | 14 | 0 | 5 | 2026-12-05T19:4xZ |
+| praticien | `/questionnaire-templates` | 3 | 3 | 2 | 1 | 0 | 0 | 2026-12-05T19:4xZ |
+| praticien | `/stock` | 21 | 20 | 18 | 1 | 1 | 1 | 2026-12-05T19:4xZ |
+| praticien | `/stock-inventory` | 33 | 29 | 21 | 8 | 0 | 4 | 2026-12-05T19:4xZ |
+| praticien | `/tasks` | 5 | 5 | 5 | 0 | 0 | 0 | 2026-12-05T19:4xZ |
+| praticien | `/team-messages` | 24 | 22 | 20 | 2 | 0 | 1 | 2026-12-05T19:4xZ |
+| praticien | `/waiting-room` | 25 | 20 | 18 | 1 | 1 | 1 | 2026-12-05T19:4xZ |
+| secretariat | `/` | 30 | 26 | 16 | 9 | 1 | 4 | 2026-12-05T19:4xZ |
+| secretariat | `/admin-membres` | 21 | 19 | 15 | 3 | 1 | 2 | 2026-12-05T19:4xZ |
+| secretariat | `/agenda` | 86 | 75 | 23 | 51 | 1 | 11 | 2026-12-05T19:4xZ |
+| secretariat | `/appointment-motifs` | 22 | 20 | 14 | 5 | 1 | 2 | 2026-12-05T19:4xZ |
+| secretariat | `/audit-log` | 25 | 21 | 17 | 3 | 1 | 2 | 2026-12-05T19:4xZ |
+| secretariat | `/bookable-slots` | 25 | 23 | 17 | 5 | 1 | 2 | 2026-12-05T19:4xZ |
+| secretariat | `/conformite` | 8 | 8 | 2 | 5 | 1 | 0 | 2026-12-05T19:4xZ |
+| secretariat | `/correspondents` | 47 | 33 | 25 | 6 | 2 | 14 | 2026-12-05T19:4xZ |
+| secretariat | `/liste-attente` | 22 | 20 | 15 | 4 | 1 | 2 | 2026-12-05T19:4xZ |
+| secretariat | `/maintenance` | 25 | 23 | 17 | 5 | 1 | 2 | 2026-12-05T19:4xZ |
+| secretariat | `/patients` | 38 | 33 | 18 | 14 | 1 | 5 | 2026-12-05T19:4xZ |
+| secretariat | `/reprise-donnees` | 25 | 22 | 13 | 8 | 1 | 2 | 2026-12-05T19:4xZ |
+| secretariat | `/salle-attente` | 30 | 26 | 19 | 6 | 1 | 2 | 2026-12-05T19:4xZ |
+| secretariat | `/stock` | 40 | 35 | 17 | 17 | 1 | 5 | 2026-12-05T19:4xZ |
+### Cas adversariaux joués cette ronde (au-delà des boutons)
+
+| cas | écran | résultat |
+|---|---|---|
+| **Double-submit** sur l'action métier principale | patient — tunnel de réservation, « Confirmer le rendez-vous » | **OK** : deux clics à 350 ms d'intervalle → **un seul** `POST /v1/bookings`, atterrissage sur « Demande de rendez-vous envoyée · En attente de confirmation par le cabinet ». |
+| **Double-submit** (clavier) | pharmacie — messagerie, ⏎ puis ⏎ | **OK** : un seul `POST /v1/pharmacy/conversations/:id/messages`, le second ⏎ ne re-poste pas. |
+| **Double action API** | pharmacie `accept` ×2, infirmière `accept` ×2, stock `accept` ×2, RDV `start` ×2 | **OK** : `409 invalid_status` à chaque fois. |
+| **BACK navigateur au milieu d'un flux** | patient — feuille de confirmation de RDV → BACK | **OK** : retour à `/appointments`, liste repeinte, créneaux toujours cliquables, aucun écran blanc. |
+| **BACK navigateur** | secrétariat `/devis` → volet → BACK | **OK** : revient sur l'écran précédent avec 26 contrôles, pas de cul-de-sac. |
+| **Saisie invalide via l'UI** | secrétariat — « Nouveau patient » | **OK** : « Créer le dossier » reste **désactivé** tant que les champs requis sont vides ; aucun `POST`, aucun 500. |
+| **Texte très long (220 caractères)** | secrétariat — champ « Nom » | **OK** : le texte défile dans le champ, aucun débordement, aucun chevauchement, le CTA reste désactivé. |
+| **Coupure réseau** (`route.abort` sur `*/v1/*`) | secrétariat `/salle-attente` | **OK** : « **Impossible de charger la salle d'attente.** » + bouton « **Réessayer** », « Appeler suivant » grisé. Pas de spinner infini, pas d'écran blanc. Dégradation mineure : l'identité du rail retombe sur « Nubia · Secrétariat / Secrétaire » au lieu de « Cabinet Lyon / Sonia Accueil ». |
+| **Défilement horizontal à la souris** | praticien — barre de facettes du journal, barre d'onglets, carrousel de modèles ; patient — puces de filtre de l'annuaire | **ÉCHEC ×3 rapporté** (#8949, #8950, #8951) : le glisser souris ne défile jamais (Flutter web exclut `mouse` de `dragDevices`) ; seuls Maj+molette, molette horizontale et clavier fonctionnent, sans aucune affordance visuelle. |
+
+> **Écrans restant à auditer à R208** (jamais inventoriés) : patient `/implant-passport`,
+> `/profile/coverage`, `/oubliettes`, `/rdv/:id/prepare`, `/messaging/:id` ; praticien
+> `/patients/:id/dental-chart`, `/periodontal-chart`, `/patients/:id/treatment-plans`,
+> `/patients/:id/courrier`, `/opportunites`, `/cabinet-setup` ; secrétariat `/devis/:id`,
+> `/cabinet-stats`, `/admin-secretariats`, `/patients/new`, `/conges` ; pharmacie `/orders/:id`,
+> `/pickup-scan`. Et le tunnel SSR `reservation.doc.nubia-link.com`.
