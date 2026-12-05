@@ -23,6 +23,8 @@ class _MockListTreatmentPlans extends Mock
 class _MockListOrthodonticTreatments extends Mock
     implements ListOrthodonticTreatmentsUseCase {}
 
+class _MockListPatientTags extends Mock implements ListPatientTagsUseCase {}
+
 class _MockGetCabinetMedicalQuestionnaire extends Mock
     implements GetCabinetMedicalQuestionnaireUseCase {}
 
@@ -72,6 +74,12 @@ void main() {
     GetIt.instance.registerFactory<ListOrthodonticTreatmentsUseCase>(
       () => listOrthodonticTreatments,
     );
+
+    final listPatientTags = _MockListPatientTags();
+    when(() => listPatientTags(any()))
+        .thenAnswer((_) async => const Right([]));
+    GetIt.instance
+        .registerFactory<ListPatientTagsUseCase>(() => listPatientTags);
 
     final getQuestionnaire = _MockGetCabinetMedicalQuestionnaire();
     when(() => getQuestionnaire(any()))
