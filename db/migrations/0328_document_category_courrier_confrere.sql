@@ -14,5 +14,5 @@ ALTER TABLE document ADD CONSTRAINT document_category_check
     CHECK (category IN (
         'devis', 'facture', 'ordonnance', 'radio', 'cbct', 'photo', 'cr',
         'consigne', 'attestation', 'carte_mutuelle', 'passeport_implantaire',
-        'consentement', 'courrier', 'dmsm', 'courrier_confrere'
+        'consentement', 'courrier', 'dmsm', 'signature', 'tampon', 'courrier_confrere'
     ));
