@@ -16953,3 +16953,27 @@ Lecture des verdicts non-OK :
 > patient `/profile/coverage` et pharmacie `/pickup-scan` → « **Page introuvable — Le lien que vous
 > avez suivi n'existe plus ou a changé.** » + « Retour à l'accueil ». La vraie entrée du scan est le
 > CTA « Scanner un retrait » de la file des commandes, vérifié et conforme (#6349).
+
+### R207 — dernière vérification de la ronde : les en-têtes de section du rail secrétariat
+
+Le ledger listait « **Absences** » parmi les « morts » du rail de navigation secrétariat. Vérification
+à la sonde : **ce n'est pas un mort**, c'est un **en-tête de section repliable**, et il fonctionne.
+
+```
+AVANT  : … Patients, 86@515 · Équipe@547 · Absences@579 · Congés@611 · Préférences…@708
+clic « Absences »
+APRÈS  : … Patients, 86@515 · Équipe@547 · Absences@579 · Réglages du cabinet@611 · Préférences…@708
+                                                          ↑ « Congés » replié, l'entrée suivante remonte
+```
+
+Les quatre autres en-têtes se replient de la même façon, mesuré sur le nombre d'entrées de rail :
+« Ma journée » 19 → 16, « Patients » 19 → 16, « Facturation » 19 → 17, « Messages » 19 → 17.
+
+**Pourquoi le harnais s'était trompé** : l'empreinte d'état compare le **nombre et la position** des
+nœuds Semantics ; en repliant « Congés », une entrée jusque-là hors écran (« **Réglages du cabinet** »,
+qui n'avait d'ailleurs jamais été inventoriée) a pris sa place — même compte, mêmes positions, donc
+empreinte identique. À retenir pour R208 : **comparer les LIBELLÉS, pas seulement les rects**.
+
+Bilan inchangé et confirmé une dernière fois : **0 contrôle confirmé mort sur les 83 écrans de la
+ronde**. Les trois défauts d'usage retenus (#8949, #8950, #8951) sont des contrôles **invisibles
+faute d'affordance**, pas des contrôles morts.
