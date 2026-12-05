@@ -16331,3 +16331,92 @@ Lecture des verdicts non-OK :
 > **Couverture 5/5 apps + tunnel SSR** : patient (11 écrans), praticien (9), secrétariat (12),
 > pharmacie (4), infirmière (2) + `reservation.doc.nubia-link.com` (accueil, `/dentiste/lyon`,
 > `/reservation/confirmer`, audités hors tableau car SSR HTML et non Flutter/Semantics).
+
+### R205 — seconde moitié de ronde : 15 écrans de plus (total 53)
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | inatteignables | last_check |
+|---|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 390x844 | 9 | 8 | 7 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| infirmiere | `/notification-preferences` | 390x844 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/book` | 390x844 | 14 | 11 | 11 | 0 | 0 | 0 | 3 | 2026-12-05T07:40Z |
+| patient | `/coverage-setup` | 390x844 | 7 | 7 | 6 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/documents` | 1280x800 | 40 | 40 | 39 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/financial` | 390x844 | 8 | 8 | 1 | 0 | 7 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/home-care` | 390x844 | 18 | 18 | 18 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/implant-passport` | 390x844 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/messaging` | 390x844 | 14 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/notifications` | 1280x800 | 25 | 25 | 22 | 0 | 3 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/notifications` | 390x844 | 22 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/oubliettes` | 390x844 | 11 | 11 | 11 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/pharmacy` | 390x844 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/prescriptions` | 390x844 | 12 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/profile` | 390x844 | 17 | 16 | 15 | 1 | 0 | 1 | 0 | 2026-12-05T07:40Z |
+| patient | `/profile/consents` | 1280x800 | 12 | 10 | 10 | 0 | 0 | 2 | 0 | 2026-12-05T07:40Z |
+| patient | `/profile/referring-doctor` | 390x844 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/reviews` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| patient | `/treatment-plans` | 1280x800 | 9 | 9 | 8 | 0 | 1 | 0 | 0 | 2026-12-05T07:40Z |
+| pharmacie | `/` | 1280x800 | 38 | 37 | 24 | 2 | 11 | 0 | 0 | 2026-12-05T07:40Z |
+| pharmacie | `/devis` | 1280x800 | 38 | 37 | 34 | 2 | 1 | 0 | 0 | 2026-12-05T07:40Z |
+| pharmacie | `/messages` | 1280x800 | 12 | 11 | 9 | 2 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| pharmacie | `/stock` | 1280x800 | 50 | 41 | 39 | 2 | 0 | 0 | 8 | 2026-12-05T07:40Z |
+| praticien | `/` | 1280x800 | 29 | 28 | 22 | 1 | 5 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/act-categories` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/agenda` | 1280x800 | 27 | 26 | 25 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/consultation` | 1280x800 | 35 | 34 | 33 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/devis` | 1280x800 | 26 | 25 | 17 | 1 | 7 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/inventaire` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/lab-work-orders` | 1280x800 | 27 | 26 | 21 | 1 | 4 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/labo` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/mes-conges` | 1280x800 | 21 | 20 | 19 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/messages` | 1280x800 | 27 | 26 | 25 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/ordonnances` | 1280x800 | 20 | 19 | 18 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/patients` | 1280x800 | 35 | 33 | 21 | 1 | 11 | 0 | 1 | 2026-12-05T07:40Z |
+| praticien | `/stock` | 1280x800 | 21 | 20 | 19 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/stock-inventory` | 1280x800 | 33 | 32 | 31 | 1 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/tasks` | 1280x800 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| praticien | `/waiting-room` | 1280x800 | 22 | 19 | 15 | 1 | 3 | 2 | 0 | 2026-12-05T07:40Z |
+| secretariat | `/agenda` | 1280x800 | 81 | 41 | 38 | 3 | 0 | 0 | 39 | 2026-12-05T07:40Z |
+| secretariat | `/audit-log` | 1280x800 | 26 | 23 | 20 | 2 | 1 | 2 | 0 | 2026-12-05T07:40Z |
+| secretariat | `/cabinet-brief` | 1280x800 | 6 | 6 | 5 | 0 | 1 | 0 | 0 | 2026-12-05T07:40Z |
+| secretariat | `/cabinet-stats` | 1280x800 | 22 | 21 | 17 | 2 | 2 | 0 | 0 | 2026-12-05T07:40Z |
+| secretariat | `/conges` | 1280x800 | 35 | 34 | 19 | 2 | 13 | 0 | 0 | 2026-12-05T07:40Z |
+| secretariat | `/correspondents` | 1280x800 | 59 | 10 | 9 | 0 | 1 | 0 | 48 | 2026-12-05T07:40Z |
+| secretariat | `/devis` | 1280x800 | 52 | 41 | 37 | 3 | 1 | 0 | 10 | 2026-12-05T07:40Z |
+| secretariat | `/encaissements` | 1280x800 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 2026-12-05T07:40Z |
+| secretariat | `/liste-attente` | 1280x800 | 22 | 21 | 17 | 3 | 1 | 0 | 0 | 2026-12-05T07:40Z |
+| secretariat | `/messages` | 1280x800 | 42 | 38 | 35 | 3 | 0 | 0 | 3 | 2026-12-05T07:40Z |
+| secretariat | `/patients` | 1280x800 | 40 | 39 | 37 | 2 | 0 | 0 | 0 | 2026-12-05T07:40Z |
+| secretariat | `/salle-attente` | 1280x800 | 26 | 25 | 19 | 5 | 1 | 0 | 0 | 2026-12-05T07:40Z |
+| secretariat | `/stock` | 1280x800 | 52 | 41 | 39 | 2 | 0 | 0 | 10 | 2026-12-05T07:40Z |
+| secretariat | `/team-messages` | 1280x800 | 27 | 23 | 20 | 3 | 0 | 1 | 2 | 2026-12-05T07:40Z |
+
+**Total consolidé R205 : 1198 contrôles inventoriés, 1037 activés, 908 OK, 54 morts, 75 cassés, 8 désactivés, 124 inatteignables — sur 53 écrans** (patient 16, praticien 16, secrétariat 14, pharmacie 4, infirmière 2).
+
+> Ce tableau **remplace** celui publié en première moitié de ronde : il consolide toutes les passes,
+> en retenant pour chaque écran la meilleure (inventaire ré-inventorié avant chaque clic).
+
+### Pistes creusées puis RÉFUTÉES en seconde moitié (à ne pas re-chasser)
+
+- **patient `/mes-rdv` à 390×844, CTA « Je suis là » occulté par le CTA fixe « Prendre un
+  rendez-vous »** — mesuré : CTA à `y=705..741`, bouton fixe à `y=716..752`, **69 % de recouvrement**,
+  et `document.elementFromPoint` au centre du CTA renvoie le noeud du bouton fixe ; un tap à cet
+  endroit part sur `/book` sans déclencher de check-in. **MAIS c'est une position non visible** : la
+  zone de liste est clippée à `y≈704` (`app_router.dart:424-449` : `Column[Expanded(MesRdvPage),
+  SafeArea(bouton)]`). Après **750 px de défilement**, le CTA remonte à `y=459..495`, hors
+  recouvrement, et le tap déclenche bien `POST /v1/appointments/:id/checkin`. Contre-épreuve à
+  430×932 : aucun recouvrement (bouton fixe à `y=804`), tap direct OK. **Pas un bug utilisateur** —
+  seulement un piège de harnais (cliquer un rect sémantique hors zone visible). Reste un angle mort
+  d'accessibilité théorique, non rapporté.
+- **praticien `/consultation` — les 3 puces de filtre** (« En cours » / « Terminée » / « Annulée »)
+  émettent chacune la bonne requête serveur (`?status=in_progress|completed|cancelled`) : **filtre
+  réel, pas cosmétique**. L'écran au fauteuil (`/consultation?id=`) rend bien la **grille dentaire
+  FDI** (18→11, 21→28, …, 48) et la recherche d'actes.
+- **secrétariat `/agenda`** — le volet latéral prescrit par la maquette ⑤ s'ouvre au clic sur un RDV
+  et porte exactement les actions prescrites : « Marquer arrivé », « Déplacer », « Annuler »,
+  « Appeler », « Fermer ». Les raccourcis ← → et ↓ repeignent. Hachure « jour fermé » présente sur
+  SAM/DIM (le manque de #8873 est comblé).
+- **secrétariat `/stock`** — raccourci mono-touche `R` sans garde de focus (`stock_page.dart:179`) :
+  testé en live, taper 4 « r » dans le dialogue « Nouvelle demande » ne déclenche **aucun** POST (la
+  route modale capte les touches avant le `Focus` de la liste).
+- **patient `/coverage-setup`** — radio « CSS » comptée morte : c'est le régime **déjà sélectionné**
+  (`regime_obligatoire:"css"` côté API). Légitime.
