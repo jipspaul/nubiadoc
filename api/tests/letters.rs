@@ -650,6 +650,23 @@ async fn create_and_generate_report_placeholder_errors() {
     );
     let created_id = resp["template_id"].as_str().unwrap().to_string();
 
+    // #8936 : une attestation vise le dernier RDV *honoré* (`status =
+    // 'done'`), jamais le RDV futur/`confirmed` seedé par défaut (celui-ci
+    // reste le bon choix pour `convocation`/`relance`, cf. plus bas) —
+    // sans RDV `done`, `rdv.date` resterait manquant (422).
+    sqlx::query(
+        "INSERT INTO appointment \
+         (cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status) \
+         VALUES ($1, $2, $3, now() - interval '2 days', \
+                 now() - interval '2 days' + interval '30 minutes', 'done')",
+    )
+    .bind(f.cabinet_id)
+    .bind(f.patient_id)
+    .bind(f.prac_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
     // Admin (pas praticien, mais le RDV a un praticien) → rendu OK.
     let (status, resp) = call(
         state_with(app_pool().await),
@@ -1221,6 +1238,90 @@ async fn import_docx_template_rejects_a_non_docx_file() {
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{resp}");
     assert_eq!(resp["code"], "validation_error");
+
+    cleanup(&db, &f).await;
+}
+
+// ── Test : #8936 — une attestation ne vise jamais un RDV futur/non honoré ────
+
+/// Courrier type global seedé (attestation de présence : `{{rdv.date}}`).
+const SEED_ATTESTATION_ID: &str = "02670000-0000-0000-0000-000000000004";
+
+#[tokio::test]
+async fn attestation_targets_last_done_appointment_not_the_next_one() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_jwt(f.user_id, f.cabinet_id, "practitioner");
+
+    // Le seul RDV seedé par défaut (`seed`) est futur et `confirmed` — une
+    // attestation (fait passé) ne doit pas s'en servir : `rdv.date`/
+    // `rdv.heure` doivent rester manquants (422), pas être résolus sur ce
+    // RDV à venir (c'était le bug #8936).
+    let (status, resp) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/patients/{}/letters", f.patient_id),
+        &token,
+        Some(json!({ "template_id": SEED_ATTESTATION_ID })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{resp}");
+    assert_eq!(resp["code"], "missing_placeholder_values");
+    assert_eq!(resp["placeholders"], json!(["rdv.date", "rdv.heure"]));
+
+    // Un RDV `requested` passé (ni annulé, ni honoré) n'est pas davantage
+    // éligible : seul `status = 'done'` atteste d'une présence réelle.
+    sqlx::query(
+        "INSERT INTO appointment \
+         (cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status) \
+         VALUES ($1, $2, $3, now() - interval '1 day', \
+                 now() - interval '1 day' + interval '30 minutes', 'requested')",
+    )
+    .bind(f.cabinet_id)
+    .bind(f.patient_id)
+    .bind(f.prac_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let (status, resp) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/patients/{}/letters", f.patient_id),
+        &token,
+        Some(json!({ "template_id": SEED_ATTESTATION_ID })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{resp}");
+    assert_eq!(resp["code"], "missing_placeholder_values");
+
+    // Un RDV `done` passé rend l'attestation possible, et c'est bien sa
+    // date qui est attestée (pas celle du RDV futur `confirmed`).
+    sqlx::query(
+        "INSERT INTO appointment \
+         (cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status) \
+         VALUES ($1, $2, $3, now() - interval '2 days', \
+                 now() - interval '2 days' + interval '30 minutes', 'done')",
+    )
+    .bind(f.cabinet_id)
+    .bind(f.patient_id)
+    .bind(f.prac_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let (status, resp) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/patients/{}/letters", f.patient_id),
+        &token,
+        Some(json!({ "template_id": SEED_ATTESTATION_ID })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{resp}");
+    let rendered = resp["body"].as_str().unwrap();
+    assert!(rendered.contains("s'est présenté"), "{rendered}");
 
     cleanup(&db, &f).await;
 }

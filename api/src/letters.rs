@@ -569,7 +569,11 @@ fn insert_opt(values: &mut BTreeMap<String, String>, key: &str, value: Option<St
 /// - Placeholder sans valeur (pas de RDV, pas de RPPS, correspondant…) et
 ///   sans override → `422 missing_placeholder_values { placeholders }`.
 /// - Contexte : `rdv.*` = prochain RDV non annulé du patient dans le cabinet,
-///   sinon le dernier passé ; `praticien.*` = le praticien appelant si
+///   sinon le dernier passé — sauf pour `kind = "attestation"` (#8936), où
+///   `rdv.*` vise exclusivement le dernier RDV honoré (`status = 'done'`),
+///   jamais un RDV à venir ni simplement passé sans avoir eu lieu ; sans un
+///   tel RDV, les placeholders `rdv.*` restent absents (`422
+///   missing_placeholder_values`). `praticien.*` = le praticien appelant si
 ///   `role = practitioner`, sinon celui du RDV retenu ; `cabinet.*` depuis
 ///   `cabinet.raison_sociale` / `settings.address` / `settings.contact.phone`,
 ///   `cabinet.adresse` retombant sur l'annuaire (`establishment`, #3557/#7242)
@@ -874,21 +878,40 @@ async fn resolve_context(
     insert_opt(&mut values, "cabinet.adresse", cabinet_address.clone());
     insert_opt(&mut values, "cabinet.telephone", cabinet_phone.clone());
 
-    // RDV : prochain non annulé, sinon le dernier passé.
-    let rdv_row = sqlx::query(
-        "SELECT starts_at, practitioner_id FROM appointment \
-         WHERE patient_id = $1 AND cabinet_id = $2 \
-           AND deleted_at IS NULL AND status <> 'cancelled' \
-         ORDER BY (starts_at >= now()) DESC, \
-                  CASE WHEN starts_at >= now() THEN starts_at END ASC, \
-                  starts_at DESC \
-         LIMIT 1",
-    )
-    .bind(patient_id)
-    .bind(claims.cabinet_id)
-    .fetch_optional(&mut **tx)
-    .await
-    .map_err(|_| AppError::Internal)?;
+    // RDV : pour une attestation (#8936), elle doit témoigner d'une présence
+    // déjà honorée, jamais d'un RDV à venir (ni même d'un RDV passé mais
+    // annulé/non honoré) — donc le dernier RDV `status = 'done'`, point.
+    // Pour les autres `kind` (convocation/relance/…) : prochain non annulé,
+    // sinon le dernier passé.
+    let rdv_row = if kind == "attestation" {
+        sqlx::query(
+            "SELECT starts_at, practitioner_id FROM appointment \
+             WHERE patient_id = $1 AND cabinet_id = $2 \
+               AND deleted_at IS NULL AND status = 'done' \
+             ORDER BY starts_at DESC \
+             LIMIT 1",
+        )
+        .bind(patient_id)
+        .bind(claims.cabinet_id)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(|_| AppError::Internal)?
+    } else {
+        sqlx::query(
+            "SELECT starts_at, practitioner_id FROM appointment \
+             WHERE patient_id = $1 AND cabinet_id = $2 \
+               AND deleted_at IS NULL AND status <> 'cancelled' \
+             ORDER BY (starts_at >= now()) DESC, \
+                      CASE WHEN starts_at >= now() THEN starts_at END ASC, \
+                      starts_at DESC \
+             LIMIT 1",
+        )
+        .bind(patient_id)
+        .bind(claims.cabinet_id)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(|_| AppError::Internal)?
+    };
     let mut rdv_practitioner_id: Option<Uuid> = None;
     if let Some(row) = &rdv_row {
         let starts_at: chrono::DateTime<chrono::Utc> =
