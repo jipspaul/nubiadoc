@@ -10,7 +10,7 @@
 //! `cabinet_cash_register.rs`, pas de garde relation-de-soin.
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     Json,
 };
@@ -88,12 +88,28 @@ pub struct SterilizationCycleDto {
     pub status: String,
 }
 
-/// `GET /v1/cabinet/sterilization-cycles` — liste les cycles du cabinet,
-/// du plus récent au plus ancien.
+/// Query de `GET /v1/cabinet/sterilization-cycles`.
+#[derive(Deserialize)]
+pub struct ListSterilizationCyclesQuery {
+    pub status: Option<String>,
+}
+
+/// `GET /v1/cabinet/sterilization-cycles[?status=]` — liste les cycles du
+/// cabinet, du plus récent au plus ancien.
+///
+/// `?status=` (#8920, propagation de la doctrine #8884) : valeur hors de
+/// [`VALID_STATUSES`] → `422`, sinon restreint la liste à ce statut.
 pub async fn list_sterilization_cycles(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
+    Query(params): Query<ListSterilizationCyclesQuery>,
 ) -> Result<Json<Vec<SterilizationCycleDto>>, AppError> {
+    if let Some(ref status) = params.status {
+        if !VALID_STATUSES.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
@@ -106,9 +122,11 @@ pub async fn list_sterilization_cycles(
         "SELECT id, autoclave_ref, cycle_number, started_at, test_kind, test_result, status \
          FROM sterilization_cycle \
          WHERE cabinet_id = $1 \
+           AND ($2::text IS NULL OR status = $2) \
          ORDER BY started_at DESC",
     )
     .bind(claims.cabinet_id)
+    .bind(params.status.as_deref())
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;

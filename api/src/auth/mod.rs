@@ -6129,6 +6129,9 @@ const DELEGATED_AUTHORITY: &str = "delegated";
 const ACCESS_REQUEST_COLUMNS: &str = "id, requester_account_id, invitee_account_id, first_name, \
      last_name, relationship, status, channel, scope, sent_at, decided_at, revoked_at";
 
+/// Valeurs de `account_access_request.status` (CHECK, migration 0241).
+const VALID_ACCESS_REQUEST_STATUSES: [&str; 4] = ["envoyee", "acceptee", "refusee", "expiree"];
+
 /// Une demande d'accès, telle que renvoyée par les endpoints
 /// `/v1/account/access-requests*`.
 #[derive(Serialize)]
@@ -6335,6 +6338,12 @@ async fn current_account_contact(
     Ok((email.map(|e| e.trim().to_lowercase()), phone))
 }
 
+/// Query de `GET /v1/account/access-requests`.
+#[derive(Deserialize)]
+pub struct GetAccessRequestsQuery {
+    pub status: Option<String>,
+}
+
 /// `GET /v1/account/access-requests` — demandes envoyées par le compte
 /// courant (`direction:"sent"`, tous statuts hors annulées — `cancelled_at`
 /// agit comme un soft-delete) ET demandes reçues par lui
@@ -6345,7 +6354,17 @@ async fn current_account_contact(
 pub async fn get_account_access_requests(
     State(state): State<AppState>,
     claims: PatientAccountClaims,
+    Query(params): Query<GetAccessRequestsQuery>,
 ) -> Result<Json<Vec<AccessRequestResponse>>, AppError> {
+    // `?status=` (#8920, propagation de la doctrine #8884) : valeur hors de
+    // `VALID_ACCESS_REQUEST_STATUSES` → 422, sinon restreint la liste à ce
+    // statut.
+    if let Some(ref status) = params.status {
+        if !VALID_ACCESS_REQUEST_STATUSES.contains(&status.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+    }
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     let (email, phone) = current_account_contact(&mut tx, &claims).await?;
@@ -6354,6 +6373,7 @@ pub async fn get_account_access_requests(
         "SELECT {ACCESS_REQUEST_COLUMNS} \
          FROM account_access_request \
          WHERE cancelled_at IS NULL \
+           AND ($4::text IS NULL OR status = $4) \
            AND (requester_account_id = $1 \
                 OR invitee_account_id = $1 \
                 OR (invitee_account_id IS NULL AND status = 'envoyee' \
@@ -6364,6 +6384,7 @@ pub async fn get_account_access_requests(
     .bind(claims.account_id)
     .bind(&email)
     .bind(&phone)
+    .bind(&params.status)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
