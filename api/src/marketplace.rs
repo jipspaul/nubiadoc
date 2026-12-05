@@ -63,6 +63,13 @@ pub async fn list_specialties(
 #[derive(Deserialize)]
 pub struct ListActsQuery {
     pub specialty_id: Option<Uuid>,
+    /// Filtre plein-texte sur le libellé OU les motifs (#8956), insensible à
+    /// la casse et aux accents — même repli que `search_ccam_acts` (#3578).
+    pub q: Option<String>,
+    /// Taille de page (défaut 100, max 200) — #8956 : jusqu'ici absent de la
+    /// struct, silencieusement jeté par `Query<…>` (pas de
+    /// `deny_unknown_fields`).
+    pub limit: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -81,15 +88,42 @@ pub struct ListActsResponse {
 /// `GET /v1/acts` — actes CCAM filtrables par spécialité (docs/12 §12.1).
 ///
 /// Route publique, pas de JWT. `motifs` = synonymes texte du besoin patient.
+/// `q` filtre sur le libellé OU les motifs (#8956) — avant, il était déclaré
+/// nulle part sur `ListActsQuery` et `axum::extract::Query` le jetait sans
+/// bruit (pas de `deny_unknown_fields`) : une recherche absurde rendait le
+/// catalogue entier. `limit` borne le résultat (défaut 100, max 200) — même
+/// oubli, même doctrine que `stock_items::list_stock_items` (#8930).
 pub async fn list_acts(
     State(state): State<AppState>,
     Query(params): Query<ListActsQuery>,
 ) -> Result<Json<ListActsResponse>, AppError> {
+    if let Some(q) = params.q.as_deref() {
+        crate::text_validation::reject_nul_byte(q)?;
+    }
+    // #8886 : échappement des métacaractères LIKE (`%`/`_`) avant translate(),
+    // même garde que suggest_search/search_ccam_acts.
+    let q = params
+        .q
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+        .map(|s| crate::text_validation::escape_like_pattern(&s));
+    let limit: i64 = params.limit.unwrap_or(100).clamp(1, 200);
+
     let rows = sqlx::query_as!(
         ActItem,
         "SELECT id, specialty_id, label, motifs as \"motifs!\" FROM medical_act \
-         WHERE ($1::uuid IS NULL OR specialty_id = $1) ORDER BY label",
-        params.specialty_id
+         WHERE ($1::uuid IS NULL OR specialty_id = $1) \
+         AND ($2::text IS NULL \
+              OR translate(lower(label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
+                   LIKE '%' || translate($2, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
+              OR EXISTS (SELECT 1 FROM unnest(motifs) AS m \
+                         WHERE translate(lower(m), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
+                                LIKE '%' || translate($2, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\')) \
+         ORDER BY label LIMIT $3",
+        params.specialty_id,
+        q,
+        limit
     )
     .fetch_all(&state.db)
     .await
