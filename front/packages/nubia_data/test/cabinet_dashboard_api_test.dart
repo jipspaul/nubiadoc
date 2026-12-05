@@ -58,13 +58,19 @@ void main() {
                 'sinon elle compte tous les RDV requested toutes dates '
                 'confondues (105 au lieu de 11 réels)',
           );
-          return fakeResponse(List.filled(11, <String, dynamic>{}));
+          return fakeResponse(
+            List.filled(11, <String, dynamic>{'practitioner_id': 'prac-1'}),
+          );
         }
         if (params?['status'] == 'no_show') {
-          return fakeResponse(List.filled(2, <String, dynamic>{}));
+          return fakeResponse(
+            List.filled(2, <String, dynamic>{'practitioner_id': 'prac-1'}),
+          );
         }
         // Appel "RDV du jour" (results[0]).
-        return fakeResponse(List.filled(43, <String, dynamic>{}));
+        return fakeResponse(
+          List.filled(43, <String, dynamic>{'practitioner_id': 'prac-1'}),
+        );
       });
       when(
         () => dio.get<Map<String, dynamic>>(
@@ -90,7 +96,8 @@ void main() {
         ]),
       );
 
-      final summary = await CabinetDashboardApi(apiClient).getSummary();
+      final summary = await CabinetDashboardApi(apiClient)
+          .getSummary(practitionerId: 'prac-1');
 
       expect(
         summary.pendingConfirmations,
@@ -156,6 +163,7 @@ void main() {
               'appointment_id': 'appt-1',
               'patient_id': 'pat-1',
               'patient_name': 'Camille Moreau',
+              'practitioner_id': 'prac-1',
               'motif': 'Pose de couronne',
               'starts_at': '2026-08-26T14:30:00.000Z',
               'checkin_at': arrivedAt.toIso8601String(),
@@ -210,7 +218,8 @@ void main() {
                 requestOptions: RequestOptions(path: ''),
               ));
 
-      final summary = await CabinetDashboardApi(apiClient).getSummary();
+      final summary = await CabinetDashboardApi(apiClient)
+          .getSummary(practitionerId: 'prac-1');
 
       expect(summary.nextPatientName, 'Camille Moreau');
       expect(summary.nextPatientReason, 'Pose de couronne');
@@ -286,6 +295,7 @@ void main() {
             {
               'appointment_id': 'appt-1',
               'patient_id': 'pat-1',
+              'practitioner_id': 'prac-1',
               // Reproduit le payload live de #6576 : `/cabinet/waiting-room`
               // ne renvoie que les initiales, jamais le nom complet.
               'patient_name_initials': 'MD',
@@ -316,7 +326,8 @@ void main() {
                 requestOptions: RequestOptions(path: ''),
               ));
 
-      final summary = await CabinetDashboardApi(apiClient).getSummary();
+      final summary = await CabinetDashboardApi(apiClient)
+          .getSummary(practitionerId: 'prac-1');
 
       expect(
         summary.nextPatientName,
@@ -376,6 +387,52 @@ void main() {
     });
 
     test(
+        'practitionerId null ferme la salle d\'attente au lieu de tout '
+        'exposer (#8905)', () async {
+      when(
+        () => dio.get<Map<String, dynamic>>(
+          '/cabinet/appointments',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((_) async => fakeResponse(const []));
+      when(
+        () => dio.get<Map<String, dynamic>>(
+          '/cabinet/waiting-room',
+          queryParameters: null,
+        ),
+      ).thenAnswer((_) async => fakeResponse([
+            {
+              'appointment_id': 'appt-confrere',
+              'patient_id': 'pat-confrere',
+              'patient_name': 'Patient Du Confrere',
+              'practitioner_id': 'prac-2',
+              'checkin_at':
+                  DateTime.now().subtract(const Duration(minutes: 380)).toIso8601String(),
+            },
+          ]));
+      when(
+        () => dio.get<Map<String, dynamic>>(
+          '/cabinet/conversations',
+          queryParameters: null,
+        ),
+      ).thenAnswer((_) async => fakeResponse(const []));
+
+      // practitionerId omis (`null`) — ex. session authentifiée dont le
+      // `/me` n'a pas encore résolu `practitioner_id` (course juste après
+      // la connexion). Avant #8905, le filtre repassait alors la salle
+      // d'attente de TOUT le cabinet au lieu de la fermer.
+      final summary = await CabinetDashboardApi(apiClient).getSummary();
+
+      expect(
+        summary.nextPatientName,
+        isNull,
+        reason: 'sans identité praticien connue, le hero ne doit désigner '
+            'personne plutôt que le patient d\'un confrère',
+      );
+      expect(summary.waitingRoomCount, 0);
+    });
+
+    test(
         'nextPatient écarte le patient déjà in_consultation au profit du '
         'suivant réellement en attente (#8578)', () async {
       when(
@@ -394,6 +451,7 @@ void main() {
               'appointment_id': 'appt-in-consultation',
               'patient_id': 'pat-in-consultation',
               'patient_name': 'Déjà Au Fauteuil',
+              'practitioner_id': 'prac-1',
               'status': 'in_consultation',
               // Arrivé avant l'autre patient : sans le filtre de statut,
               // le tri FIFO le mettrait en tête — et son CTA « Démarrer la
@@ -407,6 +465,7 @@ void main() {
               'appointment_id': 'appt-waiting',
               'patient_id': 'pat-waiting',
               'patient_name': 'Patient En Attente',
+              'practitioner_id': 'prac-1',
               'status': 'checked_in',
               'checkin_at': DateTime.now()
                   .subtract(const Duration(minutes: 10))
@@ -437,7 +496,8 @@ void main() {
                 requestOptions: RequestOptions(path: ''),
               ));
 
-      final summary = await CabinetDashboardApi(apiClient).getSummary();
+      final summary = await CabinetDashboardApi(apiClient)
+          .getSummary(practitionerId: 'prac-1');
 
       expect(
         summary.nextPatientName,
@@ -467,6 +527,7 @@ void main() {
               'appointment_id': 'appt-in-consultation',
               'patient_id': 'pat-in-consultation',
               'patient_name': 'Déjà Au Fauteuil',
+              'practitioner_id': 'prac-1',
               'status': 'in_consultation',
               'checkin_at': DateTime.now()
                   .subtract(const Duration(minutes: 60))
@@ -480,7 +541,8 @@ void main() {
         ),
       ).thenAnswer((_) async => fakeResponse(const []));
 
-      final summary = await CabinetDashboardApi(apiClient).getSummary();
+      final summary = await CabinetDashboardApi(apiClient)
+          .getSummary(practitionerId: 'prac-1');
 
       expect(
         summary.nextPatientName,

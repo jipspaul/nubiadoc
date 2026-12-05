@@ -230,11 +230,18 @@ class CabinetDashboardApi {
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
 
+  // #8905 : `practitionerId == null` ne doit JAMAIS repasser tout le
+  // cabinet — c'est précisément ce qui exposait le hero « Patient suivant »
+  // (et son CTA « Démarrer la consultation ») au patient d'un confrère
+  // (practitioner_id différent) dès que la session n'avait pas encore
+  // résolu son `practitionerId` (ex. juste après la connexion). Fermé par
+  // défaut : sans identité praticien connue, aucune ligne du cabinet ne
+  // doit être attribuée à « moi ».
   List<dynamic> _filterByPractitioner(
     List<dynamic> items,
     String? practitionerId,
   ) {
-    if (practitionerId == null) return items;
+    if (practitionerId == null) return const [];
     return items
         .where((e) =>
             (e as Map<String, dynamic>)['practitioner_id'] == practitionerId)
