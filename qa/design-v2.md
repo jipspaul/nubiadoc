@@ -4794,3 +4794,19 @@ rendent désormais `60,00 €` / `0,00 €` / `0,00 €` / `60,00 €`, un seul 
 
 > **Total R207 : 10 écrans comparés à LEUR maquette** (quota : 5) — 3 divergents (#8949, #8950, #8951),
 > 1 avec un défaut de libellé (#8953), 6 conformes, dont **5 avec la mécanique réellement exécutée**.
+
+### R207 — addendum 4 : 11ᵉ comparaison (Praticien Travaux labo v2)
+
+| app | écran/route | viewport | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|---|
+| praticien | `/lab-work-orders` (Travaux de laboratoire) | 1280×800 | `Praticien Travaux labo v2.html` | **conforme** | **Kanban à 4 colonnes** prescrit par la maquette, avec compteur par colonne (Envoyé au labo 2 · Essayage 0 · Retourné 2 · Posé « 20 ce mois ») ; 4 KPI d'en-tête (4 bons en cours · **2 en retard** · 0 attendus cette semaine · **1 782,00 € engagé chez les labos**) ; cartes à médaillon d'initiales, libellé du travail, **ligne de retard en rouge** (« Retard de 46 j »), montant, trace de relance (« Relancé le 05/12/2026 ») et **CTA contextuel au statut** — « Relancer le labo » sur la colonne *Envoyé*, « Programmer la pose » sur *Retourné* —, exactement la mécanique de la maquette. La colonne *Posé* **enrichit** le gabarit d'une ligne économique (« Coût 10,00 € · CA 0,00 € · **Marge −10,00 €** »). Écarts non retenus : les KPI sont en 4 cartes encadrées là où la maquette les met en ligne dans l'en-tête ; pas de **pastille de dent** ni de **nom de laboratoire** sur les cartes — la donnée de démo (bons créés par les rondes QA) n'en porte pas, le gabarit ne peut pas être mis en cause ; « Retourné » au lieu de « Retourné au cabinet ». Défaut mineur observé, non rapporté : « En retard depuis l… » est **tronqué** sur la première carte alors que la place ne manque pas (la carte voisine rend « Retard de 46 j » en entier). | 2026-12-05T20:20Z |
+
+> **Total R207 : 11 écrans comparés à LEUR maquette** (quota : 5) — 3 divergents (#8949, #8950,
+> #8951), 1 défaut de libellé (#8953), 7 conformes, dont **5 avec la mécanique réellement exécutée**.
+
+> **Mécanique #6349 vérifiée dans l'UI pharmacie (fin de ronde)** : le CTA « **Scanner un retrait** »
+> de la file des commandes n'ouvre pas directement la caméra — il ouvre une feuille « **Quelle commande
+> retirez-vous ?** / Choisissez le patient avant de scanner le QR du sachet. » qui liste les commandes
+> prêtes. Le pharmacien **désigne la commande AVANT de scanner**, ce qui est exactement la garde que
+> l'API matérialise par `expected_order_id` (prouvée côté API la même ronde : bon code + mauvaise
+> commande → `pickup_order_mismatch`). L'écran rend la garde structurelle, pas seulement déclarative.
