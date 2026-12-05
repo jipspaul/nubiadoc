@@ -1,8 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -2830,6 +2829,81 @@ void main() {
 
       verify(() => reminderRepo.send('q1')).called(1);
       verifyNever(() => repo.sendQuote(any()));
+    });
+
+    testWidgets(
+        'le raccourci E envoie le devis sélectionné quand le focus n\'est '
+        'pas dans le champ de recherche', (tester) async {
+      tester.view.physicalSize = const Size(1360, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final draftQuote = CabinetQuote(
+        id: 'q1',
+        quoteRef: 'q1',
+        cabinetId: 'c1',
+        patientId: 'p1',
+        patientName: 'Julie Martin',
+        totalCents: 43592,
+        patientShareCents: 14850,
+        status: CabinetQuoteStatus.draft,
+        createdAt: DateTime(2026, 8, 4),
+      );
+      when(() => bloc.state).thenReturn(DevisLoaded([draftQuote]));
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.pumpAndSettle();
+
+      final sendEvents = verify(() => bloc.add(captureAny()))
+          .captured
+          .whereType<DevisSendRequested>();
+      expect(sendEvents, hasLength(1));
+      expect(sendEvents.single.id, 'q1');
+    });
+
+    testWidgets(
+        'taper « e » dans le champ de recherche n\'envoie pas le devis '
+        'sélectionné (#8904)', (tester) async {
+      tester.view.physicalSize = const Size(1360, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final draftQuote = CabinetQuote(
+        id: 'q1',
+        quoteRef: 'q1',
+        cabinetId: 'c1',
+        patientId: 'p1',
+        patientName: 'Julie Martin',
+        totalCents: 43592,
+        patientShareCents: 14850,
+        status: CabinetQuoteStatus.draft,
+        createdAt: DateTime(2026, 8, 4),
+      );
+      when(() => bloc.state).thenReturn(DevisLoaded([draftQuote]));
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+
+      // Focus la recherche comme un utilisateur le ferait (raccourci `/`),
+      // sans passer par un `tap` — cf. `patients_test.dart` (même pattern).
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.pumpAndSettle();
+
+      final sendEvents = verify(() => bloc.add(captureAny()))
+          .captured
+          .whereType<DevisSendRequested>();
+      expect(sendEvents, isEmpty);
     });
   });
 }
