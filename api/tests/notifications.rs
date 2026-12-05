@@ -227,6 +227,67 @@ async fn notifications_unread_only_returns_only_unread() {
         .ok();
 }
 
+// ── Test 2a : ?status=read → filtre les non-lues (#8900) ─────────────────────
+// Repro exacte de #8900 : `?status=read` était validé (vocabulaire fermé
+// `VALID_STATUSES`) puis avalé — il retombait sur `unread_only=false`, donc
+// sur l'absence totale de filtre, et rendait aussi les non-lues.
+
+#[tokio::test]
+async fn notifications_status_read_returns_only_read() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let app_db = app_pool().await;
+    let user_id = Uuid::new_v4();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'patient')",
+    )
+    .bind(user_id)
+    .bind(format!("notif-status-read+{}@nubia.test", user_id))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    insert_notification(&app_db, user_id, "rdv", "RDV non lu", false).await;
+    insert_notification(&app_db, user_id, "rdv", "RDV lu", true).await;
+
+    let state = AppState {
+        db: app_db,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/v1/notifications?status=read")
+                .header("Authorization", format!("Bearer {}", make_jwt(user_id)))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let data = v["data"].as_array().unwrap();
+    assert_eq!(data.len(), 1);
+    assert_eq!(data[0]["is_read"], true);
+
+    sqlx::query("DELETE FROM app_user WHERE id = $1")
+        .bind(user_id)
+        .execute(&db)
+        .await
+        .ok();
+}
+
 // ── Test 2b : page.unread_count reflète le total, pas la page (#6279) ────────
 // Repro exacte de #6279 : badge de la cloche plafonné à `limit` (défaut 20)
 // au lieu du total réel de non-lus, un pro avec plus de non-lus que `limit`
