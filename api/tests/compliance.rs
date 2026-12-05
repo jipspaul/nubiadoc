@@ -933,3 +933,123 @@ async fn completing_item_does_not_bypass_compliance_due_date_window() {
 
     cleanup(&db, &f).await;
 }
+
+// ── Tests (#8930) : GET /v1/cabinet/compliance-items borne via limit/offset ──
+//
+// #8920 avait propagé `?status=` à cet endpoint sans appliquer la doctrine
+// jumelle de pagination (#8882/#8908/#8919) : l'échéancier entier du cabinet
+// était rendu quel que soit le paramètre fourni.
+
+#[tokio::test]
+async fn list_limit_and_offset_paginate_by_due_date() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_jwt(f.user_id, f.cabinet_id, "secretary");
+
+    let today = chrono::Utc::now().date_naive();
+    let mut item_due_dates = Vec::new();
+    for days in [1, 5, 10] {
+        let due_date = today + chrono::Duration::days(days);
+        let (status, created) = call(
+            state_with(app_pool().await),
+            "POST",
+            "/v1/cabinet/compliance-items",
+            &token,
+            Some(json!({
+                "kind": "other",
+                "label": format!("Item J+{days}"),
+                "due_date": due_date.to_string(),
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{created}");
+        item_due_dates.push(due_date.to_string());
+    }
+
+    let (status, page1) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/compliance-items?limit=1",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let data1 = page1.as_array().unwrap();
+    assert_eq!(data1.len(), 1, "?limit=1 doit borner à 1 élément : {page1}");
+    assert_eq!(data1[0]["due_date"], json!(item_due_dates[0]));
+
+    let (status, page2) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/compliance-items?limit=1&offset=1",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let data2 = page2.as_array().unwrap();
+    assert_eq!(data2.len(), 1, "?limit=1&offset=1 : {page2}");
+    assert_eq!(data2[0]["due_date"], json!(item_due_dates[1]));
+
+    let (status, all) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/compliance-items",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        all.as_array().unwrap().len(),
+        3,
+        "sans limit/offset, défaut 200 doit toujours couvrir les 3 items : {all}"
+    );
+
+    cleanup(&db, &f).await;
+}
+
+#[tokio::test]
+async fn list_page_param_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_jwt(f.user_id, f.cabinet_id, "secretary");
+
+    for (query, expected_param) in [
+        ("page=2", "page"),
+        ("per_page=2", "per_page"),
+        ("perPage=2", "perPage"),
+        ("pageSize=2", "pageSize"),
+    ] {
+        let (status, resp) = call(
+            state_with(app_pool().await),
+            "GET",
+            &format!("/v1/cabinet/compliance-items?{query}"),
+            &token,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "query: {query} : {resp}");
+        assert_eq!(
+            resp["code"], "unsupported_pagination_param",
+            "query: {query}"
+        );
+        assert!(
+            resp["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            resp["message"]
+        );
+    }
+
+    cleanup(&db, &f).await;
+}

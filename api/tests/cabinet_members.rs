@@ -1049,3 +1049,159 @@ async fn post_cabinet_members_manager_returns_403() {
         .await
         .ok();
 }
+
+// ── Tests (#8930) : GET /v1/cabinet/members borne via limit/offset ─────────
+//
+// Aucun extracteur de pagination n'existait sur ce handler (doctrine
+// #8882/#8908/#8919) : le roster entier du cabinet était rendu quel que soit
+// le paramètre fourni.
+
+async fn get_members(db: PgPool, token: &str, query: &str) -> (StatusCode, serde_json::Value) {
+    let uri = if query.is_empty() {
+        "/v1/cabinet/members".to_string()
+    } else {
+        format!("/v1/cabinet/members?{query}")
+    };
+    let resp = app(make_state(db))
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri(uri)
+                .header("Authorization", format!("Bearer {}", token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = resp.status();
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let value = serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+    (status, value)
+}
+
+#[tokio::test]
+async fn list_limit_and_offset_paginate_by_joined_at() {
+    if !db_available() {
+        return;
+    }
+    let admin_email = format!("members_page_admin_{}@test.local", Uuid::new_v4());
+    let db = app_pool().await;
+    let (token, _account_id, _cabinet_id) = register_pro(db.clone(), &admin_email).await;
+
+    let mut member_emails = Vec::new();
+    for i in 0..2 {
+        let member_email = format!("members_page_{}_{}@test.local", i, Uuid::new_v4());
+        let body = json!({
+            "email": member_email,
+            "role": "secretary",
+            "first_name": "Membre",
+            "last_name": format!("Page{i}")
+        });
+        let resp = app(make_state(db.clone()))
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/cabinet/members")
+                    .header("content-type", "application/json")
+                    .header("Authorization", format!("Bearer {}", token))
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::CREATED);
+        member_emails.push(member_email);
+    }
+
+    // On ne présume pas quel user_id gagne le tie-break de `created_at ASC`
+    // (résolution micro-seconde du défaut `now()`) : on vérifie plutôt que
+    // chaque offset renvoie bien un élément distinct des autres (preuve que
+    // `limit`/`offset` sont honorés, pas avalés comme avant #8930).
+    let mut seen_user_ids = Vec::new();
+    for offset in [0, 1, 2] {
+        let (status, page) =
+            get_members(db.clone(), &token, &format!("limit=1&offset={offset}")).await;
+        assert_eq!(status, StatusCode::OK);
+        let data = page.as_array().unwrap();
+        assert_eq!(
+            data.len(),
+            1,
+            "?limit=1&offset={offset} doit borner à 1 élément : {page}"
+        );
+        seen_user_ids.push(data[0]["user_id"].as_str().unwrap().to_string());
+    }
+    seen_user_ids.sort();
+
+    let (status, all) = get_members(db.clone(), &token, "").await;
+    assert_eq!(status, StatusCode::OK);
+    let mut all_ids: Vec<String> = all
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["user_id"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        all_ids.len(),
+        3,
+        "sans limit/offset, défaut 200 doit toujours couvrir les 3 membres : {all}"
+    );
+    all_ids.sort();
+    assert_eq!(
+        seen_user_ids, all_ids,
+        "les 3 offsets doivent couvrir les 3 membres sans doublon"
+    );
+
+    let owner = owner_pool().await;
+    sqlx::query("DELETE FROM app_user WHERE email = $1")
+        .bind(&admin_email)
+        .execute(&owner)
+        .await
+        .ok();
+    for member_email in &member_emails {
+        sqlx::query("DELETE FROM app_user WHERE email = $1")
+            .bind(member_email)
+            .execute(&owner)
+            .await
+            .ok();
+    }
+}
+
+#[tokio::test]
+async fn list_page_param_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let admin_email = format!("members_page400_admin_{}@test.local", Uuid::new_v4());
+    let db = app_pool().await;
+    let (token, _, _) = register_pro(db.clone(), &admin_email).await;
+
+    for (query, expected_param) in [
+        ("page=2", "page"),
+        ("per_page=2", "per_page"),
+        ("perPage=2", "perPage"),
+        ("pageSize=2", "pageSize"),
+    ] {
+        let (status, resp) = get_members(db.clone(), &token, query).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "query: {query} : {resp}");
+        assert_eq!(
+            resp["code"], "unsupported_pagination_param",
+            "query: {query}"
+        );
+        assert!(
+            resp["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            resp["message"]
+        );
+    }
+
+    sqlx::query("DELETE FROM app_user WHERE email = $1")
+        .bind(&admin_email)
+        .execute(&owner_pool().await)
+        .await
+        .ok();
+}

@@ -223,6 +223,22 @@ fn compliance_item_dto_from_row(
 #[derive(Deserialize)]
 pub struct ListComplianceItemsQuery {
     pub status: Option<String>,
+    /// `limit` (défaut 200, max 500) et `offset` bornent le résultat (#8930 :
+    /// avant, l'endpoint renvoyait l'échéancier entier du cabinet, sans
+    /// aucune borne). Même doctrine que `cabinet_tasks::ListCabinetTasksQuery`
+    /// (#8919).
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#8930).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#8930).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#8930).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#8930).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
 }
 
 /// `GET /v1/cabinet/compliance-items[?status=]` — liste l'échéancier du
@@ -233,16 +249,36 @@ pub struct ListComplianceItemsQuery {
 /// [`VALID_STATUSES`] → `422`, sinon restreint la liste à ce statut — avant
 /// ce fix, l'extracteur n'existait même pas sur ce handler et le paramètre
 /// passait inaperçu.
+///
+/// `limit`/`offset` bornent le résultat ; `?page`/`?per_page`/`?perPage`/
+/// `?pageSize` sont refusés explicitement (`400 unsupported_pagination_param`,
+/// #8930 : #8920 avait propagé `?status=` à cet endpoint sans appliquer la
+/// doctrine jumelle de pagination, laissant l'échéancier entier (534 items
+/// observés) rendu quel que soit le paramètre fourni).
 pub async fn list_compliance_items(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
     Query(params): Query<ListComplianceItemsQuery>,
 ) -> Result<Json<Vec<ComplianceItemDto>>, AppError> {
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
     if let Some(ref status) = params.status {
         if !VALID_STATUSES.contains(&status.as_str()) {
             return Err(AppError::ValidationError);
         }
     }
+    let limit: i64 = params.limit.unwrap_or(200).clamp(1, 500);
+    let offset: i64 = params.offset.unwrap_or(0).max(0);
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
@@ -258,10 +294,13 @@ pub async fn list_compliance_items(
          FROM compliance_item \
          WHERE cabinet_id = $1 \
            AND ($2::text IS NULL OR status = $2) \
-         ORDER BY due_date ASC, created_at ASC",
+         ORDER BY due_date ASC, created_at ASC \
+         LIMIT $3 OFFSET $4",
     )
     .bind(claims.cabinet_id)
     .bind(params.status.as_deref())
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
