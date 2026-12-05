@@ -4960,12 +4960,23 @@ pub async fn get_account_dependents(
         .map_err(|_| AppError::Internal)?;
 
     let rows = sqlx::query(
-        "SELECT ag.dependent_account_id, pa.first_name, pa.last_name, pa.birth_date, \
-                ag.relationship \
+        "SELECT ag.dependent_account_id, \
+                COALESCE(NULLIF(pa.first_name, ''), aar.first_name, '') AS first_name, \
+                COALESCE(NULLIF(pa.last_name, ''), aar.last_name, '') AS last_name, \
+                pa.birth_date, ag.relationship \
          FROM account_guardianship ag \
          JOIN patient_account pa ON pa.id = ag.dependent_account_id \
+         LEFT JOIN LATERAL ( \
+             SELECT first_name, last_name FROM account_access_request \
+              WHERE requester_account_id = ag.guardian_account_id \
+                AND invitee_account_id = ag.dependent_account_id \
+                AND status = 'acceptee' \
+              ORDER BY decided_at DESC LIMIT 1 \
+         ) aar ON true \
          WHERE ag.guardian_account_id = $1 AND ag.active = true \
-         ORDER BY pa.last_name ASC, pa.first_name ASC, ag.dependent_account_id ASC \
+         ORDER BY COALESCE(NULLIF(pa.last_name, ''), aar.last_name, '') ASC, \
+                  COALESCE(NULLIF(pa.first_name, ''), aar.first_name, '') ASC, \
+                  ag.dependent_account_id ASC \
          LIMIT $2",
     )
     .bind(claims.account_id)
@@ -5040,10 +5051,19 @@ pub async fn get_account_dependent_by_id(
         .map_err(|_| AppError::Internal)?;
 
     let row = sqlx::query(
-        "SELECT ag.dependent_account_id, pa.first_name, pa.last_name, pa.birth_date, \
-                ag.relationship \
+        "SELECT ag.dependent_account_id, \
+                COALESCE(NULLIF(pa.first_name, ''), aar.first_name, '') AS first_name, \
+                COALESCE(NULLIF(pa.last_name, ''), aar.last_name, '') AS last_name, \
+                pa.birth_date, ag.relationship \
          FROM account_guardianship ag \
          JOIN patient_account pa ON pa.id = ag.dependent_account_id \
+         LEFT JOIN LATERAL ( \
+             SELECT first_name, last_name FROM account_access_request \
+              WHERE requester_account_id = ag.guardian_account_id \
+                AND invitee_account_id = ag.dependent_account_id \
+                AND status = 'acceptee' \
+              ORDER BY decided_at DESC LIMIT 1 \
+         ) aar ON true \
          WHERE ag.guardian_account_id = $1 AND ag.dependent_account_id = $2 AND ag.active = true",
     )
     .bind(claims.account_id)
@@ -5632,10 +5652,19 @@ pub async fn patch_account_dependent(
 
     // Re-lecture des données mises à jour (app.current_account_id encore actif depuis le début).
     let row = sqlx::query(
-        "SELECT ag.dependent_account_id, pa.first_name, pa.last_name, pa.birth_date, \
-                ag.relationship \
+        "SELECT ag.dependent_account_id, \
+                COALESCE(NULLIF(pa.first_name, ''), aar.first_name, '') AS first_name, \
+                COALESCE(NULLIF(pa.last_name, ''), aar.last_name, '') AS last_name, \
+                pa.birth_date, ag.relationship \
          FROM account_guardianship ag \
          JOIN patient_account pa ON pa.id = ag.dependent_account_id \
+         LEFT JOIN LATERAL ( \
+             SELECT first_name, last_name FROM account_access_request \
+              WHERE requester_account_id = ag.guardian_account_id \
+                AND invitee_account_id = ag.dependent_account_id \
+                AND status = 'acceptee' \
+              ORDER BY decided_at DESC LIMIT 1 \
+         ) aar ON true \
          WHERE ag.guardian_account_id = $1 AND ag.dependent_account_id = $2 AND ag.active = true",
     )
     .bind(claims.account_id)
