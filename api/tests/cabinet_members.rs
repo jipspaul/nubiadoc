@@ -1121,7 +1121,8 @@ async fn list_limit_and_offset_paginate_by_joined_at() {
     // `limit`/`offset` sont honorés, pas avalés comme avant #8930).
     let mut seen_user_ids = Vec::new();
     for offset in [0, 1, 2] {
-        let (status, page) = get_members(db.clone(), &token, &format!("limit=1&offset={offset}")).await;
+        let (status, page) =
+            get_members(db.clone(), &token, &format!("limit=1&offset={offset}")).await;
         assert_eq!(status, StatusCode::OK);
         let data = page.as_array().unwrap();
         assert_eq!(
