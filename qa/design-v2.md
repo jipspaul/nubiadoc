@@ -4835,3 +4835,12 @@ rendent désormais `60,00 €` / `0,00 €` / `0,00 €` / `60,00 €`, un seul 
 > barres horizontales du **praticien** (facettes du journal, onglets de la fiche, carrousel de modèles)
 > sont en `SingleChildScrollView` horizontal — elles débordent, sans affordance, et ne défilent pas au
 > glisser souris. **La bonne solution existe déjà dans le produit, sur l'app voisine.**
+
+### R207 — addendum 7 : 15ᵉ comparaison (Praticien Plan de traitement v2)
+
+| app | écran/route | viewport | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|---|
+| praticien | `/patients/:id/treatment-plans` | 1280×800 | `Praticien Plan de traitement v2.html` | **conforme** | **Maître-détail** exactement comme le gabarit : à gauche « **Plans du patient** » à compteur (94) avec, par plan, pastille de statut + nombre de phases + **barre de progression** + « N phase sur M terminée » + montant, et « + Nouveau plan » en pied ; à droite le détail : titre + pastille (« Brouillon ») + « 2 phases » + « Créé le 05/12/2026 » + « **Renommer** », barre de progression, et les **3 KPI prescrits — « TOTAL DU PLAN » / « DEVIS SIGNÉ » / « RESTE À DEVISER »** (33,48 € / 0,00 € / 33,48 €). Rail de phases **numéroté** avec pastille d'état, titre et montant ; les **actes** portent la **pastille de dent FDI** (26), le **code CCAM** (`HBLD724`), leur état (« À programmer ») et leur montant — identique à la maquette. « **Ajouter une phase** », section « **Séances** » avec « Proposer des séances » et l'état vide honnête « Aucune séance proposée. », pied « Réalisé / Engagé (devis signé) ». Là où la maquette montre la **ligne de devis signé** d'une phase (« Devis DEV-2041 · signé le 04/08 · acompte réglé · Ouvrir »), le live — sur des plans en brouillon sans devis — rend la **contrepartie contextuelle correcte** : un encart ambre actionnable (« Aucun devis — ajoutez d'abord un acte à cette phase », « Aucun devis — le patient n'a pas encore accepté cette phase » + action « **Générer** ») et le rappel de pied « 33,48 € du plan ne sont couverts par aucun devis ». Écart non retenu : l'en-tête patient du live ne porte pas la mention « suivi par Dr … ». | 2026-12-05T20:26Z |
+
+> **Total R207 : 15 écrans comparés à LEUR maquette** (quota : 5) — 3 divergents (#8949, #8950,
+> #8951), 1 défaut de libellé (#8953), 11 conformes, dont **6 avec la mécanique réellement exécutée**.
