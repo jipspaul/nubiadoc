@@ -17002,3 +17002,11 @@ tableau sont des gardes légitimes, des refus RBAC bien rendus, des absences de 
 | praticien | **1440×900** | **OK** — tableau de bord en 2 colonnes, « Tâches », 4 KPI, « Journée », « À traiter », « Prothèses du jour » avec son état vide ; aucun débordement. (Et c'est à 1440 que les 6 facettes du journal tiennent enfin — cf. #8949.) |
 | pharmacie | **1024×768** (tablette, cible déclarée) | **acceptable, noté sans issue** — la colonne « Action » du tableau des commandes est **rognée au bord droit** (« Marquer prê… », boutons à `924..1024`) et le rail de droite disparaît. **Mais la table défile horizontalement à la molette** : un simple geste trackpad ramène les boutons entiers (`881..1008`). Contrairement à #8949/#8950/#8951, l'information reste donc **atteignable au geste naturel** — c'est un rognage cosmétique, pas un contrôle perdu. À surveiller si la table gagne des colonnes. |
 | secrétariat | **1440×900** | **OK** — « Ma journée » en 2 colonnes, « Flux du jour » (12 RDV, 4 restants) avec ses pastilles d'état, « À traiter maintenant », « Tâches », « Opportunités du moment » (575), « Salle d'attente » ; aucun débordement. Le rail expose aussi « **Réglages du cabinet** », l'entrée révélée par le repli de la section « Absences ». |
+
+### R207 — clôture : 83 écrans, 1 746 contrôles inventoriés, 1 539 activés
+
+Chiffres définitifs à la clôture (21:01 UTC, 3 h 01 de ronde), après les passes de second viewport
+(patient 1280, infirmière 1280, praticien 1440, secrétariat 1440, pharmacie 1024) :
+**83 écrans uniques · 1 746 contrôles inventoriés · 1 539 activés · 1 108 OK · 389 « morts » signalés
+(0 confirmé) · 42 « cassés » signalés (0 confirmé) · 180 non activés (destructifs ou hors périmètre).**
+Répartition : praticien 25 · patient 24 · secrétariat 23 · pharmacie 9 · infirmière 2.
