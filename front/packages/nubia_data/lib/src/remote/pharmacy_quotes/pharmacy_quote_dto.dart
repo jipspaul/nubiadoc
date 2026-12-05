@@ -1,6 +1,12 @@
 import 'package:nubia_data/src/remote/pharmacy_orders/pharmacy_order_dto.dart';
 import 'package:nubia_domain/src/entities/pharmacy_quote.dart';
 
+/// Normalise une chaîne vide/blanche en `null` (#8862, #8903) — même garde
+/// que `PharmacyOrderDto`, nécessaire ici aussi car l'API renvoie `""` et
+/// non `null` sur `patient_display_name` des devis.
+String? _blankToNull(String? value) =>
+    (value == null || value.trim().isEmpty) ? null : value;
+
 class PharmacyQuoteDto {
   final String id;
   final String pharmacyId;
@@ -41,7 +47,8 @@ class PharmacyQuoteDto {
         id: json['id'] as String,
         pharmacyId: json['pharmacy_id'] as String? ?? '',
         pharmacyName: json['pharmacy_name'] as String?,
-        patientDisplayName: json['patient_display_name'] as String?,
+        patientDisplayName:
+            _blankToNull(json['patient_display_name'] as String?),
         orderId: json['order_id'] as String?,
         orderStatus: json['order_status'] as String?,
         quoteRef: json['quote_ref'] as String?,
