@@ -14851,3 +14851,22 @@ l'état que chaque étape prétendait lui avoir donné** :
 
 Aucune donnée fantôme, aucun état incohérent entre ce que l'API a répondu sur le moment et ce qu'elle
 rend trois heures plus tard. **La persistance tient sur toute la chaîne métier.**
+
+### R207 — balayage « entrées tordues » : aucun 500 sur toute la ronde
+
+| entrée | endpoint | réponse |
+|---|---|---|
+| `patient_id` = `"pas-un-uuid"` | `POST /v1/cabinet/prescriptions` | **422** |
+| `patient_id` = `null` | idem | **422** |
+| corps = `[]` (tableau au lieu d'objet) | idem | **422** |
+| corps = `"chaine"` | idem | **422** |
+| UUID invalide dans le chemin | `GET /v1/cabinet/patients/pas-un-uuid`, `GET /v1/appointments/pas-un-uuid` | **400** |
+| `?date=pas-une-date` | `GET /v1/cabinet/agenda` | **422** |
+| `?date=2026-02-30` (30 février) | idem | **422** |
+| `?from=2026-13-45T00:00:00Z` (mois 13, jour 45) | `GET /v1/cabinet/slots` | **422** |
+| `?limit=-5` / `?limit=0` / `?limit=999999` / `?limit=abc` | `GET /v1/notifications` | **clampé à 1 / 1 / 100**, et **400** sur `abc` — borne haute et basse appliquées |
+
+**Aucun `500` déclenché de toute la ronde**, sur aucun des ~200 appels d'écriture et de lecture joués.
+*(Deux entrées passent en `201` et c'est normal : un libellé contenant `<script>` et un libellé
+contenant le mot « nul » sont du texte, stocké tel quel ; les apps rendent du texte, pas du HTML.
+Le filtre d'octet NUL réel, lui, est testé ailleurs — cf. `reject_nul_byte` dans les handlers.)*
