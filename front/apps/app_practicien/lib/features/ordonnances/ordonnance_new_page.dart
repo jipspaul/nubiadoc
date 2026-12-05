@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -730,7 +731,19 @@ class _PrescriptionFormState extends State<_PrescriptionForm> {
 /// `_DraftReview`, qui n'apparaissait qu'après création du brouillon (donc
 /// après une saisie manuelle que le modèle aurait de toute façon effacée).
 /// Vide (`templates` non chargés ou aucun modèle) : ne s'affiche pas.
-class _TemplateSection extends StatelessWidget {
+/// #8951 — même famille que #8949/#8950 : sur Flutter web, le
+/// `ScrollBehavior` par défaut exclut `PointerDeviceKind.mouse` des
+/// `dragDevices`, donc un glisser souris sur le carrousel de modèles ne
+/// défile pas (seuls Maj+molette/trackpad/clavier fonctionnent).
+class _MouseDraggableScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        ...super.dragDevices,
+        PointerDeviceKind.mouse,
+      };
+}
+
+class _TemplateSection extends StatefulWidget {
   const _TemplateSection({
     required this.templates,
     required this.selectedTemplateId,
@@ -742,8 +755,69 @@ class _TemplateSection extends StatelessWidget {
   final ValueChanged<PrescriptionTemplate> onSelected;
 
   @override
+  State<_TemplateSection> createState() => _TemplateSectionState();
+}
+
+class _TemplateSectionState extends State<_TemplateSection> {
+  final _scrollController = ScrollController();
+  bool _canScrollBack = false;
+  bool _canScrollForward = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_updateScrollAffordances);
+  }
+
+  @override
+  void didUpdateWidget(_TemplateSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Les modèles arrivent après un appel réseau (`loadTemplates`) : la
+    // liste est vide au premier montage, donc le `ScrollController` n'a pas
+    // encore de client lors du tout premier layout. Chaque fois que la
+    // liste change, les positions ne sont de nouveau connues qu'après le
+    // layout qui suit.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateScrollAffordances();
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_updateScrollAffordances);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _updateScrollAffordances() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final canScrollBack = position.pixels > position.minScrollExtent;
+    final canScrollForward = position.pixels < position.maxScrollExtent;
+    if (canScrollBack != _canScrollBack ||
+        canScrollForward != _canScrollForward) {
+      setState(() {
+        _canScrollBack = canScrollBack;
+        _canScrollForward = canScrollForward;
+      });
+    }
+  }
+
+  void _scrollBy(double offset) {
+    final target = (_scrollController.offset + offset).clamp(
+      _scrollController.position.minScrollExtent,
+      _scrollController.position.maxScrollExtent,
+    );
+    _scrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (templates.isEmpty) return const SizedBox.shrink();
+    if (widget.templates.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final tokens = theme.extension<NubiaTokens>()!;
 
@@ -769,7 +843,27 @@ class _TemplateSection extends StatelessWidget {
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
-                    NubiaBadge.count(count: templates.length),
+                    NubiaBadge.count(count: widget.templates.length),
+                    // #8951 : affordance visible de défilement (en plus du
+                    // glisser souris corrigé ci-dessous) — sans elle, rien
+                    // n'indique à l'écran qu'il y a d'autres modèles au-delà
+                    // du bord de la carte.
+                    IconButton(
+                      key: const Key('template_section_scroll_back'),
+                      icon: const Icon(Icons.chevron_left),
+                      iconSize: 20,
+                      onPressed:
+                          _canScrollBack ? () => _scrollBy(-158) : null,
+                      tooltip: 'Modèles précédents',
+                    ),
+                    IconButton(
+                      key: const Key('template_section_scroll_forward'),
+                      icon: const Icon(Icons.chevron_right),
+                      iconSize: 20,
+                      onPressed:
+                          _canScrollForward ? () => _scrollBy(158) : null,
+                      tooltip: 'Modèles suivants',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -783,23 +877,28 @@ class _TemplateSection extends StatelessWidget {
                 // comme la maquette design-v2 la dessine.
                 SizedBox(
                   height: 80,
-                  child: ListView.separated(
-                    key: const Key('template_section_list'),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: templates.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, i) {
-                      final template = templates[i];
-                      return SizedBox(
-                        width: 150,
-                        child: _TemplateCard(
-                          key: Key('template_card_${template.id}'),
-                          template: template,
-                          selected: template.id == selectedTemplateId,
-                          onTap: () => onSelected(template),
-                        ),
-                      );
-                    },
+                  child: ScrollConfiguration(
+                    behavior: _MouseDraggableScrollBehavior(),
+                    child: ListView.separated(
+                      key: const Key('template_section_list'),
+                      controller: _scrollController,
+                      scrollDirection: Axis.horizontal,
+                      itemCount: widget.templates.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, i) {
+                        final template = widget.templates[i];
+                        return SizedBox(
+                          width: 150,
+                          child: _TemplateCard(
+                            key: Key('template_card_${template.id}'),
+                            template: template,
+                            selected:
+                                template.id == widget.selectedTemplateId,
+                            onTap: () => widget.onSelected(template),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],
