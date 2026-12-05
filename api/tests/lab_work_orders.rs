@@ -1339,3 +1339,137 @@ async fn patch_rejects_expected_return_at_beyond_business_horizon() {
 
     cleanup(&db, &f).await;
 }
+
+// ── Tests (#8908) : GET /v1/cabinet/lab-work-orders borne via limit/offset ──
+//
+// Jusqu'ici l'endpoint avalait `limit`/`page`/`offset` en silence et rendait
+// systématiquement la liste entière du cabinet (200), sans aucun signal — à
+// la différence des jumeaux déjà corrigés (`cabinet_quotes`,
+// `cabinet/appointments`, #8816/#8822/#8830).
+
+#[tokio::test]
+async fn list_limit_and_offset_paginate_most_recent_first() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_practitioner_token(f.user_id, f.cabinet_id);
+
+    let mut order_ids = Vec::new();
+    for lab_name in ["Labo Dentaire Un", "Labo Dentaire Deux", "Labo Dentaire Trois"] {
+        let (status, created) = call(
+            state_with(app_pool().await),
+            "POST",
+            "/v1/cabinet/lab-work-orders",
+            &token,
+            Some(json!({
+                "patient_id": f.patient_id,
+                "lab_name": lab_name,
+                "purchase_price_cents": 5000
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        order_ids.push(created["order_id"].as_str().unwrap().to_string());
+    }
+
+    // `sent_at` croissant avec l'ordre de création, pour un tri déterministe
+    // (DESC) indépendant de l'horodatage réel d'insertion.
+    let mut tx = db.begin().await.unwrap();
+    sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+        .bind(f.cabinet_id.to_string())
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    for (i, order_id) in order_ids.iter().enumerate() {
+        sqlx::query("UPDATE lab_work_order SET sent_at = now() - ($2::int * interval '1 hour') WHERE id = $1")
+            .bind(Uuid::parse_str(order_id).unwrap())
+            .bind((order_ids.len() - 1 - i) as i32)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+
+    let (status, page1) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/lab-work-orders?limit=1",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let data1 = page1.as_array().unwrap();
+    assert_eq!(data1.len(), 1, "?limit=1 doit borner à 1 élément : {page1}");
+    assert_eq!(data1[0]["id"], json!(order_ids[2]), "le plus récent d'abord");
+
+    let (status, page2) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/lab-work-orders?limit=1&offset=1",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let data2 = page2.as_array().unwrap();
+    assert_eq!(data2.len(), 1, "?limit=1&offset=1 : {page2}");
+    assert_eq!(data2[0]["id"], json!(order_ids[1]));
+
+    let (status, all) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/lab-work-orders",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        all.as_array().unwrap().len(),
+        3,
+        "sans limit/offset, défaut 200 doit toujours couvrir les 3 bons : {all}"
+    );
+
+    cleanup(&db, &f).await;
+}
+
+#[tokio::test]
+async fn list_page_param_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_practitioner_token(f.user_id, f.cabinet_id);
+
+    for (query, expected_param) in [
+        ("page=2", "page"),
+        ("per_page=2", "per_page"),
+        ("perPage=2", "perPage"),
+        ("pageSize=2", "pageSize"),
+    ] {
+        let (status, resp) = call(
+            state_with(app_pool().await),
+            "GET",
+            &format!("/v1/cabinet/lab-work-orders?{query}"),
+            &token,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "query: {query} : {resp}");
+        assert_eq!(resp["code"], "unsupported_pagination_param", "query: {query}");
+        assert!(
+            resp["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            resp["message"]
+        );
+    }
+
+    cleanup(&db, &f).await;
+}
