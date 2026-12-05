@@ -2,11 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:nubia_design_system/nubia_design_system.dart';
+import 'package:nubia_domain/nubia_domain.dart';
 
 import '../../router/back_or_home_leading.dart';
 import 'treatment_plans_bloc.dart';
 import 'widgets/pending_quote_card.dart';
 import 'widgets/plan_card.dart';
+
+/// Sous-titre compteur de l'en-tête (maquette design-v2,
+/// `Patient Mon plan de soins v2.html`, #8932) : « N en cours · N terminé ».
+String _treatmentPlansSubtitle(List<PatientTreatmentPlan> plans) {
+  final inProgressCount = plans
+      .where((plan) =>
+          plan.pendingQuoteId == null &&
+          (plan.status == 'in_progress' || plan.status == 'accepted'))
+      .length;
+  final doneCount = plans
+      .where((plan) => plan.pendingQuoteId == null && plan.status == 'done')
+      .length;
+  return '$inProgressCount en cours · $doneCount '
+      '${pluralize(doneCount, 'terminé')}';
+}
 
 /// Liste des plans de traitement du patient (#4261).
 class PatientTreatmentPlansPage extends StatelessWidget {
@@ -35,7 +51,21 @@ class PatientTreatmentPlansBody extends StatelessWidget {
       // `app_router.dart`).
       appBar: AppBar(
         leading: backOrHomeLeading(context),
-        title: const Text('Mes plans de soins'),
+        title: BlocBuilder<PatientTreatmentPlansBloc,
+            PatientTreatmentPlansState>(
+          builder: (context, state) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Mes plans de soins'),
+              if (state is PatientTreatmentPlansLoaded)
+                Text(
+                  _treatmentPlansSubtitle(state.plans),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+            ],
+          ),
+        ),
       ),
       body: BlocBuilder<PatientTreatmentPlansBloc, PatientTreatmentPlansState>(
         builder: (context, state) {
