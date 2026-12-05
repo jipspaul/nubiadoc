@@ -14834,3 +14834,20 @@ re-vérifié en toute fin : `is_online:true`, `is_listed:true`, `service_radius_
 | **Aucune séance laissée ouverte par la ronde** | 2026-12-05T20:37Z | **OK** | `GET /v1/cabinet/consultations?limit=100` → **0 séance `in_progress`** : les 4 consultations ouvertes par R207 (file d'attente, B4 actes, call-next, consultation au fauteuil) ont toutes été **clôturées**, et la séance zombie de 12:41 héritée d'une ronde antérieure a été fermée au passage. `POST /v1/cabinet/waiting-room/call-next` (Dr Marin) rend **`200 {"called": false}`** : la file n'est plus bloquée. |
 | **Compte de démo infirmière restauré** | 2026-12-05T20:31Z | **OK** | L'audit des bascules avait laissé Camille Infirmière **hors ligne et déréférencée** et son rayon à 46 km. Remis en état : `is_online: true`, `is_listed: true`, `service_radius_m: 20000` — et vérifié depuis le compte patient (`GET /v1/search/nurses?online_only=true` la rend bien). |
 | **Reste à nettoyer pour R208 (pas touché : données d'un AUTRE praticien)** | 2026-12-05T20:37Z | **à suivre** | La salle d'attente garde **2 entrées de Dr Claire Lefèvre** héritées de rondes antérieures : une `in_consultation` depuis **00:03** et une `checked_in` depuis **07:32**. Même famille que #8899. Non touchées délibérément — ce sont les données d'un autre praticien, et les clôturer fausserait son historique. À traiter par une purge de seed plutôt que par le QA. |
+
+### R207 — preuve d'intégrité finale : relire, à la fin, tout ce que la ronde a écrit
+
+Dernier contrôle avant clôture — chaque objet créé pendant les 3 heures est relu et **porte bien
+l'état que chaque étape prétendait lui avoir donné** :
+
+| objet | créé à | état final relu à 20:38Z | cohérent ? |
+|---|---|---|---|
+| Ordonnance `10802297` (1 ligne Amoxicilline) | 18:23 | `status: "sent"` + `document_id` du PDF signé | ✅ créée → signée → commandée |
+| Commande `CMD-0840` | 18:23 | `status: "picked_up"`, `picked_up_at: 19:39:40` | ✅ reçue → préparée → prête → **retirée par scan** |
+| Devis `DEV-4306` (2 lignes) | 19:21 | `status: "signed"`, `47 800 c`, `signed_at: 19:21:16` | ✅ total = 42 000 + 5 800, signature horodatée |
+| Visite à domicile `18a38266` | 18:29 | `status: "done"`, `5 800 c`, `done_at: 18:30:12` | ✅ **prix facturé = prix estimé** |
+| Acte de consultation `b45cbaff` | 20:11 | `HBLD001` · dent 16 · `60 000 c`, séance clôturée | ✅ alerte anticoagulant acquittée puis acte enregistré |
+| Paiement `2a66511a` | 20:35 | `pending`, `47 800 c`, `method: card`, sur `DEV-4306` | ✅ rattaché au bon devis signé |
+
+Aucune donnée fantôme, aucun état incohérent entre ce que l'API a répondu sur le moment et ce qu'elle
+rend trois heures plus tard. **La persistance tient sur toute la chaîne métier.**
