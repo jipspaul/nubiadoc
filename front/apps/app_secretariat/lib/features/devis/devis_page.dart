@@ -154,6 +154,11 @@ class _DevisPageState extends State<DevisPage> {
       }
       return KeyEventResult.ignored;
     }
+    // Les raccourcis mono-touche ci-dessous (↑ ↓ ⏎ E) ne doivent pas
+    // s'appliquer pendant la saisie dans le champ de recherche — sinon un
+    // `E` tapé dans « Patient, n° de devis… » envoie le devis sélectionné
+    // au lieu d'être écrit (#8904).
+    if (_searchFocusNode.hasFocus) return KeyEventResult.ignored;
     if (quotes.isEmpty) return KeyEventResult.ignored;
     final currentIndex = _selectedQuoteId == null
         ? -1
