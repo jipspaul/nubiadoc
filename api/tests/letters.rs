@@ -783,15 +783,21 @@ async fn create_and_generate_report_placeholder_errors() {
         "{resp}"
     );
     let document_id: Uuid = serde_json::from_value(resp["document_id"].clone()).unwrap();
-    let doc_correspondent: Uuid =
-        sqlx::query("SELECT correspondent_id FROM document WHERE id = $1")
-            .bind(document_id)
-            .fetch_one(&db)
-            .await
-            .unwrap()
-            .try_get("correspondent_id")
-            .unwrap();
+    let doc_row = sqlx::query("SELECT correspondent_id, category FROM document WHERE id = $1")
+        .bind(document_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let doc_correspondent: Uuid = doc_row.try_get("correspondent_id").unwrap();
     assert_eq!(doc_correspondent, correspondent_id);
+    // #8952 : `courrier_confrere` (correspondance médicale entre praticiens)
+    // n'est plus classé `'courrier'` (administratif, lisible par le
+    // secrétariat) mais `'courrier_confrere'`, absente de
+    // `NON_CLINICAL_CATEGORIES` — masqué au secrétariat comme `cr`.
+    assert_eq!(
+        doc_row.try_get::<String, _>("category").unwrap(),
+        "courrier_confrere"
+    );
 
     cleanup(&db, &f).await;
 }

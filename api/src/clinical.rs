@@ -1256,14 +1256,20 @@ const VALID_CATEGORIES: &[&str] = &[
     "consentement",
     "courrier",
     "dmsm",
+    "courrier_confrere",
 ];
 
 // §14 — catégories administratives, accessibles sans relation de soin (secrétaire/admin).
 // Le reste (ordonnance, radio, cbct, photo, cr, consigne, passeport_implantaire,
-// consentement) est clinique et exige une relation de soin (praticien + appointment).
+// consentement, courrier_confrere) est clinique et exige une relation de soin
+// (praticien + appointment).
 //
 // `dmsm` (#7170) : déclaration réglementaire de dispositif médical sur mesure,
 // pas un jugement clinique — même statut administratif que `courrier`.
+//
+// `courrier_confrere` (#8952) : volontairement absente d'ici — contrairement
+// aux autres types de lettres, la correspondance médicale entre praticiens
+// est clinique et doit être masquée au secrétariat, comme `cr`.
 //
 // `pub(crate)` : réutilisée par `cabinet_document_download` (#4286) pour appliquer
 // la même garde §14 à la route de téléchargement, symétrique à
