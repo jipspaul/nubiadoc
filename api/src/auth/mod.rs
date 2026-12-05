@@ -497,8 +497,13 @@ pub(crate) enum AppError {
     /// fenêtre ouverte de 100 ans, rendant une borne de fin manifestement
     /// ignorée. Même doctrine que `UnsupportedPageParam`
     /// (#7223/#8816/#8822/#8830), appliquée ici à la famille fenêtre de
-    /// dates plutôt qu'à la pagination. Porte le nom du paramètre reçu.
-    UnsupportedDateWindowParam(&'static str),
+    /// dates plutôt qu'à la pagination. Porte le nom du paramètre reçu, puis
+    /// (comme `UnsupportedPageParam`) l'indication de rechange à donner à
+    /// l'appelant — les deux endpoints sœurs du domaine scheduling supportent
+    /// des vocabulaires de fenêtre de dates opposés (`date`/`from_date` ici,
+    /// `from`/`to` sur `GET /v1/cabinet/slots`, #8916), donc un message figé
+    /// sur l'un serait faux sur l'autre.
+    UnsupportedDateWindowParam(&'static str, &'static str),
 }
 
 impl IntoResponse for AppError {
@@ -587,15 +592,12 @@ impl IntoResponse for AppError {
                 Json(json!({"code": "consent_revoked"})),
             )
                 .into_response(),
-            AppError::UnsupportedDateWindowParam(param) => (
+            AppError::UnsupportedDateWindowParam(param, hint) => (
                 StatusCode::BAD_REQUEST,
                 Json(json!({
                     "code": "unsupported_date_window_param",
                     "message": format!(
-                        "Le paramètre `{param}` n'est pas supporté sur cet endpoint ; \
-                        utilisez `date` pour un jour précis, ou `from_date` pour filtrer à \
-                        partir d'une date (sans borne de fin — cet endpoint n'a pas de \
-                        paramètre de borne de fin)."
+                        "Le paramètre `{param}` n'est pas supporté sur cet endpoint ; {hint}"
                     ),
                 })),
             )
