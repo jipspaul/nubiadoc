@@ -835,6 +835,35 @@ void main() {
     });
 
     testWidgets(
+        '#8906 : un montant « Reste à charge » trop long pour la colonne '
+        'tient sur une seule ligne (ellipsé), jamais coupé en deux lignes',
+        (tester) async {
+      when(() => bloc.state).thenReturn(
+        DevisLoaded([
+          CabinetQuote(
+            id: 'DEV-4195',
+            quoteRef: 'DEV-4195',
+            cabinetId: 'c1',
+            patientId: 'p1',
+            patientName: 'Marc Dubois',
+            totalCents: 20000000000,
+            patientShareCents: 20000000000,
+            status: CabinetQuoteStatus.draft,
+            createdAt: DateTime(2026, 12, 4),
+          ),
+        ]),
+      );
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      final amount = tester.widget<Text>(
+        find.text(NubiaMoney.formatCents(20000000000)),
+      );
+      expect(amount.maxLines, 1);
+      expect(amount.overflow, TextOverflow.ellipsis);
+    });
+
+    testWidgets(
         'praticien absent du domaine (CabinetQuote) → sous-ligne omise '
         'proprement, jamais de « null » affiché', (tester) async {
       when(() => bloc.state).thenReturn(

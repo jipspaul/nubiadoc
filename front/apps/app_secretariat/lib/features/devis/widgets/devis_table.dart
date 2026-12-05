@@ -497,6 +497,8 @@ class DevisTableRow extends StatelessWidget {
               child: Text(
                 NubiaMoney.formatCents(quote.patientShareCents),
                 textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   fontFeatures: tabularFigures,
