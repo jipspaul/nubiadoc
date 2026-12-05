@@ -208,6 +208,16 @@ class _PatientJournalSectionState extends State<PatientJournalSection> {
 /// Barre `.jf` de filtres par type d'événement (#4972) : puces `.fc`, « Tout »
 /// sélectionné par défaut. Filtre la timeline en place, côté client — ne
 /// touche pas au chargement serveur.
+///
+/// #8949 — `Wrap` plutôt que `SingleChildScrollView(Axis.horizontal)` : sous
+/// ~900px de largeur disponible (poste 1280×800, cible de l'app, cf. colonnes
+/// latérales figées de `patient_fiche.dart`), les 6 puces ne tiennent pas sur
+/// une ligne. Le scroll horizontal laissait « Devis »/« Rendez-vous » peintes
+/// hors de la carte (donc invisibles), sans aucune affordance, et le glisser
+/// souris ne défilait pas (seuls molette/Maj+molette/clavier fonctionnaient).
+/// `Wrap` reporte les puces en trop sur une 2e ligne, toujours dans la carte,
+/// visibles et cliquables — même mécanique que `.jf{flex-wrap:wrap}` dans la
+/// maquette `Praticien Dossier patient v2.html`.
 class _JournalFilterBar extends StatelessWidget {
   const _JournalFilterBar({
     super.key,
@@ -220,25 +230,21 @@ class _JournalFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final filter in _JournalFilter.values) ...[
-            if (filter != _JournalFilter.values.first)
-              const SizedBox(width: 8),
-            NubiaChip(
-              key: ValueKey('patient_journal_filter_${filter.name}'),
-              label: filter.label,
-              icon: filter == _JournalFilter.all ? Icons.filter_list : null,
-              selected: filter == selected,
-              selectedBackground: NubiaColors.n900,
-              selectedForeground: NubiaColors.n0,
-              onTap: () => onSelected(filter),
-            ),
-          ],
-        ],
-      ),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final filter in _JournalFilter.values)
+          NubiaChip(
+            key: ValueKey('patient_journal_filter_${filter.name}'),
+            label: filter.label,
+            icon: filter == _JournalFilter.all ? Icons.filter_list : null,
+            selected: filter == selected,
+            selectedBackground: NubiaColors.n900,
+            selectedForeground: NubiaColors.n0,
+            onTap: () => onSelected(filter),
+          ),
+      ],
     );
   }
 }
