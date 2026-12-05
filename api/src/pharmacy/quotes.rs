@@ -726,10 +726,13 @@ pub async fn list_account_pharmacy_quotes(
     // Total indépendant de la pagination (même filtre RLS, sans la clause
     // de curseur) : permet d'afficher un compteur (« N devis à signer ») à
     // coût borné plutôt que de paginer l'historique entier côté client.
-    let total: i64 = sqlx::query_scalar("SELECT count(*) FROM pharmacy_quote")
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|_| AppError::Internal)?;
+    let total: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM pharmacy_quote WHERE ($1::text IS NULL OR status = $1)",
+    )
+    .bind(params.status.as_deref())
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?;
 
     tx.commit().await.map_err(|_| AppError::Internal)?;
 
