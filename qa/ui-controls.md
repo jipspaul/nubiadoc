@@ -16992,3 +16992,13 @@ Tous les codes HTTP ≥ 400 observés pendant les parcours, dépouillés un par 
 **Conclusion : 0 contrôle confirmé cassé, comme 0 contrôle confirmé mort.** Les 47 « cassés » du
 tableau sont des gardes légitimes, des refus RBAC bien rendus, des absences de donnée signalées en
 404, ou l'expiration de jeton du harnais.
+
+### R207 — seconds viewports : ce que les apps donnent hors de leur cible principale
+
+| app | 2ᵉ viewport testé | verdict |
+|---|---|---|
+| patient | **1280×800** (l'app est mobile-first) | **OK** — la mise en page s'étire pleine largeur, aucun chevauchement, aucun texte tronqué, barre d'onglets intacte. 17 contrôles, 16 OK, 1 no-op légitime (onglet courant), **0 erreur HTTP**. |
+| infirmière | **1280×800** | **OK** — même gabarit étiré, bascules et curseur de rayon utilisables, barre d'onglets à 3 entrées intacte. |
+| praticien | **1440×900** | **OK** — tableau de bord en 2 colonnes, « Tâches », 4 KPI, « Journée », « À traiter », « Prothèses du jour » avec son état vide ; aucun débordement. (Et c'est à 1440 que les 6 facettes du journal tiennent enfin — cf. #8949.) |
+| pharmacie | **1024×768** (tablette, cible déclarée) | **acceptable, noté sans issue** — la colonne « Action » du tableau des commandes est **rognée au bord droit** (« Marquer prê… », boutons à `924..1024`) et le rail de droite disparaît. **Mais la table défile horizontalement à la molette** : un simple geste trackpad ramène les boutons entiers (`881..1008`). Contrairement à #8949/#8950/#8951, l'information reste donc **atteignable au geste naturel** — c'est un rognage cosmétique, pas un contrôle perdu. À surveiller si la table gagne des colonnes. |
+| secrétariat | 1280×800 (cible) | parcouru en entier ; second viewport reporté à R208. |
