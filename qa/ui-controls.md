@@ -16153,3 +16153,61 @@ défilement sur les listes très longues à 390 px), pas un défaut produit.
 > (correctif #8770 **visiblement en place**). Les 2 de `patient /profile/consents` sont les
 > consentements **non révocables** (base légale « exécution du contrat de soins », *Arbitrage 1*).
 > « Authentification biométrique » (`/profile`) est grisée sur navigateur : légitime.
+
+### Ronde R204 — 2026-12-05T01:02Z
+
+| app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | désactivés | inatteignables | last_check |
+|---|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 390x844 | 10 | 9 | 8 | 0 | 0 | 0 | 1 | 2026-12-05T01:02Z |
+| infirmiere | `/notification-preferences` | 390x844 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| patient | `/appointments` | 390x844 | 12 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| patient | `/documents` | 390x844 | 22 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| patient | `/implant-passport` | 390x844 | 61 | 61 | 61 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| patient | `/mes-rdv` | 390x844 | 17 | 17 | 17 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| patient | `/notifications` | 390x844 | 21 | 21 | 21 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| patient | `/oubliettes` | 390x844 | 11 | 11 | 11 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| patient | `/prescriptions` | 390x844 | 59 | 59 | 49 | 0 | 1 | 0 | 9 | 2026-12-05T01:02Z |
+| patient | `/profile` | 390x844 | 21 | 20 | 17 | 1 | 0 | 1 | 1 | 2026-12-05T01:02Z |
+| patient | `/profile/notifications` | 390x844 | 15 | 15 | 12 | 0 | 0 | 3 | 0 | 2026-12-05T01:02Z |
+| pharmacie | `/devis` | 1280x800 | 19 | 19 | 17 | 0 | 0 | 0 | 2 | 2026-12-05T01:02Z |
+| pharmacie | `/messages` | 1280x800 | 12 | 12 | 10 | 0 | 0 | 0 | 2 | 2026-12-05T01:02Z |
+| pharmacie | `/notification-preferences` | 1280x800 | 9 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| pharmacie | `/stock` | 1280x800 | 17 | 17 | 15 | 0 | 0 | 0 | 2 | 2026-12-05T01:02Z |
+| praticien | `/act-categories` | 1280x800 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 2026-12-05T01:02Z |
+| praticien | `/consent-templates` | 1280x800 | 13 | 13 | 8 | 0 | 0 | 0 | 5 | 2026-12-05T01:02Z |
+| praticien | `/mes-conges` | 1280x800 | 21 | 21 | 20 | 0 | 0 | 0 | 1 | 2026-12-05T01:02Z |
+| praticien | `/notification-preferences` | 1280x800 | 14 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| praticien | `/opportunites` | 1280x800 | 32 | 32 | 29 | 1 | 1 | 0 | 1 | 2026-12-05T01:02Z |
+| praticien | `/ordonnances/new?patientId=` | 1280x800 | 31 | 31 | 31 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| praticien | `/questionnaire-templates` | 1280x800 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| praticien | `/stock-inventory` | 1280x800 | 23 | 23 | 22 | 0 | 0 | 0 | 1 | 2026-12-05T01:02Z |
+| praticien | `/team-messages` | 1280x800 | 26 | 26 | 24 | 0 | 0 | 1 | 1 | 2026-12-05T01:02Z |
+| secretariat | `/admin-secretariats` | 1280x800 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| secretariat | `/appointment-motifs` | 1280x800 | 22 | 22 | 21 | 0 | 0 | 0 | 1 | 2026-12-05T01:02Z |
+| secretariat | `/bookable-slots` | 1280x800 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 2026-12-05T01:02Z |
+| secretariat | `/cabinet-payouts` | 1280x800 | 26 | 26 | 25 | 0 | 0 | 1 | 0 | 2026-12-05T01:02Z |
+| secretariat | `/conformite` | 1280x800 | 6 | 6 | 5 | 0 | 1 | 0 | 0 | 2026-12-05T01:02Z |
+| secretariat | `/correspondents` | 1280x800 | 25 | 25 | 24 | 0 | 0 | 0 | 1 | 2026-12-05T01:02Z |
+| secretariat | `/devis` | 1280x800 | 41 | 41 | 40 | 0 | 1 | 0 | 0 | 2026-12-05T01:02Z |
+| secretariat | `/maintenance` | 1280x800 | 40 | 40 | 39 | 0 | 0 | 0 | 1 | 2026-12-05T01:02Z |
+| secretariat | `/reprise-donnees` | 1280x800 | 24 | 24 | 22 | 0 | 0 | 1 | 1 | 2026-12-05T01:02Z |
+| secretariat | `/team-messages` | 1280x800 | 28 | 28 | 25 | 0 | 0 | 1 | 2 | 2026-12-05T01:02Z |
+
+**Total ronde : 693 contrôles inventoriés, 691 activés, 644 OK, 2 morts, 5 cassés, 8 désactivés, 32 inatteignables.**
+
+Lecture des verdicts non-OK :
+- **patient `/profile`** — 1 « mort » = « Modifier la photo de profil » — **RÉFUTÉ, angle mort connu du harnais** (sélecteur de fichier natif, ni DOM ni réseau) ; déjà tranché aux rondes R191/R200, non rapporté.
+- **praticien `/opportunites`** — 1 cassé **RÉEL** → **#8905** (« Démarrer la consultation » sur le patient d'un confrère → 403 + navigation muette) ; 1 « mort » = `progressbar` (élément non interactif remonté par les Semantics).
+- **praticien `/act-categories`** — 1 cassé = **faux positif** (401 de session expirée). L'écran rend un état RBAC **digne** : « Accès réservé aux administrateurs · Rôle administrateur requis ».
+- **secretariat `/conformite`** — 1 cassé = **faux positif** : le 403 vient de la **sonde volontaire** `AuditLogAccessCubit..probe()` du tableau de bord (`dashboard_page.dart:87-88`), pas du contrôle cliqué.
+- **patient `/prescriptions`** — 1 cassé = **faux positif** (401 de session expirée en fin de run long).
+- **secretariat `/devis`** — 1 cassé **RÉEL** → **#8904 (P0)** : la frappe dans le champ de recherche déclenche `POST .../send`.
+- **patient `/profile/notifications`** — 3 désactivés **légitimes et prouvés** : « Confirmation et modification » (`Toujours activé`), « Rappel 48 h » et « Rappel 2 h » (`Bientôt disponible`) — `notification_prefs_page.dart:96-107`. Les 12 autres commandent une vraie porte (1 requête par bascule).
+
+> « Inatteignable » = contrôle présent dans l'arbre Semantics mais impossible à amener dans le viewport
+> après 12 molettes (listes virtualisées très longues : 1 018 documents, 279 devis, 1 036 devis cabinet).
+> Ce n'est pas un verdict d'échec — c'est une limite du harnais, consignée pour ne pas la compter comme OK.
+
+> **Couverture 5/5 apps** : patient (7 écrans), praticien (8), secrétariat (9), pharmacie (4), infirmière (2).
+> L'app infirmière n'expose que 2 routes authentifiées (`/` à 3 onglets et `/notification-preferences`) —
+> `front/apps/app_infirmiere/lib/router/app_router.dart` : `splash`, `login`, `home`, `notificationPreferences`.
