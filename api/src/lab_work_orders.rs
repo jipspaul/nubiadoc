@@ -143,20 +143,57 @@ pub struct ListLabWorkOrdersQuery {
     /// silencieusement ignorée — avant ce fix, le handler n'avait même pas
     /// d'extracteur `Query` et toute valeur passait inaperçue.
     pub status: Option<String>,
+    /// `limit` (défaut 200, max 500) et `offset` bornent le résultat (#8908 :
+    /// avant, l'endpoint renvoyait tous les bons du cabinet en tableau nu,
+    /// sans aucune borne). Même doctrine que
+    /// `cabinet_quotes::ListCabinetQuotesQuery` (#3521).
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#8908 : pagine
+    /// via `limit`/`offset`, pas `page` — jumeau de la garde posée sur
+    /// `cabinet_quotes`/`cabinet/appointments`, #8816/#8822/#8830).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#8908).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#8908).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#8908).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
 }
 
-/// `GET /v1/cabinet/lab-work-orders[?status=]` — liste les bons du cabinet,
-/// du plus récent au plus ancien.
+/// `GET /v1/cabinet/lab-work-orders[?status=][?limit=][?offset=]` — liste les
+/// bons du cabinet, du plus récent au plus ancien.
+///
+/// `?page`/`?per_page`/`?perPage`/`?pageSize` sont refusés explicitement
+/// (`400 unsupported_pagination_param`, #8908 : avant, ces cinq paramètres de
+/// pagination (`limit`/`page`/`offset` compris) étaient tous avalés en
+/// silence et l'endpoint rendait systématiquement la liste entière).
 pub async fn list_lab_work_orders(
     State(state): State<AppState>,
     claims: ProPractitionerClaims,
     Query(params): Query<ListLabWorkOrdersQuery>,
 ) -> Result<Json<Vec<LabWorkOrderDto>>, AppError> {
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
     if let Some(ref status) = params.status {
         if !STATUS_ORDER.contains(&status.as_str()) {
             return Err(AppError::ValidationError);
         }
     }
+    let limit: i64 = params.limit.unwrap_or(200).clamp(1, 500);
+    let offset: i64 = params.offset.unwrap_or(0).max(0);
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
@@ -187,11 +224,14 @@ pub async fn list_lab_work_orders(
              WHERE a.patient_id = lwo.patient_id AND a.cabinet_id = $1 \
                AND pr.user_id = $2 AND a.deleted_at IS NULL \
            ) \
-         ORDER BY lwo.sent_at DESC",
+         ORDER BY lwo.sent_at DESC \
+         LIMIT $4 OFFSET $5",
     )
     .bind(claims.cabinet_id)
     .bind(claims.sub)
     .bind(params.status.as_deref())
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
