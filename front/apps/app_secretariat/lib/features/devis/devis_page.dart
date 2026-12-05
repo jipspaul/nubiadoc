@@ -154,11 +154,23 @@ class _DevisPageState extends State<DevisPage> {
       }
       return KeyEventResult.ignored;
     }
-    // Les raccourcis mono-touche ci-dessous (↑ ↓ ⏎ E) ne doivent pas
-    // s'appliquer pendant la saisie dans le champ de recherche — sinon un
-    // `E` tapé dans « Patient, n° de devis… » envoie le devis sélectionné
-    // au lieu d'être écrit (#8904).
-    if (_searchFocusNode.hasFocus) return KeyEventResult.ignored;
+    // Échap rend le focus à la liste depuis la recherche (#8918) — seule
+    // sortie universelle attendue, avant #8918 il fallait `Tab`.
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        _searchFocusNode.hasFocus) {
+      _searchFocusNode.unfocus();
+      _focusNode.requestFocus();
+      return KeyEventResult.handled;
+    }
+    // `E` est le seul raccourci mono-touche qui entre en conflit avec la
+    // saisie dans le champ de recherche — sinon un `E` tapé dans « Patient,
+    // n° de devis… » envoie le devis sélectionné au lieu d'être écrit
+    // (#8904). ↑ ↓ ⏎ restent actifs pendant la recherche : ce sont des
+    // raccourcis de navigation, pas des caractères qu'on tape (#8918).
+    if (_searchFocusNode.hasFocus &&
+        event.logicalKey == LogicalKeyboardKey.keyE) {
+      return KeyEventResult.ignored;
+    }
     if (quotes.isEmpty) return KeyEventResult.ignored;
     final currentIndex = _selectedQuoteId == null
         ? -1
@@ -233,10 +245,12 @@ class _DevisPageState extends State<DevisPage> {
           BlocBuilder<DevisBloc, DevisState>(
             builder: (context, state) {
               final quotes = state is DevisLoaded ? state.quotes : null;
-              final visible =
-                  quotes == null ? const <CabinetQuote>[] : _visibleQuotes(quotes);
-              final onExport =
-                  visible.isEmpty ? null : () => _exportDevisCsv(context, visible);
+              final visible = quotes == null
+                  ? const <CabinetQuote>[]
+                  : _visibleQuotes(quotes);
+              final onExport = visible.isEmpty
+                  ? null
+                  : () => _exportDevisCsv(context, visible);
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: isCompact
@@ -281,9 +295,7 @@ class _DevisPageState extends State<DevisPage> {
                 SnackBar(
                   key: const Key('devis_list_send_error_snackbar'),
                   content: Text(
-                    state.message.isEmpty
-                        ? 'Envoi impossible.'
-                        : state.message,
+                    state.message.isEmpty ? 'Envoi impossible.' : state.message,
                   ),
                 ),
               );
@@ -684,8 +696,8 @@ class _DevisSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = Theme.of(context).extension<NubiaTokens>()!;
     return BlocProvider(
-      create: (_) => GetIt.instance<DevisBloc>()
-        ..add(DevisDetailLoadRequested(quoteId)),
+      create: (_) =>
+          GetIt.instance<DevisBloc>()..add(DevisDetailLoadRequested(quoteId)),
       child: Container(
         decoration: BoxDecoration(
           border: Border(left: BorderSide(color: tokens.borderSubtle)),
@@ -728,9 +740,9 @@ class _DevisSheet extends StatelessWidget {
             if (state is DevisDetailError) {
               return NubiaErrorWidget(
                 message: state.message,
-                onRetry: () => context
-                    .read<DevisBloc>()
-                    .add(DevisDetailLoadRequested(quoteId)),
+                onRetry: () => context.read<DevisBloc>().add(
+                      DevisDetailLoadRequested(quoteId),
+                    ),
               );
             }
             return const _DevisSheetSkeleton();
@@ -758,11 +770,7 @@ class _DevisSheetSkeleton extends StatelessWidget {
           SizedBox(height: 24),
           Row(
             children: [
-              NubiaSkeletonLoader(
-                height: 40,
-                width: 40,
-                borderRadius: 20,
-              ),
+              NubiaSkeletonLoader(height: 40, width: 40, borderRadius: 20),
               SizedBox(width: 12),
               Expanded(child: NubiaSkeletonLoader(height: 16, width: 120)),
             ],
