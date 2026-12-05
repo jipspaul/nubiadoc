@@ -103,7 +103,21 @@ void main() {
         matching: find.text(text),
       );
 
+  // #8950 — la barre d'onglets passe en icône seule sous `_tabsBreakpoint`
+  // (860px) ; la plupart des tests ci-dessous portent sur les libellés
+  // complets, donc on fixe une largeur desktop de référence (1280×900,
+  // cf. `design/mockups/v2/INDEX.md`) plutôt que de dépendre de la taille
+  // par défaut (800×600) de la surface de test, sous le seuil.
   Future<void> pumpFiche(WidgetTester tester) async {
+    // 880px : au-dessus de `_tabsBreakpoint` (860, onglets en libellé
+    // complet) mais sous les 900px où `PatientFiche` bascule son corps en
+    // deux colonnes (hors sujet ici, et non exempt de débordements propres
+    // à cette largeur sur ce jeu de données de test).
+    tester.view.physicalSize = const Size(880, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       MaterialApp(
         theme: NubiaTheme.light,
@@ -279,6 +293,11 @@ void main() {
       ]),
     );
 
+    tester.view.physicalSize = const Size(880, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final router = GoRouter(
       initialLocation: '/patients/pat-1',
       routes: [
@@ -338,5 +357,79 @@ void main() {
       find.byKey(const Key('patient_fiche_billing_placeholder')),
       findsOneWidget,
     );
+  });
+
+  group('#8950 — largeur réduite (iPad portrait, 768px)', () {
+    // Même convention que `consultation_clinique_layout_test.dart` : la
+    // largeur *disponible* pilote le `LayoutBuilder`, fixée via un
+    // `SizedBox` ancêtre plutôt que via la taille de la fenêtre de test.
+    Future<void> pumpFicheAtWidth(WidgetTester tester, double width) async {
+      tester.view.physicalSize = const Size(1280, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NubiaTheme.light,
+          home: Scaffold(
+            body: SizedBox(
+              width: width,
+              height: 1024,
+              child: PatientFiche(patient: _patient),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'les 5 onglets passent en icône seule et restent tous atteignables, '
+        'sans défilement', (tester) async {
+      await pumpFicheAtWidth(tester, 768);
+
+      // Sous le seuil de 860px, les libellés ne sont plus rendus en texte
+      // visible (ils ne sont plus la cause du débordement) : l'accessible
+      // name reste porté par le `Tooltip`/`Semantics` de `_FicheTab`.
+      expect(tabLabel('Questionnaire médical'), findsNothing);
+      expect(tabLabel('Facturation'), findsNothing);
+
+      for (final key in const [
+        'patient_fiche_tab_journal',
+        'patient_fiche_tab_treatment_plans',
+        'patient_fiche_tab_documents',
+        'patient_fiche_tab_questionnaire',
+        'patient_fiche_tab_billing',
+      ]) {
+        final finder = find.byKey(Key(key));
+        expect(finder, findsOneWidget, reason: key);
+        // Atteignable à la souris : entièrement dans le viewport, pas
+        // besoin de `ensureVisible`/défilement pour l'obtenir.
+        final rect = tester.getRect(finder);
+        expect(rect.right, lessThanOrEqualTo(768), reason: key);
+      }
+
+      await tester.tap(find.byKey(const Key('patient_fiche_tab_billing')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('patient_fiche_billing_placeholder')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('le libellé reste accessible via le Tooltip en icône seule',
+        (tester) async {
+      await pumpFicheAtWidth(tester, 768);
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('patient_fiche_tab_billing')),
+          matching: find.byTooltip('Facturation'),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }

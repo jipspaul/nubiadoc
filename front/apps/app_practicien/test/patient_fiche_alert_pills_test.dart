@@ -155,6 +155,13 @@ void main() {
       MedicalAlert(kind: 'allergie', label: 'Pénicilline'),
     ]);
 
+    // #8950 — au-dessus de `_tabsBreakpoint` (860) pour garder les onglets
+    // en libellé complet, tapé ici par texte.
+    tester.view.physicalSize = const Size(880, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       MaterialApp(
           theme: NubiaTheme.light, home: PatientFiche(patient: _patient)),

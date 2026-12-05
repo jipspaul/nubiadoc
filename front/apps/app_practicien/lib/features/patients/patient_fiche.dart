@@ -29,6 +29,18 @@ import 'patient_journal_section.dart';
 /// `stock_page.dart`/`devis_page.dart` via `_compactAppBarBreakpoint`.
 const _headerActionsBreakpoint = 680.0;
 
+/// #8950 — largeur sous laquelle les 5 onglets libellés (`Journal · Plans de
+/// traitement · Documents · Questionnaire médical · Facturation`, ~842px
+/// cumulés d'après la QA) ne tiennent plus dans la largeur disponible pour la
+/// barre d'onglets. En dessous, `isScrollable: true` les fait déborder hors
+/// champ : aucun geste souris (molette, glisser) ne les ramène sur Flutter
+/// web, seuls le clavier et le tactile y donnent accès. Même patron que
+/// `_headerActionsBreakpoint` ci-dessus : plutôt que de déborder, les onglets
+/// passent en icône seule (libellé conservé via `Tooltip`/`Semantics`) et la
+/// barre cesse d'être défilante, pour que les 5 onglets restent tous
+/// atteignables à la souris quel que soit le viewport.
+const _tabsBreakpoint = 860.0;
+
 class PatientFiche extends StatelessWidget {
   final CabinetPatient patient;
 
@@ -495,43 +507,54 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                     ],
                   ),
                 ),
-                TabBar(
-                  key: const Key('patient_fiche_tabs'),
-                  controller: _tabController,
-                  isScrollable: true,
-                  labelColor: NubiaColors.n900,
-                  unselectedLabelColor: cs.onSurfaceVariant,
-                  labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-                  indicatorColor: NubiaColors.n900,
-                  tabs: [
-                    _FicheTab(
-                      key: const Key('patient_fiche_tab_journal'),
-                      icon: Icons.timeline,
-                      label: 'Journal',
-                    ),
-                    _FicheTab(
-                      key: const Key('patient_fiche_tab_treatment_plans'),
-                      icon: Icons.assignment,
-                      label: 'Plans de traitement',
-                      badgeCount: _treatmentPlans.length,
-                    ),
-                    _FicheTab(
-                      key: const Key('patient_fiche_tab_documents'),
-                      icon: Icons.folder,
-                      label: 'Documents',
-                      badgeCount: _documentsTotal,
-                    ),
-                    _FicheTab(
-                      key: const Key('patient_fiche_tab_questionnaire'),
-                      icon: Icons.assignment_ind,
-                      label: 'Questionnaire médical',
-                    ),
-                    _FicheTab(
-                      key: const Key('patient_fiche_tab_billing'),
-                      icon: Icons.payments,
-                      label: 'Facturation',
-                    ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isCompact =
+                        constraints.maxWidth < _tabsBreakpoint;
+                    return TabBar(
+                      key: const Key('patient_fiche_tabs'),
+                      controller: _tabController,
+                      isScrollable: !isCompact,
+                      labelColor: NubiaColors.n900,
+                      unselectedLabelColor: cs.onSurfaceVariant,
+                      labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+                      indicatorColor: NubiaColors.n900,
+                      tabs: [
+                        _FicheTab(
+                          key: const Key('patient_fiche_tab_journal'),
+                          icon: Icons.timeline,
+                          label: 'Journal',
+                          isCompact: isCompact,
+                        ),
+                        _FicheTab(
+                          key: const Key('patient_fiche_tab_treatment_plans'),
+                          icon: Icons.assignment,
+                          label: 'Plans de traitement',
+                          badgeCount: _treatmentPlans.length,
+                          isCompact: isCompact,
+                        ),
+                        _FicheTab(
+                          key: const Key('patient_fiche_tab_documents'),
+                          icon: Icons.folder,
+                          label: 'Documents',
+                          badgeCount: _documentsTotal,
+                          isCompact: isCompact,
+                        ),
+                        _FicheTab(
+                          key: const Key('patient_fiche_tab_questionnaire'),
+                          icon: Icons.assignment_ind,
+                          label: 'Questionnaire médical',
+                          isCompact: isCompact,
+                        ),
+                        _FicheTab(
+                          key: const Key('patient_fiche_tab_billing'),
+                          icon: Icons.payments,
+                          label: 'Facturation',
+                          isCompact: isCompact,
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -720,19 +743,39 @@ class _FicheTab extends Tab {
     required IconData icon,
     required String label,
     int? badgeCount,
+    bool isCompact = false,
   }) : super(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18),
-              const SizedBox(width: 6),
-              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-              if (badgeCount != null && badgeCount > 0) ...[
-                const SizedBox(width: 6),
-                NubiaBadge.count(count: badgeCount),
-              ],
-            ],
-          ),
+          child: isCompact
+              ? Semantics(
+                  label: label,
+                  excludeSemantics: true,
+                  child: Tooltip(
+                    message: label,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 18),
+                        if (badgeCount != null && badgeCount > 0) ...[
+                          const SizedBox(width: 6),
+                          NubiaBadge.count(count: badgeCount),
+                        ],
+                      ],
+                    ),
+                  ),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 18),
+                    const SizedBox(width: 6),
+                    Flexible(
+                        child: Text(label, overflow: TextOverflow.ellipsis)),
+                    if (badgeCount != null && badgeCount > 0) ...[
+                      const SizedBox(width: 6),
+                      NubiaBadge.count(count: badgeCount),
+                    ],
+                  ],
+                ),
         );
 }
 
