@@ -14882,3 +14882,9 @@ Le filtre d'octet NUL réel, lui, est testé ailleurs — cf. `reject_nul_byte` 
 | scénario | last_check ISO | last_status | brief |
 |---|---|---|---|
 | **`/v1/cabinet/appointment-motifs`** | 2026-12-05T20:41Z | **OK** | **Lecture** : praticien **et** secrétariat lisent la liste (`200`, 1 motif de démo avec son `default_duration_minutes`). **Écriture** : `POST` → **403 pour les deux** — comme `/cabinet/invite-links`, `/cabinet/settings/*` et `/cabinet/audit-log`, la configuration du cabinet est réservée aux rôles admin/manager. RBAC cohérent sur toute la famille « réglages ». *(Les validations de ce endpoint — libellé vide, durée négative — n'ont donc pas pu être éprouvées faute de compte admin ; à faire en R208 si un tel compte est ajouté au seed.)* |
+
+### R207 — écran « Créneaux disponibles » du secrétariat (`/bookable-slots`)
+
+| scénario | last_check ISO | last_status | brief |
+|---|---|---|---|
+| **`/bookable-slots`** | 2026-12-05T20:41Z | **OK** | L'écran rend « **Créneaux disponibles** » : sélecteur « Praticien » (« Tous les praticiens »), filtre « Toutes les dates », compteur « **199 créneau(x)** », groupement **par praticien puis par jour** (« Dr Claire Lefèvre · 92 » / « lundi 7 décembre »), une carte par créneau avec plage horaire, praticien et **pastille d'état** (`Disponible` / `Indisponible`), et un FAB « **Créer un créneau** ». Il s'alimente sur `GET /v1/cabinet/slots`, dont les filtres `from`/`to` ont été vérifiés cette ronde (#8916 tenu). Les créneaux ouverts par R207 pour les scénarios de réservation y apparaissent bien. |
