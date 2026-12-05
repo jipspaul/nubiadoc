@@ -1372,14 +1372,14 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('ventilation_legend_amo')),
-          matching: find.text(NubiaMoney.formatCents(-16566)),
+          matching: find.text(formatQuoteCents(-16566)),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: find.byKey(const Key('ventilation_legend_amc')),
-          matching: find.text(NubiaMoney.formatCents(-12176)),
+          matching: find.text(formatQuoteCents(-12176)),
         ),
         findsOneWidget,
       );
@@ -1388,7 +1388,7 @@ void main() {
         tester
             .widget<Text>(find.byKey(const Key('ventilation_rac_value')))
             .data,
-        NubiaMoney.formatCents(14850),
+        formatQuoteCents(14850),
       );
     });
 
