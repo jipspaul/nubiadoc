@@ -16606,3 +16606,32 @@ Lecture des verdicts non-OK :
 | **Flux infirmière piloté depuis l'UI** | onglet « Offres » rend la carte « Marc D. · 45,00 € · Prise de sang · Lyon 69003 · QA R206 UI infirmiere » ; « **Accepter** » → `POST /v1/nurse/visits/:id/accept` ; l'écran bascule sur « Ma visite » avec l'action suivante « **Je pars** ». Vue patient simultanée : `status: accepted`, `nurse_display_name: "Camille Infirmière"`. |
 | **Injection SQL dans un filtre** | `GET /v1/cabinet/patients?q=' OR 1=1--` → **200 avec 0 résultat** (et non la table entière). |
 | **JWT falsifié / en-tête malformé / mauvais `kind`** | 401 / 401 / 403. |
+
+### R206 — addenda de clôture
+
+**Deux vérifications menées jusqu'au bout après la rédaction des tableaux ci-dessus :**
+
+- **pharmacie `/devis` — bouton « Voir » jugé MORT par le harnais : FAUX.** Le rect annoncé (`y=782`)
+  tombe **sous le pied de tableau collant** (« 282 devis affichés sur 282 · Taux d'acceptation : 79 % ·
+  Delai moyen de reponse : 0,8 j ») — capture de la zone a l'appui, rien n'y est peint. Apres defilement
+  de la liste, les boutons « Voir » sont **bien visibles et peints** sur les lignes au statut *Refuse*
+  (DEV-P-0294, DEV-P-0291). Le harnais avait verrouille la premiere entree de l'inventaire, hors bande
+  cliquable. Application directe de la lecon de la ronde. *(Facettes de cet ecran recoupees avec l'API :
+  `Tous 282 = Brouillons 15 + Envoyes 14 + Acceptes 200 + Refuses/expires 53` — **exact**, et le devis X9
+  de la ronde, DEV-P-0314 « Accepte · 25,00 € », y figure.)*
+
+- **praticien `/consultation?id=<seance>` — « consultation au fauteuil », mecanique partiellement prouvee.**
+  Layout **2 colonnes** conforme a la maquette (schema dentaire `x=251 w=577` · panneau d'actes
+  `x=828 w=452`), 64 controles : les 32 dents FDI individuellement cliquables, « Touchez une dent pour
+  l'associer a l'acte », catalogue d'actes (HBLD001 / HBLD724 / HBLD055), recherche « Code CCAM ou
+  libelle » (la frappe « HBJD001 » rend « **Obturation d'une dent, une face (composite) / HBJD001** »),
+  « ⌘K Favoris » + « Epingler en favori », « Note de seance », « Modele », « CR operatoire »,
+  « Rattacher un sachet sterilise », « Terminer la seance ».
+  **Prouve** : selection de la dent 26, puis clic sur un acte du catalogue → **la boite de dialogue
+  d'ajout s'ouvre** (« Avulsion d'une dent permanente sur arcade · HBLD724 · Numero de dent · Montant ·
+  **Alerte** · Annuler · **Ajouter** »). **Non termine** : le clic final sur « Ajouter » n'a pas pu etre
+  mene au bout dans le temps de la ronde (instabilite du harnais sur deux relances) — `GET
+  /v1/cabinet/consultations/:id/acts` est reste a `{"data":[]}`. **Aucun finding n'est depose sur ce
+  point** : rien ne prouve un defaut, la chaine observee est celle que la maquette prescrit. **A finir
+  en priorite a la prochaine ronde** : remplir dent + montant, cliquer « Ajouter », et verifier que
+  l'encart « Actes de la seance » se remplit ET que l'acte apparait dans `/acts`.
