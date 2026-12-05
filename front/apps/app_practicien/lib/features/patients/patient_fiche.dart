@@ -496,10 +496,22 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                     patientId: patient.id,
                     showClinical: state.showClinical,
                   );
+                  // #8938, maquette design-v2 colonne c1 — Administratif
+                  // (contact + solde), Étiquettes et Suivi orthodontique
+                  // n'avaient jamais de point de montage sur cet onglet.
+                  final administrative =
+                      _PatientAdministrativeCard(patient: patient);
+                  final tags = PatientTagsSection(patientId: patient.id);
+                  final orthodontics =
+                      PatientOrthodonticsSection(patientId: patient.id);
                   final currentPlan = PatientCurrentPlanSection(
                     key: const Key('patient_fiche_current_plan_section'),
                     patientId: patient.id,
                   );
+                  // #8938, maquette design-v2 colonne c3 — aperçu des
+                  // documents les plus récents, sous « Plan en cours ».
+                  final recentDocuments =
+                      _RecentDocumentsCard(documents: _documents);
                   if (constraints.maxWidth < 900) {
                     return SingleChildScrollView(
                       padding: const EdgeInsets.all(16),
@@ -509,9 +521,17 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                           clinicalAlerts,
                           if (state.showClinical && _medicalAlerts.isNotEmpty)
                             const SizedBox(height: 16),
+                          administrative,
+                          const SizedBox(height: 16),
+                          tags,
+                          const SizedBox(height: 16),
+                          orthodontics,
+                          const SizedBox(height: 16),
                           journal,
                           const SizedBox(height: 16),
                           currentPlan,
+                          const SizedBox(height: 16),
+                          recentDocuments,
                         ],
                       ),
                     );
@@ -519,9 +539,10 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
+                      SizedBox(
+                        width: 296,
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -529,16 +550,33 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                               if (state.showClinical &&
                                   _medicalAlerts.isNotEmpty)
                                 const SizedBox(height: 16),
-                              journal,
+                              administrative,
+                              const SizedBox(height: 16),
+                              tags,
+                              const SizedBox(height: 16),
+                              orthodontics,
                             ],
                           ),
+                        ),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(16),
+                          child: journal,
                         ),
                       ),
                       SizedBox(
                         width: 320,
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
-                          child: currentPlan,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              currentPlan,
+                              const SizedBox(height: 16),
+                              recentDocuments,
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -886,6 +924,91 @@ class ClinicalSection extends StatelessWidget {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Administratif (#8938, maquette design-v2 colonne c1) : contact et solde
+/// dû, déjà servis par `GET /v1/cabinet/patients` (`CabinetPatient`) mais
+/// jamais affichés sur la fiche — seule la liste (`patients_page.dart`) les
+/// montrait. Champs omis silencieusement quand absents, même convention que
+/// [_patientSubtitle].
+class _PatientAdministrativeCard extends StatelessWidget {
+  const _PatientAdministrativeCard({required this.patient});
+
+  final CabinetPatient patient;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final fields = <(String label, String value, String fieldKey, Color?)>[
+      if (patient.phone != null)
+        ('Téléphone', patient.phone!, 'patient_fiche_admin_phone', null),
+      if (patient.email != null)
+        ('Email', patient.email!, 'patient_fiche_admin_email', null),
+      if (patient.mutuelleAmc != null)
+        ('Mutuelle', patient.mutuelleAmc!, 'patient_fiche_admin_mutuelle', null),
+      if (patient.balanceDueCents != null)
+        (
+          'Solde dû',
+          NubiaMoney.formatCents(patient.balanceDueCents!),
+          'patient_fiche_admin_balance',
+          patient.balanceDueCents! > 0 ? cs.error : null,
+        ),
+    ];
+
+    return NubiaCard(
+      key: const Key('patient_fiche_administrative_section'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.contact_page_outlined, size: 20, color: cs.primary),
+              const SizedBox(width: 8),
+              Text('Administratif', style: textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (fields.isEmpty)
+            Text(
+              'Aucune information administrative.',
+              key: const Key('patient_fiche_admin_empty'),
+              style:
+                  textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+            )
+          else
+            Column(
+              key: const Key('patient_fiche_admin_fields'),
+              children: [
+                for (final (label, value, fieldKey, color) in fields)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      key: Key(fieldKey),
+                      children: [
+                        Text(
+                          label,
+                          style: textTheme.bodyMedium
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                        const Spacer(),
+                        Text(
+                          value,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: color,
+                            fontWeight:
+                                color != null ? FontWeight.w600 : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
     );
@@ -1615,6 +1738,120 @@ class _DocumentCategoryPicker extends StatelessWidget {
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Icône par type MIME — même mapping que
+/// `_PatientDocumentsSectionState._iconFor`, dupliqué ici pour cet aperçu
+/// plutôt que partagé : l'un est une méthode d'état, l'autre un simple
+/// affichage statique sans chargement propre.
+IconData _recentDocumentIcon(String mimeType) {
+  if (mimeType.startsWith('image/')) return Icons.image_outlined;
+  if (mimeType == 'application/pdf') return Icons.picture_as_pdf_outlined;
+  return Icons.insert_drive_file_outlined;
+}
+
+/// Taille lisible — même formule que
+/// `_PatientDocumentsSectionState._formatSize`.
+String _formatRecentDocumentSize(int bytes) {
+  if (bytes < 1024) return '$bytes o';
+  final kb = bytes / 1024;
+  if (kb < 1024) return '${kb.toStringAsFixed(0)} Ko';
+  return '${(kb / 1024).toStringAsFixed(1)} Mo';
+}
+
+/// « Documents récents » (#8938, maquette design-v2 colonne c3) : aperçu des
+/// 4 derniers documents du dossier, sous « Plan en cours ». L'onglet
+/// « Documents » (`PatientDocumentsSection`) reste la liste complète avec
+/// filtre et upload — cet encart n'en est qu'un résumé passif, non cliquable
+/// (même limite de lecture côté cabinet que relevée sur l'onglet, #4286).
+class _RecentDocumentsCard extends StatelessWidget {
+  const _RecentDocumentsCard({required this.documents});
+
+  final List<PatientDocument> documents;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final recent = documents.take(4).toList();
+
+    return NubiaCard(
+      key: const Key('patient_fiche_recent_documents_section'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.folder_outlined, size: 20, color: cs.primary),
+              const SizedBox(width: 8),
+              Text('Documents récents', style: textTheme.titleMedium),
+              if (documents.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                NubiaBadge.count(count: documents.length),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (recent.isEmpty)
+            Text(
+              'Aucun document.',
+              key: const Key('patient_fiche_recent_documents_empty'),
+              style:
+                  textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+            )
+          else
+            Column(
+              key: const Key('patient_fiche_recent_documents_list'),
+              children: [
+                for (final doc in recent)
+                  Padding(
+                    key: Key('patient_fiche_recent_document_${doc.id}'),
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _recentDocumentIcon(doc.mimeType),
+                          size: 20,
+                          color: cs.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                doc.filename,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodyMedium,
+                              ),
+                              Text(
+                                '${doc.category} · '
+                                '${_formatRecentDocumentSize(doc.sizeBytes)} · '
+                                '${_formatDate(doc.createdAt)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall
+                                    ?.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.lock_outline,
+                          size: 16,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
     );

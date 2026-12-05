@@ -26,6 +26,8 @@ class _MockListTreatmentPlans extends Mock
 class _MockListOrthodonticTreatments extends Mock
     implements ListOrthodonticTreatmentsUseCase {}
 
+class _MockListPatientTags extends Mock implements ListPatientTagsUseCase {}
+
 final _patient = CabinetPatient(
   id: 'pat-1',
   cabinetId: 'cab-1',
@@ -77,6 +79,13 @@ void main() {
         .thenAnswer((_) async => const Right([]));
     GetIt.instance.registerFactory<ListOrthodonticTreatmentsUseCase>(
       () => listOrthodonticTreatments,
+    );
+
+    final listPatientTags = _MockListPatientTags();
+    when(() => listPatientTags(any()))
+        .thenAnswer((_) async => const Right([]));
+    GetIt.instance.registerFactory<ListPatientTagsUseCase>(
+      () => listPatientTags,
     );
 
     filePicker = _MockFilePickerService();
