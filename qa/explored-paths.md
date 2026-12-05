@@ -14819,3 +14819,10 @@ re-vérifié en toute fin : `is_online:true`, `is_listed:true`, `service_radius_
 | scénario | last_check ISO | last_status | brief |
 |---|---|---|---|
 | **Filtres `?status=` sur stérilisation et conformité** | 2026-12-05T20:32Z | **OK (correctifs tenus)** | `GET /v1/cabinet/sterilization-cycles?status=conforme` → **51 lignes, toutes `conforme`** ; `?status=non_conforme` → **15, toutes `non_conforme`** ; `?status=zzz` → **422**. `GET /v1/cabinet/compliance-items?status=pending` → **21, toutes `pending`** ; `?status=done` → **100, toutes `done`** ; `?status=zzz` → **422**. Les listes sont **homogènes** : le filtre filtre vraiment, il n'est plus avalé (#8920, #8930). Idem côté pharmacie : `/pharmacy/orders`, `/pharmacy/quotes`, `/pharmacy/stock-requests` et `/cabinet/stock-requests` rendent **422** sur une valeur hors énum, et `/cabinet/quotes` rend **400 `invalid_status_filter`** avec la liste des valeurs acceptées. |
+
+### R207 — 8ᵉ finding, trouvé dans les toutes dernières minutes
+
+| scénario | last_check ISO | last_status | brief |
+|---|---|---|---|
+| **Catalogue d'actes `GET /v1/acts`** | 2026-12-05T20:35Z | **bug → #8956 (P2)** | `?q=implant`, `?q=IMPLANT`, `?q=implânt`, `?q=zzzz_introuvable` et l'appel nu rendent **les mêmes 5 actes** — et « **Pose d'implant** », le seul qui corresponde, n'est pas isolé. `?limit=2` avalé, `?zzz=1` avalé. Seul `?specialty_id=` est déclaré et fonctionne (1 résultat). Cause : `ListActsQuery` (`marketplace.rs:64-66`) ne déclare que `specialty_id`, pas de `deny_unknown_fields`, et le SQL (`:88-96`) n'a **ni clause de recherche ni `LIMIT`**. Contre-épreuve dans la même API : `/v1/ccam/acts?q=detartrage` **filtre correctement** (2 actes de détartrage) — le modèle à recopier est à deux fichiers de là. |
+| **Annuaire : filtres combinés** | 2026-12-05T20:34Z | **OK** | `?city=Lyon&sector=1` → 1 praticien, **secteur « 1 » confirmé ligne à ligne** ; `?city=Lyon&teleconsult=true` → 1, `teleconsult: true` ; `?city=Paris&pmr=true` → **0 résultat, réponse honnête** (pas de repli sur la liste entière). La combinaison de deux filtres est bien appliquée. |
