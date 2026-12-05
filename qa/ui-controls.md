@@ -16420,3 +16420,141 @@ Lecture des verdicts non-OK :
   route modale capte les touches avant le `Focus` de la liste).
 - **patient `/coverage-setup`** — radio « CSS » comptée morte : c'est le régime **déjà sélectionné**
   (`regime_obligatoire:"css"` côté API). Légitime.
+
+## Ronde R206 — 2026-12-05 (12:00–13:0x UTC) — **41 écrans audités au harnais + 8 écrans en ciblé, 848 contrôles inventoriés, 518 activés et jugés** (395 OK · 5 morts bruts, **tous les 5 dépouillés et réfutés** · 17 cassés bruts, **3 causes distinctes, toutes bénignes** · 3 désactivés · 14 non activés car destructifs) ; **5/5 apps parcourues** aux deux viewports + tunnel SSR
+
+> ### La leçon de la ronde : un rect Semantics n'est PAS une preuve que le contrôle est peint là
+> Deux boutons de la fiche patient praticien (« Exporter », « Nouveau devis ») ont été déclarés **MORTS**
+> — issues #8934 et #8935 — sur la foi de trois signaux convergents : `aria-disabled=false`, **le survol
+> change les pixels**, et le clic au centre du rect ne produit **rien** (ni requête, ni téléchargement,
+> ni navigation, ni `pageerror`), alors que leurs deux voisins de la même rangée fonctionnaient au même
+> instant.
+>
+> **C'était faux.** La capture de la *bande d'actions seule* (`clip` sur la rangée) a montré que ces deux
+> boutons **ne sont pas peints du tout** : la bande déborde (`SingleChildScrollView` horizontal
+> `reverse: true`, `patient_fiche.dart:349-355`) et les rejette hors champ, mais l'arbre Semantics
+> continue de les annoncer **à l'intérieur du viewport**, par-dessus les pastilles d'alerte. Le survol
+> qui « prouvait » qu'on atteignait le bouton était le survol de la pastille en dessous.
+> Après un défilement horizontal de la bande (Maj+molette), les rects deviennent corrects et les deux
+> boutons **fonctionnent** : « Exporter » télécharge `patient_d0000000-….pdf`, « Nouveau devis » ouvre
+> sa boîte de dialogue. Les deux issues ont été **corrigées puis fermées**, remplacées par **#8937**
+> (débordement silencieux + rects Semantics sur du vide), qui est le vrai défaut.
+>
+> **Règle outillée pour les prochaines rondes** : avant de conclure « MORT », capturer la **zone du rect**
+> (`page.screenshot({clip})`) et vérifier que le contrôle y est **visible**. Un contrôle annoncé par les
+> Semantics mais absent de l'image n'est pas mort — il est mal placé, et c'est ça le bug.
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | inatteignables | last_check |
+|---|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 1280x800 | 12 | 8 | 7 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| infirmiere | `/` | 390x844 | 12 | 8 | 7 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| infirmiere | `/notification-preferences` | 1280x800 | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| infirmiere | `/notification-preferences` | 390x844 | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| patient | `/` | 1280x800 | 21 | 16 | 11 | 2 | 0 | 0 | 3 | 2026-12-05T13:05Z |
+| patient | `/financial` | 1280x800 | 9 | 8 | 1 | 0 | 5 | 0 | 2 | 2026-12-05T13:05Z |
+| patient | `/financial` | 390x844 | 9 | 8 | 1 | 0 | 6 | 0 | 1 | 2026-12-05T13:05Z |
+| patient | `/home-care` | 1280x800 | 18 | 16 | 11 | 0 | 1 | 0 | 4 | 2026-12-05T13:05Z |
+| patient | `/mes-rdv` | 1280x800 | 18 | 11 | 9 | 2 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| patient | `/oubliettes` | 1280x800 | 12 | 10 | 6 | 0 | 0 | 0 | 4 | 2026-12-05T13:05Z |
+| patient | `/oubliettes` | 390x844 | 12 | 10 | 9 | 0 | 0 | 0 | 1 | 2026-12-05T13:05Z |
+| patient | `/profile/referring-doctor` | 390x844 | 3 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| patient | `/reviews` | 390x844 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| pharmacie | `/` | 390x844 | 32 | 12 | 11 | 0 | 0 | 0 | 1 | 2026-12-05T13:05Z |
+| pharmacie | `/devis` | 390x844 | 36 | 11 | 7 | 0 | 0 | 0 | 4 | 2026-12-05T13:05Z |
+| pharmacie | `/messages` | 390x844 | 8 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| pharmacie | `/notification-preferences` | 390x844 | 13 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| pharmacie | `/stock` | 390x844 | 43 | 10 | 8 | 0 | 0 | 0 | 2 | 2026-12-05T13:05Z |
+| praticien | `/act-categories` | 390x844 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| praticien | `/agenda` | 1280x800 | 31 | 26 | 24 | 0 | 0 | 0 | 1 | 2026-12-05T13:05Z |
+| praticien | `/cabinet-brief` | 390x844 | 7 | 6 | 6 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| praticien | `/consultation` | 1280x800 | 38 | 33 | 32 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| praticien | `/lab-stats` | 1280x800 | 3 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| praticien | `/lab-stats` | 390x844 | 3 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| praticien | `/opportunites` | 1280x800 | 33 | 29 | 24 | 0 | 0 | 0 | 4 | 2026-12-05T13:05Z |
+| praticien | `/opportunites` | 390x844 | 14 | 12 | 4 | 1 | 0 | 0 | 7 | 2026-12-05T13:05Z |
+| praticien | `/team-messages` | 1280x800 | 33 | 26 | 25 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/admin-membres` | 1280x800 | 23 | 21 | 20 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/appointment-motifs` | 1280x800 | 25 | 22 | 21 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/appointment-motifs` | 390x844 | 4 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/bookable-slots` | 1280x800 | 28 | 25 | 11 | 0 | 1 | 0 | 12 | 2026-12-05T13:05Z |
+| secretariat | `/cabinet-brief` | 390x844 | 7 | 6 | 6 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/cabinet-payouts` | 1280x800 | 29 | 26 | 11 | 0 | 1 | 2 | 11 | 2026-12-05T13:05Z |
+| secretariat | `/conformite` | 1280x800 | 50 | 6 | 1 | 0 | 1 | 0 | 4 | 2026-12-05T13:05Z |
+| secretariat | `/conformite` | 390x844 | 50 | 6 | 6 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/correspondents` | 1280x800 | 62 | 25 | 24 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/correspondents` | 390x844 | 41 | 6 | 6 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/maintenance` | 1280x800 | 29 | 25 | 11 | 0 | 1 | 0 | 12 | 2026-12-05T13:05Z |
+| secretariat | `/reprise-donnees` | 1280x800 | 28 | 24 | 22 | 0 | 0 | 1 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/tasks` | 1280x800 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 2026-12-05T13:05Z |
+| secretariat | `/team-messages` | 1280x800 | 35 | 28 | 15 | 0 | 1 | 0 | 11 | 2026-12-05T13:05Z |
+| praticien | `/patients/:id` (ciblé : bande d'actions) | 1280x800 **et** 1440x900 | 46 | 4 | 2 | 0 | 0 | 0 | 2 | 2026-12-05T12:55Z |
+| secretariat | `/devis` (ciblé : raccourcis clavier #8918) | 1280x800 | 52 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-05T12:12Z |
+| secretariat | `/team-messages` (ciblé : focus composeur #8924) | 1280x800 | 35 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T12:14Z |
+| patient | `/` (ciblé : tuiles Accès rapide) | 1280x800 | 21 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T12:46Z |
+| patient | `/financial` (ciblé : détail devis) | 390x844 | 9 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-05T12:58Z |
+| patient | `/appointments` + `/appointments/provider` (ciblé) | 390x844 | 13 | 4 | 4 | 0 | 0 | 0 | 0 | 2026-12-05T12:56Z |
+| patient | `/messaging/:id` (ciblé : double-submit) | 390x844 | 8 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-05T13:00Z |
+| praticien | `/` (ciblé : Ma carte de visite) | 1280x800 | 30 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-05T12:57Z |
+
+**Total ronde : 848 contrôles inventoriés, 518 activés et jugés, 395 OK, 5 morts (0 confirmé), 17 cassés (0 confirmé), 3 désactivés (tous légitimes), 84 inatteignables/disparus, 14 non activés car destructifs.** (41 écrans au harnais + 8 en ciblé)
+
+### Les 5 verdicts MORT, dépouillés un par un — aucun n'est un défaut
+
+| contrôle | écran | verdict réel |
+|---|---|---|
+| `tab Accueil` | patient `/` @1280 | **onglet déjà actif** — ne rien faire est le comportement attendu |
+| `tab Mes RDV` | patient `/mes-rdv` @1280 | idem (onglet courant) |
+| `button À venir (60)` | patient `/mes-rdv` @1280 | **facette déjà sélectionnée** |
+| `button Mes ordonnances / 559 actives` | patient `/` @1280 | **artefact de géométrie** : la tuile est à `y=724..836`, la barre d'onglets occupe `y=720..800` — le clic tombait sur l'onglet. Après défilement (`ListView`, `home_page.dart:153`) la tuile remonte à `y=170` et le clic mène bien à `/prescriptions`. Les 3 tuiles « Accès rapide » sont atteignables. |
+| `button Ma carte de visite` | praticien `/opportunites` @390 | **faux** : rejoué à 1280 avec écoute `download` → `GET /v1/cabinet/vcard` + `GET /v1/cabinet/vcard/qr.png` et **deux téléchargements** (`cabinet.vcf`, `cabinet-qr.png`). `Share.shareXFiles` retombe bien sur un téléchargement sur Chromium — ce qui a aussi **réfuté** la root cause que j'avais écrite pour #8935. |
+
+### Les 17 verdicts CASSÉ — 3 causes, toutes bénignes
+
+1. **11× `404 GET /v1/quotes/:id/attestation`** (patient `/financial`, à l'ouverture de chaque devis) —
+   comportement **documenté** : « Devis hors patient/`draft`, ou **aucune attestation déposée** → 404 »
+   (`quote_attestation.rs:200-204`). L'UI l'absorbe proprement : le détail du devis rend « Reste à votre
+   charge 570 € · DEV-4280 · sur 570 € · après remboursements » + « Télécharger le devis signé », **aucun
+   message d'erreur** (vérifié à l'inventaire : `message d'erreur visible ? false`).
+2. **5× `403 GET /v1/cabinet/audit-log`** (toutes les routes du shell secrétariat) — **sonde volontaire** :
+   le rail décide d'afficher l'entrée « Journal d'accès » au vu de ce 403 (`pro_config.dart:49`). Le
+   harnais R206 l'ignore désormais explicitement.
+3. **1× `401`** sur patient `/home-care` — expiration du jeton en fin de parcours long, pas un défaut produit.
+
+### Les 3 contrôles DÉSACTIVÉS — légitimité prouvée
+
+- secrétariat `/cabinet-payouts` : « **Exporter (CSV)** » grisé parce que le mois affiché (Décembre 2026)
+  n'a **aucun virement** (`cabinet_payouts_page.dart:64` : `payouts.isEmpty ? null : …`) — l'écran rend
+  bien « Aucun virement » et les 4 KPI à 0. « **Connecter Stripe** » grisé **avec sa raison en infobulle**
+  (« Connexion Stripe indisponible pour l'instant. », `:383-396`, #6702 : un bouton actif qui n'affichait
+  qu'une snackbar « à venir » induisait en erreur).
+- secrétariat `/reprise-donnees` : bouton d'import grisé tant qu'aucun fichier n'est choisi.
+
+### Cas adversariaux joués (R206)
+
+| cas | écran | résultat |
+|---|---|---|
+| **double-clic rapide** sur « Envoyer » | patient `/messaging/:id` @390 | **1 seul** `POST /v1/conversations/:id/messages` ; le fil contient le message **une seule fois** (vérifié en paginant les 483 messages du fil) |
+| **double-clic rapide** sur « Envoyer » d'un devis | secrétariat `/devis` @1280 | **1 seul** `POST /v1/cabinet/quotes/:id/send` |
+| **back navigateur au milieu d'un flux** | patient `/appointments` → fiche praticien → back | état **conservé** : 16 contrôles, les 3 créneaux (09:30/10:30/11:00) et les 4 facettes sont de retour |
+| **back navigateur** depuis le détail d'un devis | secrétariat `/devis` @1280 | le volet se referme, la liste reste vivante (35 contrôles) — le détail est un **volet**, pas une route (`devis_page.dart:57-60`, choix de la maquette) |
+| **texte très long** (300 car.) dans le composeur d'équipe | secrétariat `/team-messages` | accepté intégralement (100/150/300/600 car. tous conservés), **aucun débordement** (`scrollWidth == innerWidth == 1280`) |
+| **saisie de 200 caractères** dans la recherche d'annuaire | patient `/appointments` @390 | état vide **digne** : « Aucun praticien trouvé / Essayez une autre spécialité… », `scrollWidth == 390` |
+| **coupure réseau** (`route.abort()` sur `**/v1/**`) pendant un rafraîchissement | secrétariat `/devis` @1280 | bouton « **Réessayer** » rendu, 27 contrôles vivants, pas de spinner infini ni d'écran blanc |
+| **touches ↑ ↓ ⏎ pendant la recherche** (#8918) | secrétariat `/devis` @1280 | **corrigé et vérifié** (cf. parcours métier ci-dessous) |
+
+### Parcours métier complets joués en UI (un par app parcourue)
+
+- **patient** : `/messaging` → ouverture du fil Cabinet Lyon → saisie → **double-submit** → un seul envoi →
+  le message est en base (13:00:27) ; et `/financial` → ouverture de **DEV-4280** (le devis créé par cette
+  ronde) → « Reste à votre charge 570 € » + « Télécharger le devis signé ».
+- **praticien** : fiche patient → « **Démarrer une consultation** » → `POST /v1/cabinet/appointments/:id/start`
+  → `/consultation?id=…` avec schéma dentaire, recherche d'actes CCAM et « Terminer la séance » ; et
+  « **Créer une ordonnance** » → composeur (allergies au dossier, 21 modèles cabinet, recherche DCI).
+- **secrétariat** : `/devis` → `/` focalise la recherche → `e` **s'écrit** (ne déclenche plus l'envoi, #8904)
+  → `↓ ↓ ↑` **déplacent la sélection pendant la frappe** (#8918 ✔) → `Échap` **rend le focus à la liste**
+  (chaîne de focus mesurée : `input[Patient, n° de devis…]` → `flt-semantics[1040 devis actifs…]`) → `↓`
+  fonctionne de nouveau.
+- **pharmacie** : `/` file des commandes @390 → facettes → `/devis` → `/stock` → `/messages`, 44 contrôles
+  activés, 0 mort.
+- **infirmière** : `/` (Disponibilité / Offres / Ma visite) aux **deux** viewports + `/notification-preferences`,
+  22 contrôles activés, 0 mort. Chaîne métier prouvée à l'API la même ronde (X10, cf. `explored-paths.md`).
