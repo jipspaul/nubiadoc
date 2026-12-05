@@ -371,3 +371,104 @@ async fn search_is_public_no_jwt_required() {
     assert_eq!(status, StatusCode::OK);
     assert!(v["data"].is_array());
 }
+
+// ── Régression #8948 : `per_page` était honoré mais rien ne permettait
+// d'atteindre la page 2 (`page`/`offset`/`cursor` jetés en silence par
+// `Query<…>`, pas de `deny_unknown_fields`). `page` pagine désormais le
+// résultat, et la réponse publie un total — `offset`/`limit`/`cursor`/
+// `perPage`/`pageSize` sont refusés explicitement plutôt qu'avalés.
+
+#[tokio::test]
+async fn search_page_reaches_second_page_and_publishes_total() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let marker = Uuid::new_v4().simple().to_string();
+    let mut ids = Vec::new();
+    for i in 0..5 {
+        ids.push(seed_pharmacy(&db, &format!("Pharma-{marker}-{i}"), true, None).await);
+    }
+
+    let (status, v) = get_pharmacies(&format!("/v1/pharmacies?q=Pharma-{marker}&per_page=3")).await;
+    assert_eq!(status, StatusCode::OK);
+    let page1 = v["data"].as_array().unwrap();
+    assert_eq!(page1.len(), 3);
+    assert_eq!(v["page"]["total"].as_i64(), Some(5));
+
+    let (status, v) = get_pharmacies(&format!(
+        "/v1/pharmacies?q=Pharma-{marker}&per_page=3&page=2"
+    ))
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let page2 = v["data"].as_array().unwrap();
+    assert_eq!(page2.len(), 2, "page 2 doit rendre le reliquat (5 - 3)");
+    assert_eq!(v["page"]["total"].as_i64(), Some(5));
+
+    let page1_ids: Vec<_> = page1.iter().map(|p| p["id"].clone()).collect();
+    let page2_ids: Vec<_> = page2.iter().map(|p| p["id"].clone()).collect();
+    for id in &page2_ids {
+        assert!(
+            !page1_ids.contains(id),
+            "page 2 ne doit pas répéter les lignes de la page 1"
+        );
+    }
+
+    for id in ids {
+        sqlx::query("DELETE FROM pharmacy WHERE id = $1")
+            .bind(id)
+            .execute(&db)
+            .await
+            .ok();
+    }
+}
+
+#[tokio::test]
+async fn search_offset_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_pharmacies("/v1/pharmacies?offset=3").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}
+
+#[tokio::test]
+async fn search_limit_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_pharmacies("/v1/pharmacies?limit=2").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}
+
+#[tokio::test]
+async fn search_cursor_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_pharmacies("/v1/pharmacies?cursor=abc").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}
+
+#[tokio::test]
+async fn search_per_page_camel_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_pharmacies("/v1/pharmacies?perPage=2").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}
+
+#[tokio::test]
+async fn search_page_size_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_pharmacies("/v1/pharmacies?pageSize=2").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}

@@ -360,6 +360,23 @@ pub struct SearchProvidersQuery {
     /// déjà en 422 un format court qu'il ne sait pas traiter).
     pub from: Option<String>,
     pub to: Option<String>,
+    /// `/search/providers` uniquement (#8948) : capté pour rejeter
+    /// explicitement `?limit` — `limit` est le nom canonique de pagination
+    /// partout ailleurs dans cette API (`cabinet/appointments`,
+    /// `cabinet/patients`, …), mais cet annuaire pagine par `page`/`per_page`
+    /// ; sans ce champ, `?limit` était silencieusement jeté par `Query<…>`
+    /// (pas de `deny_unknown_fields`) : 200 avec l'annuaire entier.
+    pub limit: Option<String>,
+    /// Idem pour `?offset` (#8948).
+    pub offset: Option<String>,
+    /// Idem pour `?cursor` (#8948).
+    pub cursor: Option<String>,
+    /// Idem pour `?perPage` (#8948).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#8948).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1381,6 +1398,24 @@ pub async fn search_providers(
     State(state): State<AppState>,
     Query(params): Query<SearchProvidersQuery>,
 ) -> Result<Json<SearchProvidersResponse>, AppError> {
+    // #8948 : jetés en silence jusqu'ici par `Query<…>` (pas de
+    // `deny_unknown_fields`) — refusés explicitement plutôt que swallowed.
+    if params.limit.is_some() {
+        return Err(AppError::UnsupportedPaginationParam("limit"));
+    }
+    if params.offset.is_some() {
+        return Err(AppError::UnsupportedPaginationParam("offset"));
+    }
+    if params.cursor.is_some() {
+        return Err(AppError::UnsupportedPaginationParam("cursor"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPaginationParam("perPage"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPaginationParam("pageSize"));
+    }
+
     // #3796 : repli d'accents, même schéma que suggest_search/search_slots.
     // #4394 : NUL byte non filtré → 500 au bind.
     // #5694 : idem pour sector/languages, jusque-là liés bruts.

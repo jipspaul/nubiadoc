@@ -606,6 +606,11 @@ pub async fn search_page(
         date: None,
         from: None,
         to: None,
+        limit: None,
+        offset: None,
+        cursor: None,
+        per_page_camel: None,
+        page_size: None,
     };
 
     let (providers, total) =
