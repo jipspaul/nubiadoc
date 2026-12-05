@@ -14876,3 +14876,9 @@ Le filtre d'octet NUL réel, lui, est testé ailleurs — cf. `reject_nul_byte` 
 | scénario | last_check ISO | last_status | brief |
 |---|---|---|---|
 | **`/v1/cabinet/correspondents`** | 2026-12-05T20:39Z | **OK** | Création `201` avec l'objet complet (`display_name`, `specialty`, `email`, et les champs optionnels à `null`), **relecture confirmée** dans la liste côté praticien, suppression **204**. Validations **nommant le champ fautif** — une finesse qu'on voit rarement : `display_name` vide → `422 {"code":"validation_error","field":"display_name"}` ; e-mail malformé → `422 {"code":"validation_error","field":"email"}`. |
+
+### R207 — motifs de RDV : lecture ouverte, écriture réservée à l'admin
+
+| scénario | last_check ISO | last_status | brief |
+|---|---|---|---|
+| **`/v1/cabinet/appointment-motifs`** | 2026-12-05T20:41Z | **OK** | **Lecture** : praticien **et** secrétariat lisent la liste (`200`, 1 motif de démo avec son `default_duration_minutes`). **Écriture** : `POST` → **403 pour les deux** — comme `/cabinet/invite-links`, `/cabinet/settings/*` et `/cabinet/audit-log`, la configuration du cabinet est réservée aux rôles admin/manager. RBAC cohérent sur toute la famille « réglages ». *(Les validations de ce endpoint — libellé vide, durée négative — n'ont donc pas pu être éprouvées faute de compte admin ; à faire en R208 si un tel compte est ajouté au seed.)* |
