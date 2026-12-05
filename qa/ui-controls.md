@@ -16977,3 +16977,18 @@ empreinte identique. À retenir pour R208 : **comparer les LIBELLÉS, pas seulem
 Bilan inchangé et confirmé une dernière fois : **0 contrôle confirmé mort sur les 83 écrans de la
 ronde**. Les trois défauts d'usage retenus (#8949, #8950, #8951) sont des contrôles **invisibles
 faute d'affordance**, pas des contrôles morts.
+
+### R207 — que sont les 47 contrôles « CASSÉS » du ledger ? (dépouillement complet)
+
+Tous les codes HTTP ≥ 400 observés pendant les parcours, dépouillés un par un :
+
+| code | occurrences | origine | verdict |
+|---|---|---|---|
+| **403** | 196 | `GET /v1/cabinet/audit-log` et `GET /v1/cabinet/stats/activity` appelés par le **shell secrétariat au démarrage** (rôle non habilité : `ProAdminOrManagerClaims`), + `/cabinet/settings/*` côté praticien | **pas un défaut** : les écrans concernés rendent une page d'explication digne (« Accès réservé aux administrateurs… »). Bruit réseau au boot, invisible pour l'utilisateur. |
+| **404** | 30 | `GET /v1/quotes/:id/attestation` sur 9 devis (aucune attestation d'information déposée — vérifié : la chaîne dépôt → lecture → signature fonctionne quand elle l'est) + 2 routes devinées par le harnais | **pas un défaut** : 404 = « rien à afficher », et l'écran n'affiche rien d'anormal. |
+| **409** | 21 | `items_not_prepared` sur « Marquer prête » (lignes non cochées) et `clinical_risk_warning` sur un acte invasif chez un patient sous anticoagulants | **gardes métier qui font leur travail**, et l'UI les rend lisibles (« 0 sur 1 lignes préparées — ouvrez le détail pour les cocher », « Alerte clinique… » + bouton « Compris »). |
+| **401** | 15 | jeton expiré en cours de parcours (les balayages durent > 15 min, durée de vie du JWT) | **artefact du harnais**, à corriger en R208 par un rafraîchissement en cours de parcours. |
+
+**Conclusion : 0 contrôle confirmé cassé, comme 0 contrôle confirmé mort.** Les 47 « cassés » du
+tableau sont des gardes légitimes, des refus RBAC bien rendus, des absences de donnée signalées en
+404, ou l'expiration de jeton du harnais.
