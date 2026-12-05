@@ -80,7 +80,7 @@ class _PractitionerRow extends StatelessWidget {
     final StatusPillVariant pillVariant;
     if (practitioner.isInConsultation) {
       stateLabel = 'en consultation';
-      pillLabel = 'Présente';
+      pillLabel = 'En consultation';
       pillVariant = StatusPillVariant.success;
     } else {
       // Convertit toujours via `.toLocal()` avant de lire heure/minute —
