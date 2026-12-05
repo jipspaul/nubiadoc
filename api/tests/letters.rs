@@ -1323,5 +1323,37 @@ async fn attestation_targets_last_done_appointment_not_the_next_one() {
     let rendered = resp["body"].as_str().unwrap();
     assert!(rendered.contains("s'est présenté"), "{rendered}");
 
+    // #8946 : rien n'empêche en base un RDV *futur* marqué `status = 'done'`
+    // par erreur — `ORDER BY starts_at DESC LIMIT 1` sans borne de date le
+    // ferait remonter avant le RDV `done` réellement passé ci-dessus.
+    // L'attestation doit continuer à attester le RDV passé, jamais celui-ci.
+    sqlx::query(
+        "INSERT INTO appointment \
+         (cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status) \
+         VALUES ($1, $2, $3, now() + interval '30 days', \
+                 now() + interval '30 days' + interval '30 minutes', 'done')",
+    )
+    .bind(f.cabinet_id)
+    .bind(f.patient_id)
+    .bind(f.prac_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let (status, resp) = call(
+        state_with(app_pool().await),
+        "POST",
+        &format!("/v1/patients/{}/letters", f.patient_id),
+        &token,
+        Some(json!({ "template_id": SEED_ATTESTATION_ID })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{resp}");
+    let rendered = resp["body"].as_str().unwrap();
+    assert!(rendered.contains("s'est présenté"), "{rendered}");
+    let future_date = (chrono::Utc::now() + chrono::Duration::days(30))
+        .format("%d/%m/%Y")
+        .to_string();
+    assert!(!rendered.contains(&future_date), "{rendered}");
+
     cleanup(&db, &f).await;
 }
