@@ -20,6 +20,15 @@ import 'patient_fiche_bloc.dart';
 import 'patient_implants_section.dart';
 import 'patient_journal_section.dart';
 
+/// #8937 — largeur sous laquelle les 4 actions de l'en-tête (libellées, cf.
+/// maquette design-v2) ne tiennent plus dans le `Expanded(flex: 2)` qui les
+/// contient (~600px requis contre ~350-450px disponibles aux deux viewports
+/// de référence, 1280×800 et 1440×900) : plutôt que de les faire défiler
+/// hors champ (où l'arbre Semantics continuait de les annoncer, sur du
+/// vide), elles passent en icône seule sous ce seuil — même patron que
+/// `stock_page.dart`/`devis_page.dart` via `_compactAppBarBreakpoint`.
+const _headerActionsBreakpoint = 680.0;
+
 class PatientFiche extends StatelessWidget {
   final CabinetPatient patient;
 
@@ -340,87 +349,130 @@ class _PatientFicheScaffoldState extends State<_PatientFicheScaffold>
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // Défile horizontalement plutôt que de contraindre
-                      // dans le `Row` parent : trois boutons libellés +
-                      // toggle ne tiennent pas toujours dans la largeur
-                      // disponible (ex. surface de test étroite) — préférer
-                      // un défilement discret à un débordement `RenderFlex`.
-                      // `Expanded` (plutôt qu'un enfant nu) : borne la
-                      // largeur du scroll view, sinon il se dimensionne à
-                      // la largeur naturelle de son contenu et déborde
-                      // quand même du `Row` parent.
-                      // #8464 — `reverse: true` : la position de défilement
-                      // initiale (0) ancre désormais la fenêtre sur la fin
-                      // du contenu plutôt que son début. Le bouton primaire
-                      // étant le dernier enfant du `Row`, c'est lui qui
-                      // reste toujours entièrement visible ; ce sont les
-                      // actions secondaires (Exporter / Nouveau devis) qui
-                      // se replient hors champ en premier à l'étroitesse,
-                      // au lieu de l'inverse.
+                      // #8937 — remplace l'ancien `SingleChildScrollView`
+                      // horizontal (#8464) : le défilement laissait les
+                      // actions hors champ réellement non peintes alors que
+                      // l'arbre Semantics continuait de les annoncer à leur
+                      // position pleine largeur. `LayoutBuilder` mesure la
+                      // largeur réellement disponible (plutôt que la largeur
+                      // d'écran globale, qui ne reflète pas le partage de
+                      // l'espace avec le nom/les pastilles) pour replier les
+                      // actions en icône seule quand les libellés complets
+                      // ne tiennent pas — même patron que
+                      // `stock_page.dart`/`devis_page.dart`
+                      // (`_compactAppBarBreakpoint`) : ce qui est annoncé est
+                      // toujours ce qui est peint.
                       Expanded(
                         flex: 2,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          reverse: true,
-                          child: Row(
-                            children: [
-                              if (state.isExportingPdf)
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 14),
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isCompact =
+                                constraints.maxWidth < _headerActionsBreakpoint;
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                if (state.isExportingPdf)
+                                  const Padding(
+                                    padding:
+                                        EdgeInsets.symmetric(horizontal: 14),
+                                    child: SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    ),
+                                  )
+                                else if (isCompact)
+                                  NubiaButton.icon(
+                                    key: const Key('export_pdf_button'),
+                                    icon: Icons.picture_as_pdf_outlined,
+                                    semanticLabel: 'Exporter',
+                                    variant: NubiaButtonVariant.secondary,
+                                    onPressed: () => context
+                                        .read<PatientFicheBloc>()
+                                        .add(ExportPdfRequested(patient)),
+                                  )
+                                else
+                                  NubiaButton(
+                                    key: const Key('export_pdf_button'),
+                                    label: 'Exporter',
+                                    icon: Icons.picture_as_pdf_outlined,
+                                    variant: NubiaButtonVariant.secondary,
+                                    size: NubiaButtonSize.sm,
+                                    onPressed: () => context
+                                        .read<PatientFicheBloc>()
+                                        .add(ExportPdfRequested(patient)),
                                   ),
-                                )
-                              else
-                                NubiaButton(
-                                  key: const Key('export_pdf_button'),
-                                  label: 'Exporter',
-                                  icon: Icons.picture_as_pdf_outlined,
-                                  variant: NubiaButtonVariant.secondary,
-                                  size: NubiaButtonSize.sm,
-                                  onPressed: () => context
-                                      .read<PatientFicheBloc>()
-                                      .add(ExportPdfRequested(patient)),
-                                ),
-                              const SizedBox(width: 8),
-                              NubiaButton(
-                                key:
-                                    const Key('patient_fiche_new_quote_button'),
-                                label: 'Nouveau devis',
-                                icon: Icons.description_outlined,
-                                variant: NubiaButtonVariant.secondary,
-                                size: NubiaButtonSize.sm,
-                                onPressed: _medicalRecordAccessDenied
-                                    ? null
-                                    : widget.onNewQuote,
-                              ),
-                              const SizedBox(width: 8),
-                              NubiaButton(
-                                key: const Key(
-                                    'patient_fiche_create_prescription_button'),
-                                label: 'Créer une ordonnance',
-                                icon: Icons.medication_outlined,
-                                variant: NubiaButtonVariant.secondary,
-                                size: NubiaButtonSize.sm,
-                                onPressed: _medicalRecordAccessDenied
-                                    ? null
-                                    : widget.onCreatePrescription,
-                              ),
-                              const SizedBox(width: 8),
-                              NubiaButton(
-                                key: const Key(
-                                    'patient_fiche_start_consultation_button'),
-                                label: 'Démarrer une consultation',
-                                icon: Icons.medical_services_outlined,
-                                variant: NubiaButtonVariant.primary,
-                                size: NubiaButtonSize.sm,
-                                onPressed: widget.onStartConsultation,
-                              ),
-                            ],
-                          ),
+                                const SizedBox(width: 8),
+                                if (isCompact)
+                                  NubiaButton.icon(
+                                    key: const Key(
+                                        'patient_fiche_new_quote_button'),
+                                    icon: Icons.description_outlined,
+                                    semanticLabel: 'Nouveau devis',
+                                    variant: NubiaButtonVariant.secondary,
+                                    onPressed: _medicalRecordAccessDenied
+                                        ? null
+                                        : widget.onNewQuote,
+                                  )
+                                else
+                                  NubiaButton(
+                                    key: const Key(
+                                        'patient_fiche_new_quote_button'),
+                                    label: 'Nouveau devis',
+                                    icon: Icons.description_outlined,
+                                    variant: NubiaButtonVariant.secondary,
+                                    size: NubiaButtonSize.sm,
+                                    onPressed: _medicalRecordAccessDenied
+                                        ? null
+                                        : widget.onNewQuote,
+                                  ),
+                                const SizedBox(width: 8),
+                                if (isCompact)
+                                  NubiaButton.icon(
+                                    key: const Key(
+                                        'patient_fiche_create_prescription_button'),
+                                    icon: Icons.medication_outlined,
+                                    semanticLabel: 'Créer une ordonnance',
+                                    variant: NubiaButtonVariant.secondary,
+                                    onPressed: _medicalRecordAccessDenied
+                                        ? null
+                                        : widget.onCreatePrescription,
+                                  )
+                                else
+                                  NubiaButton(
+                                    key: const Key(
+                                        'patient_fiche_create_prescription_button'),
+                                    label: 'Créer une ordonnance',
+                                    icon: Icons.medication_outlined,
+                                    variant: NubiaButtonVariant.secondary,
+                                    size: NubiaButtonSize.sm,
+                                    onPressed: _medicalRecordAccessDenied
+                                        ? null
+                                        : widget.onCreatePrescription,
+                                  ),
+                                const SizedBox(width: 8),
+                                if (isCompact)
+                                  NubiaButton.icon(
+                                    key: const Key(
+                                        'patient_fiche_start_consultation_button'),
+                                    icon: Icons.medical_services_outlined,
+                                    semanticLabel: 'Démarrer une consultation',
+                                    onPressed: widget.onStartConsultation,
+                                  )
+                                else
+                                  NubiaButton(
+                                    key: const Key(
+                                        'patient_fiche_start_consultation_button'),
+                                    label: 'Démarrer une consultation',
+                                    icon: Icons.medical_services_outlined,
+                                    variant: NubiaButtonVariant.primary,
+                                    size: NubiaButtonSize.sm,
+                                    onPressed: widget.onStartConsultation,
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                       // Hors du cluster défilant : toujours atteignable sans
