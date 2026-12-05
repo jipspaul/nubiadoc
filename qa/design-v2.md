@@ -4844,3 +4844,12 @@ rendent désormais `60,00 €` / `0,00 €` / `0,00 €` / `60,00 €`, un seul 
 
 > **Total R207 : 15 écrans comparés à LEUR maquette** (quota : 5) — 3 divergents (#8949, #8950,
 > #8951), 1 défaut de libellé (#8953), 11 conformes, dont **6 avec la mécanique réellement exécutée**.
+
+> **Boucle refermée sur `Patient Accueil v2` (fin de ronde)** : la comparaison de 20:00 notait
+> l'absence de la ligne « **Message du cabinet** » de la section « À faire », en l'attribuant à la
+> donnée (0 message non lu). Confirmation à 20:32, après que le secrétariat a répondu dans le fil
+> pendant la ronde : l'accueil patient affiche désormais « À faire **3** » avec la ligne
+> « **Message du cabinet · Vous avez du courrier de vos praticiens · 1** » — exactement la ligne
+> prescrite par la maquette. **Le gabarit est complet ; c'était bien la donnée qui manquait.**
+> Vérifié au passage à **1280×800** (l'app est mobile-first) : la mise en page s'étire proprement,
+> aucun chevauchement, aucun texte tronqué, barre d'onglets intacte.
