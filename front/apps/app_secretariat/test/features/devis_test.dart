@@ -1626,7 +1626,8 @@ void main() {
       );
     }
 
-    testWidgets('devis brouillon sans expiresAt : seule « Devis créé » '
+    testWidgets(
+        'devis brouillon sans expiresAt : seule « Devis créé » '
         'est affichée', (tester) async {
       final quote = CabinetQuote(
         id: 'q1',
@@ -1971,8 +1972,7 @@ void main() {
     });
   });
 
-  group('DevisPage — bouton « Exporter (CSV) » en barre d\'outils (#7175)',
-      () {
+  group('DevisPage — bouton « Exporter (CSV) » en barre d\'outils (#7175)', () {
     late _MockDevisBloc bloc;
     late _MockFilePickerService filePicker;
 
@@ -2137,7 +2137,8 @@ void main() {
       createdAt: DateTime(2026, 1, 2),
     );
 
-    testWidgets('la barre d\'outils expose une recherche et les facettes de '
+    testWidgets(
+        'la barre d\'outils expose une recherche et les facettes de '
         'statut de la maquette design-v2', (tester) async {
       when(() => bloc.state).thenReturn(DevisLoaded([draft, sent]));
       await tester.pumpWidget(buildPage());
@@ -2150,7 +2151,8 @@ void main() {
       expect(find.byKey(const Key('devis_facet_expired')), findsOneWidget);
     });
 
-    testWidgets('sélectionner une facette de statut filtre la liste ; la '
+    testWidgets(
+        'sélectionner une facette de statut filtre la liste ; la '
         'recliquer réinitialise', (tester) async {
       when(() => bloc.state).thenReturn(DevisLoaded([draft, sent]));
       await tester.pumpWidget(buildPage());
@@ -2326,8 +2328,8 @@ void main() {
         // événement dédié.
         'taper « PDF » sur un devis signé déclenche DevisDownloadPdfRequested, '
         'pas d\'ouverture du volet', (tester) async {
-      when(() => bloc.state)
-          .thenReturn(DevisLoaded([quoteWith('q1', CabinetQuoteStatus.signed)]));
+      when(() => bloc.state).thenReturn(
+          DevisLoaded([quoteWith('q1', CabinetQuoteStatus.signed)]));
       await tester.pumpWidget(buildPage());
       await tester.pumpAndSettle();
 
@@ -2574,7 +2576,8 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: sheet, matching: find.byKey(const Key('quote_timeline'))),
+        find.descendant(
+            of: sheet, matching: find.byKey(const Key('quote_timeline'))),
         findsOneWidget,
       );
       expect(
@@ -2820,8 +2823,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final sheet = find.byKey(const Key('devis_sheet_q1'));
-      final relanceButton =
-          find.descendant(of: sheet, matching: find.text('Relancer le patient'));
+      final relanceButton = find.descendant(
+          of: sheet, matching: find.text('Relancer le patient'));
       expect(relanceButton, findsOneWidget);
 
       await tester.tap(find.byKey(const Key('btn_relancer_patient')));
@@ -2904,6 +2907,81 @@ void main() {
           .captured
           .whereType<DevisSendRequested>();
       expect(sendEvents, isEmpty);
+    });
+
+    testWidgets(
+        '↑ ↓ ⏎ restent actifs pendant que la recherche a le focus (#8918)',
+        (tester) async {
+      tester.view.physicalSize = const Size(1360, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final quote2 = CabinetQuote(
+        id: 'q2',
+        quoteRef: 'q2',
+        cabinetId: 'c1',
+        patientId: 'p1',
+        patientName: 'Marc Dupuis',
+        totalCents: 12000,
+        patientShareCents: 4000,
+        status: CabinetQuoteStatus.draft,
+        createdAt: DateTime(2026, 8, 5),
+      );
+      when(() => bloc.state).thenReturn(DevisLoaded([quote2, quote]));
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('devis_sheet_q2')), findsOneWidget);
+    });
+
+    testWidgets('Échap rend le focus à la liste depuis la recherche (#8918)',
+        (tester) async {
+      tester.view.physicalSize = const Size(1360, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final draftQuote = CabinetQuote(
+        id: 'q1',
+        quoteRef: 'q1',
+        cabinetId: 'c1',
+        patientId: 'p1',
+        patientName: 'Julie Martin',
+        totalCents: 43592,
+        patientShareCents: 14850,
+        status: CabinetQuoteStatus.draft,
+        createdAt: DateTime(2026, 8, 4),
+      );
+      when(() => bloc.state).thenReturn(DevisLoaded([draftQuote]));
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // Après Échap, le focus est revenu à la liste : `E` envoie à nouveau
+      // le devis sélectionné (il aurait été avalé par la recherche sinon).
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.pumpAndSettle();
+
+      final sendEvents = verify(() => bloc.add(captureAny()))
+          .captured
+          .whereType<DevisSendRequested>();
+      expect(sendEvents, hasLength(1));
+      expect(sendEvents.single.id, 'q1');
     });
   });
 }
