@@ -425,6 +425,168 @@ async fn call_next_practitioner_already_in_progress_returns_409() {
     tx.commit().await.ok();
 }
 
+// ── Test 1c : #8899 — un `in_progress` ZOMBIE hors fenêtre glissante ────────
+// (seed/ronde passée, jamais clôturé) ne doit PAS bloquer `call-next` : la
+// garde #8881 doit se borner à la même fenêtre (now ± 1 jour) que
+// `get_waiting_room`, sinon le praticien reste exclu de `call-next` à vie.
+
+#[tokio::test]
+async fn call_next_practitioner_ignores_zombie_in_progress_outside_window() {
+    if !db_available() {
+        return;
+    }
+
+    let owner_db = owner_pool().await;
+    let app_db = app_pool().await;
+
+    let cabinet_id = Uuid::new_v4();
+    let prac_user_id = Uuid::new_v4();
+    let prac_id = Uuid::new_v4();
+    let patient_zombie_id = Uuid::new_v4();
+    let patient_live_id = Uuid::new_v4();
+    let appt_zombie_id = Uuid::new_v4();
+    let appt_live_id = Uuid::new_v4();
+
+    {
+        let mut tx = owner_db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'pro')",
+        )
+        .bind(prac_user_id)
+        .bind(format!("callnext-zombie+{}@nubia.test", prac_user_id))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO cabinet (id, raison_sociale, specialite) VALUES ($1, 'Cabinet Zombie', 'dentaire')",
+        )
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO practitioner (id, cabinet_id, user_id) VALUES ($1, $2, $3)")
+            .bind(prac_id)
+            .bind(cabinet_id)
+            .bind(prac_user_id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO patient (id, cabinet_id, first_name, last_name) \
+             VALUES ($1, $2, 'Claire', 'Zombie')",
+        )
+        .bind(patient_zombie_id)
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO patient (id, cabinet_id, first_name, last_name) \
+             VALUES ($1, $2, 'Marc', 'Vivant')",
+        )
+        .bind(patient_live_id)
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        // RDV `in_progress` jamais clôturé, plusieurs mois dans le passé (seed/ronde
+        // révolue) — hors fenêtre glissante now ± 1 jour, comme les 9 zombies #8899.
+        sqlx::query(
+            "INSERT INTO appointment \
+             (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, motif, checkin_at, called_at) \
+             VALUES ($1, $2, $3, $4, now() - interval '180 days', now() - interval '180 days' + interval '30 minutes', \
+                     'in_progress', 'détartrage', now() - interval '180 days', now() - interval '180 days')",
+        )
+        .bind(appt_zombie_id)
+        .bind(cabinet_id)
+        .bind(patient_zombie_id)
+        .bind(prac_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO appointment \
+             (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, motif, checkin_at) \
+             VALUES ($1, $2, $3, $4, now() - interval '10 minutes', now() + interval '20 minutes', \
+                     'checked_in', 'détartrage', now() - interval '5 minutes')",
+        )
+        .bind(appt_live_id)
+        .bind(cabinet_id)
+        .bind(patient_live_id)
+        .bind(prac_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    let state = AppState {
+        db: app_db,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+    let token = make_practitioner_token(prac_user_id, cabinet_id);
+
+    // Le zombie ne doit pas bloquer : le patient vivant doit être appelé.
+    let response = app(state.clone())
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/cabinet/waiting-room/call-next")
+                .header("Authorization", format!("Bearer {}", token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["called"], true);
+    assert_eq!(body["appointment_id"], appt_live_id.to_string());
+
+    // Cleanup.
+    let mut tx = owner_db.begin().await.unwrap();
+    sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+        .bind(cabinet_id.to_string())
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM appointment WHERE cabinet_id = $1")
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM patient WHERE cabinet_id = $1")
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM practitioner WHERE cabinet_id = $1")
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM cabinet WHERE id = $1")
+        .bind(cabinet_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM app_user WHERE id = $1")
+        .bind(prac_user_id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    tx.commit().await.ok();
+}
+
 // ── Test 2 : file vide → 200 + called:false ───────────────────────────────────
 
 #[tokio::test]

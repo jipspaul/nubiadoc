@@ -466,10 +466,16 @@ pub async fn call_next_patient(
     // passer `checked_in` → `in_progress`, basculant plusieurs patients du
     // MÊME praticien « en consultation » simultanément (chacun recevait
     // « C'est votre tour » et perdait sa position/estimation d'attente).
+    // Bornée à la même fenêtre glissante (now ± 1 jour) que `get_waiting_room`
+    // (#8899) : sans borne, un `in_progress` zombie jamais clôturé (seed, ronde
+    // passée) bloquait `call-next` pour ce praticien À VIE, alors même que
+    // `get_waiting_room` ne l'affiche déjà plus (hors fenêtre).
     if let Some(practitioner_id) = practitioner_filter {
         let already_in_progress = sqlx::query(
             "SELECT 1 FROM appointment \
              WHERE practitioner_id = $1 AND status = 'in_progress' AND deleted_at IS NULL \
+               AND starts_at >= now() - interval '1 day' \
+               AND starts_at < now() + interval '1 day' \
              LIMIT 1",
         )
         .bind(practitioner_id)
@@ -529,6 +535,8 @@ pub async fn call_next_patient(
                    SELECT 1 FROM appointment ip \
                    WHERE ip.practitioner_id = a.practitioner_id \
                      AND ip.status = 'in_progress' AND ip.deleted_at IS NULL \
+                     AND ip.starts_at >= now() - interval '1 day' \
+                     AND ip.starts_at < now() + interval '1 day' \
                ) \
              ORDER BY a.checkin_at ASC NULLS LAST, a.starts_at ASC \
              LIMIT 1 \
@@ -548,6 +556,8 @@ pub async fn call_next_patient(
                    SELECT 1 FROM appointment ip \
                    WHERE ip.practitioner_id = a.practitioner_id \
                      AND ip.status = 'in_progress' AND ip.deleted_at IS NULL \
+                     AND ip.starts_at >= now() - interval '1 day' \
+                     AND ip.starts_at < now() + interval '1 day' \
                ) \
              ORDER BY a.checkin_at ASC NULLS LAST, a.starts_at ASC \
              LIMIT 1 \
