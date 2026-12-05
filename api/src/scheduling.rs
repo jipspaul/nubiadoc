@@ -1694,14 +1694,26 @@ pub async fn get_cabinet_appointments(
     if params.page_size.is_some() {
         return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
     }
+    const APPOINTMENTS_DATE_WINDOW_HINT: &str = "utilisez `date` pour un jour précis, ou \
+        `from_date` pour filtrer à partir d'une date (sans borne de fin — cet endpoint n'a pas \
+        de paramètre de borne de fin).";
     if params.from.is_some() {
-        return Err(AppError::UnsupportedDateWindowParam("from"));
+        return Err(AppError::UnsupportedDateWindowParam(
+            "from",
+            APPOINTMENTS_DATE_WINDOW_HINT,
+        ));
     }
     if params.to.is_some() {
-        return Err(AppError::UnsupportedDateWindowParam("to"));
+        return Err(AppError::UnsupportedDateWindowParam(
+            "to",
+            APPOINTMENTS_DATE_WINDOW_HINT,
+        ));
     }
     if params.to_date.is_some() {
-        return Err(AppError::UnsupportedDateWindowParam("to_date"));
+        return Err(AppError::UnsupportedDateWindowParam(
+            "to_date",
+            APPOINTMENTS_DATE_WINDOW_HINT,
+        ));
     }
     // #4420 : symétrique à list_cabinet_quotes — un status hors énum doit
     // être refusé (400), pas renvoyer silencieusement une liste vide.
@@ -3634,6 +3646,17 @@ pub struct ListSlotsQuery {
     pub per_page_camel: Option<String>,
     #[serde(rename = "pageSize")]
     pub page_size: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?date` (#8916 : `date`
+    /// est honoré par l'endpoint sœur `GET /v1/cabinet/appointments` du même
+    /// domaine scheduling, donc un appelant qui le réutilise ici se
+    /// retrouvait avec la liste entière (les créneaux les plus anciens du
+    /// cabinet) jetée en silence plutôt qu'un signal explicite — même
+    /// doctrine que #8840/#8871, propagée au frère).
+    pub date: Option<String>,
+    /// Idem pour `?from_date` (#8916).
+    pub from_date: Option<String>,
+    /// Idem pour `?to_date` (#8916).
+    pub to_date: Option<String>,
 }
 
 /// `GET /v1/cabinet/slots` — liste les créneaux réservables du cabinet (§13).
@@ -3649,6 +3672,12 @@ pub struct ListSlotsQuery {
 /// `?page`/`?per_page`/`?perPage`/`?pageSize` sont refusés explicitement
 /// (`400 unsupported_pagination_param`, #8830 : seul `?page` était rejeté,
 /// les trois autres variantes renvoyaient silencieusement la liste entière).
+/// `?date`/`?from_date`/`?to_date` sont refusés explicitement de la même
+/// façon (`400 unsupported_date_window_param`, #8916 : ces trois noms sont
+/// honorés par `/v1/cabinet/appointments` dans le même domaine scheduling,
+/// donc un appelant qui les réutilise ici se retrouvait avec la liste
+/// entière jetée en silence — les créneaux les plus anciens du cabinet
+/// plutôt que ceux de la fenêtre demandée).
 pub async fn list_cabinet_slots(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -3665,6 +3694,25 @@ pub async fn list_cabinet_slots(
     }
     if params.page_size.is_some() {
         return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
+    const SLOTS_DATE_WINDOW_HINT: &str = "utilisez `from` et/ou `to`.";
+    if params.date.is_some() {
+        return Err(AppError::UnsupportedDateWindowParam(
+            "date",
+            SLOTS_DATE_WINDOW_HINT,
+        ));
+    }
+    if params.from_date.is_some() {
+        return Err(AppError::UnsupportedDateWindowParam(
+            "from_date",
+            SLOTS_DATE_WINDOW_HINT,
+        ));
+    }
+    if params.to_date.is_some() {
+        return Err(AppError::UnsupportedDateWindowParam(
+            "to_date",
+            SLOTS_DATE_WINDOW_HINT,
+        ));
     }
     let from: Option<chrono::DateTime<chrono::Utc>> = params
         .from

@@ -321,3 +321,58 @@ async fn get_cabinet_slots_per_page_variants_return_400() {
 
     teardown(&db, &f).await;
 }
+
+// ── Test 4 (#8916) : `date`/`from_date`/`to_date` refusés, pas jetés ────────
+//
+// Ces trois noms sont honorés par l'endpoint sœur `GET /v1/cabinet/appointments`
+// du même domaine scheduling : un appelant qui les réutilise ici se
+// retrouvait avec la liste entière jetée en silence (les créneaux les plus
+// anciens du cabinet) au lieu d'un signal explicite — exact miroir de
+// #8840/#8871, jamais propagé à cet endpoint.
+
+#[tokio::test]
+async fn get_cabinet_slots_date_window_variants_return_400() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = setup(&db, "datewindow").await;
+    let st = state().await;
+
+    let token = make_pro_jwt(Uuid::new_v4(), f.cabinet_id, "secretary");
+
+    for (query, expected_param) in [
+        ("date=2026-12-05", "date"),
+        ("from_date=2026-12-05", "from_date"),
+        ("to_date=1999-01-01", "to_date"),
+    ] {
+        let resp = app(st.clone())
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(format!("/v1/cabinet/slots?{query}"))
+                    .header("Authorization", format!("Bearer {}", token))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "query: {query}");
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(v["code"], "unsupported_date_window_param", "query: {query}");
+        assert!(
+            v["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            v["message"]
+        );
+    }
+
+    teardown(&db, &f).await;
+}
