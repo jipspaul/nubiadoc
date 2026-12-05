@@ -1326,6 +1326,21 @@ class _ComposerState extends State<_Composer> {
     _composerFocusNode.requestFocus();
   }
 
+  /// Affordance « Épingler » (#8863, correction #8874) : `onTogglePin` porte
+  /// un `setState` de l'État ancêtre (`_togglePinNext`), qui reconstruit tout
+  /// le volet de fil — contrairement à `_insertMention`, qui ne touche que le
+  /// `TextEditingController` et ne déclenche aucun rebuild d'ancêtre. Sur
+  /// Flutter web, ce rebuild ré-attache l'hôte d'édition DOM et emporte le
+  /// focus posé avant lui : `requestFocus()` doit donc attendre la fin de ce
+  /// rebuild (prochaine frame) plutôt que d'être appelé en même temps.
+  void _handleTogglePin() {
+    widget.onTogglePin();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _composerFocusNode.requestFocus();
+    });
+  }
+
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.enter) {
@@ -1383,7 +1398,7 @@ class _ComposerState extends State<_Composer> {
                             ? NubiaButtonVariant.primary
                             : NubiaButtonVariant.secondary,
                         size: NubiaButtonSize.sm,
-                        onPressed: widget.enabled ? widget.onTogglePin : null,
+                        onPressed: widget.enabled ? _handleTogglePin : null,
                       ),
                     ),
                     const SizedBox(width: 8),
