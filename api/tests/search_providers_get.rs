@@ -1748,3 +1748,82 @@ async fn search_providers_has_saturday_slot_false_is_exact_negation() {
         .await
         .ok();
 }
+
+// ── Régression #8948 : `limit`/`offset`/`cursor`/`perPage`/`pageSize` étaient
+// jetés en silence par `Query<…>` (pas de `deny_unknown_fields`) — un
+// appelant qui réutilisait `limit` (nom canonique partout ailleurs dans
+// cette API) recevait 200 avec l'annuaire entier, croyant avoir borné le
+// résultat. Refusés explicitement, comme leurs jumeaux du domaine cabinet.
+
+#[tokio::test]
+async fn search_providers_limit_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_providers_raw("/v1/search/providers?limit=2").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}
+
+#[tokio::test]
+async fn search_providers_offset_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_providers_raw("/v1/search/providers?offset=3").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}
+
+#[tokio::test]
+async fn search_providers_cursor_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_providers_raw("/v1/search/providers?cursor=abc").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}
+
+#[tokio::test]
+async fn search_providers_per_page_camel_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_providers_raw("/v1/search/providers?perPage=2").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}
+
+#[tokio::test]
+async fn search_providers_page_size_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let (status, v) = get_providers_raw("/v1/search/providers?pageSize=2").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "unsupported_pagination_param");
+}
+
+async fn get_providers_raw(uri: &str) -> (StatusCode, serde_json::Value) {
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: "test-secret".into(),
+        mailer: Arc::new(StubMailer),
+    };
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = response.status();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_else(|_| serde_json::json!({}));
+    (status, v)
+}

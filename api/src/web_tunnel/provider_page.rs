@@ -90,6 +90,11 @@ pub async fn provider_page(
         date: None,
         from: None,
         to: None,
+        limit: None,
+        offset: None,
+        cursor: None,
+        per_page_camel: None,
+        page_size: None,
     };
 
     let candidates = match search_providers(State(state.clone()), Query(params)).await {
@@ -143,6 +148,11 @@ pub async fn provider_page(
         date: None,
         from: None,
         to: None,
+        limit: None,
+        offset: None,
+        cursor: None,
+        per_page_camel: None,
+        page_size: None,
     };
     let slots = match search_slots(State(state), Query(slots_params)).await {
         Ok(Json(resp)) => resp

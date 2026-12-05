@@ -165,6 +165,13 @@ pub(crate) enum AppError {
     /// vers `offset` serait faux sur ce jumeau, et contradictoire quand
     /// `offset` est lui-même le paramètre rejeté).
     UnsupportedPageParam(&'static str, &'static str),
+    /// Jumeau de `UnsupportedPageParam` pour les endpoints qui paginent par
+    /// `page`/`per_page` plutôt que `limit`/`offset` (annuaires publics
+    /// `/v1/pharmacies` et `/v1/search/providers`, #8948) — le message fixe
+    /// d'`UnsupportedPageParam` renvoie en dur vers `limit`, faux pour cette
+    /// famille. Porte uniquement le nom du paramètre reçu : le remplacement
+    /// (`page`+`per_page`) est le même partout où cette variante est utilisée.
+    UnsupportedPaginationParam(&'static str),
     /// `?status=` hors de l'énum `quote.status` (CHECK, migration 0006) sur
     /// `GET /v1/cabinet/quotes` — avant, une valeur comme `pending`/`paid`
     /// (boutons factices côté web-console) passait telle quelle dans
@@ -698,6 +705,17 @@ impl IntoResponse for AppError {
                     "message": format!(
                         "Le paramètre `{param}` n'est pas supporté sur cet endpoint ; \
                         utilisez `limit` et `{alt}` pour paginer."
+                    ),
+                })),
+            )
+                .into_response(),
+            AppError::UnsupportedPaginationParam(param) => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "code": "unsupported_pagination_param",
+                    "message": format!(
+                        "Le paramètre `{param}` n'est pas supporté sur cet endpoint ; \
+                        utilisez `page` et `per_page` pour paginer."
                     ),
                 })),
             )
