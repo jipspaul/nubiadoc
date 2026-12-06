@@ -25,13 +25,22 @@ const _frenchMonths = [
   'Décembre',
 ];
 
-/// Formate `periodMonth` (ex. `"2026-11-01"`, borne de période servie par
-/// l'API) en libellé de mois français (`"Novembre 2026"`).
-String _periodMonthLabel(String periodMonth) {
+/// Parse `periodMonth` (ex. `"2026-11-01"`, borne de période servie par
+/// l'API) en premier jour du mois correspondant.
+DateTime _parsePeriodMonth(String periodMonth) {
   final parts = periodMonth.split('-');
-  final year = int.parse(parts[0]);
-  final month = int.parse(parts[1]);
-  return '${_frenchMonths[month - 1]} $year';
+  return DateTime(int.parse(parts[0]), int.parse(parts[1]));
+}
+
+/// Formate `periodMonth` en libellé de mois français (`"Novembre 2026"`).
+String _periodMonthLabel(String periodMonth) {
+  final month = _parsePeriodMonth(periodMonth);
+  return '${_frenchMonths[month.month - 1]} ${month.year}';
+}
+
+DateTime _startOfCurrentMonth() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month);
 }
 
 String _bons(int count) => count > 1 ? 'bons' : 'bon';
@@ -49,7 +58,22 @@ class LabStatsPage extends StatelessWidget {
       key: const Key('lab_stats_scaffold'),
       appBar: AppBar(
         leading: backOrHomeLeading(context),
-        title: const Text('Stats labos'),
+        title: Row(
+          children: [
+            const Flexible(
+              child: Text('Stats labos', overflow: TextOverflow.ellipsis),
+            ),
+            const SizedBox(width: 16),
+            BlocBuilder<LabStatsCubit, LabStatsState>(
+              builder: (context, state) {
+                final month = state is LabStatsLoaded
+                    ? _parsePeriodMonth(state.stats.periodMonth)
+                    : _startOfCurrentMonth();
+                return _MonthSelector(month: month);
+              },
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Actualiser',
@@ -76,6 +100,58 @@ class LabStatsPage extends StatelessWidget {
               return _LabStatsLoadedView(stats: stats);
           }
         },
+      ),
+    );
+  }
+}
+
+/// Sélecteur de mois de l'en-tête (#8972) — jusqu'ici l'écran affichait la
+/// période dans son titre (`_periodMonthLabel`) sans aucun moyen de la
+/// changer ; ce contrôle la rend pilotable, comme `_MonthSelector` de
+/// `CabinetPayoutsPage` (app_secretariat).
+class _MonthSelector extends StatelessWidget {
+  const _MonthSelector({required this.month});
+
+  final DateTime month;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = Theme.of(context).extension<NubiaTokens>()!;
+    void change(int deltaMonths) => context.read<LabStatsCubit>().changeMonth(
+          DateTime(month.year, month.month + deltaMonths),
+        );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: tokens.borderSubtle),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const Key('lab_stats_month_prev'),
+            icon: const Icon(Icons.chevron_left, size: 18),
+            tooltip: 'Mois précédent',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: () => change(-1),
+          ),
+          Text(
+            _periodMonthLabel(
+              '${month.year}-${month.month.toString().padLeft(2, '0')}-01',
+            ),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+          IconButton(
+            key: const Key('lab_stats_month_next'),
+            icon: const Icon(Icons.chevron_right, size: 18),
+            tooltip: 'Mois suivant',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: () => change(1),
+          ),
+        ],
       ),
     );
   }
