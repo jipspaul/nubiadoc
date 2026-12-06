@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nubia_design_system/nubia_design_system.dart';
 
 import '../../router/app_router.dart';
+import '../../router/back_or_home_leading.dart';
 import 'cabinet_info_cubit.dart';
 
 class CabinetInfoPage extends StatefulWidget {
@@ -59,6 +60,10 @@ class _CabinetInfoPageState extends State<CabinetInfoPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: const Key('cabinet_setup_scaffold'),
+      appBar: AppBar(
+        leading: backOrHomeLeading(context),
+        title: const Text('Informations du cabinet'),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
