@@ -1,3 +1,91 @@
+## Ronde R210 — 2026-12-06 (12:00–15:15 UTC) — **43 audits d'écran sur 41 écrans distincts, 661 contrôles inventoriés, 364 activés et jugés** (358 OK · **1 « mort » et 5 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel de contrôle** · 2 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, viewports 390×844 (patient, infirmière) et 1280×800 / 1440×900 (praticien, secrétariat, pharmacie)
+
+> **Méthode (inchangée depuis R208/R209).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
+> restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
+> (`MAXC` 12–16 selon l'écran). Contrôles destructifs (`Se déconnecter`, `Supprimer mon compte`) **non activés**,
+> notés et passés.
+>
+> **Les 6 verdicts négatifs bruts, dépouillés un par un — aucun n'est un défaut :**
+> 1. **MORT — patient `/pharmacy` « Appeler ».** `pharmacy_card.dart:126` appelle `callPhoneNumber()` →
+>    `launchUrl(Uri(scheme:'tel'))` (`packages/nubia_core/.../phone_launcher.dart:7`). Chrome **desktop** n'a aucun
+>    gestionnaire `tel:` : rien ne se passe, par conception de la plateforme. Le jumeau « Itinéraire » (`maps_launcher.dart`,
+>    `LaunchMode.externalApplication` vers `google.com/maps`) est jugé **OK** par le même harnais, ce qui confirme que
+>    c'est le schéma d'URL et non le bouton. **Faux positif de banc d'essai — l'app est mobile-first.**
+> 2. **CASSÉ ×3 — secrétariat `/notification-preferences`, `/conformite`, `/cabinet-brief`, bouton « Retour ».**
+>    Le `403 GET /v1/cabinet/audit-log` capté au clic n'est pas déclenché par le bouton : c'est le **sondage de rôle**
+>    au montage du shell (`AuditLogAccessCubit.probe`, `audit_log_access_cubit.dart:22`), documenté dans
+>    `pro_config.dart:47-50` — « seul un **403** prouve le non-admin/manager ». Conséquence correcte et observée :
+>    l'entrée « Journal d'accès » est **absente** de la navigation du compte `secretary`. **Faux positif.**
+> 3. **CASSÉ ×2 — patient `/treatment-plans`, cartes « À accepter ».** `404 GET /v1/quotes/:id/attestation` : ce 404
+>    est le **contrat documenté** de l'endpoint (`quote_attestation.rs:200-204` — « Devis hors patient/`draft`, ou
+>    **aucune attestation déposée** → `404` »). Re-joué à la main : aucune erreur affichée, aucun écran blanc,
+>    `white=0.869`, la liste reste intacte. **Faux positif.**
+> 4. **DÉSACTIVÉ ×2 — patient `/profile/consents`, « Traitement de mes données de santé » et « Soins ».**
+>    Légitimité **prescrite par la maquette** (`Patient Consentements v2.html`, point 3 : « Tout n'est pas un
+>    consentement […] ils passent en section verrouillée, avec leur base légale énoncée ») et implémentée telle
+>    quelle : `_LockedConsentCard` rend `Switch(value: true, onChanged: null)` (`consents_page.dart:592`) sous le
+>    badge « Non modifiable », avec la puce « Base légale : exécution du contrat » / « Requis pour être soigné ».
+>
+> **Deux angles morts du harnais, à corriger pour les prochaines rondes :**
+> - L'inventaire **filtre les contrôles sans libellé propre** : le curseur « Rayon d'intervention » de l'app
+>   infirmière est un `<input type="range" role="slider">` **imbriqué** dans un `flt-semantics` qui porte
+>   l'`aria-label` du parent. Il a été compté « absent », puis re-vérifié : il est parfaitement exposé
+>   (`aria-valuenow`, `aria-valuetext="20 kilomètres"`, `tabindex=0`). **Ne pas conclure à un défaut d'accessibilité
+>   sans lire l'`outerHTML` du nœud.**
+> - Les **coordonnées d'un contrôle hors viewport** sont rendues telles quelles (`ry=5566` sur
+>   patient `/pharmacy/send`) : cliquer dessus sans défiler d'abord ne touche rien et simule un bouton mort. Le CTA
+>   « Transmettre à la pharmacie » a été jugé mort par ce biais, puis re-testé après défilement : il émet bien
+>   `POST /v1/account/prescriptions/:id/order` → `201` **et** affiche un écran de confirmation plein (« Ordonnance
+>   transmise · Pharmacie du Rhône prépare votre commande »). **Toujours défiler le rect dans le viewport avant de juger.**
+
+| app | écran/route | contrôles inventoriés | activés | OK | morts | cassés | désactivés | last_check |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 8 | 7 | 7 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| infirmiere | `/notification-preferences` | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/implant-passport` | 7 | 7 | 7 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/oubliettes` | 11 | 10 | 10 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/pharmacy` | 7 | 7 | 6 | 1 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/pharmacy/orders` | 17 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/pharmacy/quotes` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/pharmacy/search` | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/pharmacy/send` | 85 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/profile/consents` | 9 | 4 | 4 | 0 | 0 | 2 | 2026-12-06T15:00Z |
+| patient | `/profile/referring-doctor` | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/reviews` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/treatment-plans` | 9 | 9 | 7 | 0 | 2 | 0 | 2026-12-06T15:00Z |
+| pharmacie | `/devis` | 26 | 13 | 13 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| pharmacie | `/messages` | 12 | 11 | 11 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| pharmacie | `/notification-preferences` | 9 | 9 | 9 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| pharmacie | `/stock` | 37 | 13 | 13 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/act-categories` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/cabinet-brief` | 6 | 6 | 6 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/consent-templates` | 12 | 3 | 3 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/devis` | 26 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/lab-stats` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/lab-work-orders` | 25 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/mes-conges` | 21 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/opportunites` | 29 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/ordonnances` | 20 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/questionnaire-templates` | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/stock-inventory` | 33 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/tasks` | 5 | 5 | 5 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/team-messages` | 25 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/admin-secretariats` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/appointment-motifs` | 22 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/bookable-slots` | 25 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/cabinet-brief` | 6 | 6 | 5 | 0 | 1 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/cabinet-payouts` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/cabinet-stats` | 22 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/conformite` | 8 | 6 | 5 | 0 | 1 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/correspondents` | 47 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/liste-attente` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/maintenance` | 25 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/notification-preferences` | 12 | 12 | 11 | 0 | 1 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/onboard` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/reprise-donnees` | 25 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| **TOTAL R210** | **41 écrans distincts** | **661** | **364** | **358** | **1** (faux positif) | **5** (faux positifs) | **2** (légitimes) | |
+
+
 ## Ronde R209 — 2026-12-06 (06:00–08:50 UTC) — **152 audits d'écran sur 76 écrans distincts, 3 096 contrôles inventoriés, 1 691 activés et jugés** (1 651 OK · **3 « morts » et 37 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 12 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
 
 > **Méthode (inchangée depuis R208).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
