@@ -13,8 +13,33 @@
 >   → **CLEAN, balayé en entier** : `/v1/pharmacies` page 1/2/3/99 cohérentes avec `page.total=8`, et `limit`/`offset`/`cursor`/`perPage`/`pageSize` refusés en **400 `unsupported_pagination_param`** sur `/v1/pharmacies` **et** `/v1/search/providers`.
 
 
-> ### Les quatre boucles refermées dans la ronde (re-vérifiées en live avant clôture)
-> Les quatre premiers findings ont été corrigés et déployés pendant que la ronde continuait ; chacun a été
+
+> ### Contrôle des VOISINS des 5 correctifs (la leçon de R203, appliquée avant clôture)
+> Un correctif ne se vérifie pas que sur son symptôme. Les cinq zones adjacentes ont été rejouées :
+> - **`/v1/acts`** après l'ajout d'`offset` : `q=implant`→1, `q=IMPLANT`→1, `q=implànt`→1 (accents),
+>   `q=%`→0 (échappement #8886), `limit=3`→3, `limit=abc`→**400**, sans paramètre→5. `offset=99` rend une
+>   page vide **avec le bon total** (`total:5`). *Nit sans ticket* : la réponse expose un `page.page`
+>   calculé depuis l'offset (`50` pour `offset=99`) alors que l'endpoint se pilote en `limit`/`offset` —
+>   inoffensif, mais incohérent avec son propre message d'erreur.
+> - **Annuaires #8948** (voisins directs du précédent) : `/pharmacies?per_page=3&page=2` → 3 résultats,
+>   `page {2,3,8}` ; `/search/providers?limit=3` → **400**. Intacts.
+> - **Chemin NEUF de #8952** après le backfill de #8962 : un `POST /v1/patients/:id/letters` avec un modèle
+>   `courrier_confrere` rend toujours **201** et un `filename` `courrier-courrier_confrere-…`.
+> - **Régime administratif** après le backfill : le secrétariat voit toujours ses 100 documents
+>   (`devis 84, courrier 7, attestation 3, dmsm 3, carte_mutuelle 2, facture 1`) — le `courrier` est passé de
+>   **8 à 7**, soit exactement le document reclassé, et **aucun** `courrier_confrere` ni `cr` ne lui apparaît.
+>   Côté praticien : `courrier_confrere 3, cr 2, courrier 5`. Le cloisonnement est net des deux côtés.
+> - **Diff-driven #8949 et #8951** rejoués après les 6 merges de la journée : les 6 puces du journal filtrent
+>   toujours (bascule `aria-checked` + contenu), et le carrousel défile toujours aux chevrons (595→437→345)
+>   **et** au glisser souris (345→894). Aucune régression.
+>
+> *Piège de méthode rencontré deux fois pendant ce contrôle* : un jeton expiré (TTL 15 min) fait rendre une
+> liste **vide** là où l'on attend une fuite ou une régression. Les deux alertes (« le secrétariat ne voit
+> plus aucun document », « le praticien non plus ») ont disparu avec un jeton frais. **Toujours re-loguer
+> avant de conclure à une régression sur une liste vide.**
+
+> ### Les cinq boucles refermées dans la ronde (re-vérifiées en live avant clôture)
+> Les cinq findings ont été corrigés et déployés pendant que la ronde continuait ; chacun a été
 > **rejoué sur l'env live**, sur le même écran ou le même endpoint que la repro d'origine.
 > - **#8962** (`ad08ee1f4`) — le backfill a reclassé `04206ee7` en `courrier_confrere` : **absent** de la liste
 >   secrétariat, `download` **404** pour elle, **200** pour le praticien. L'accès légitime est préservé.
