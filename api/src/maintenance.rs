@@ -25,7 +25,7 @@ use std::sync::Arc;
 use axum::extract::{Extension, Multipart, Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use sqlx::Row;
 use uuid::Uuid;
 
@@ -54,6 +54,21 @@ fn validate_optional_field(s: &str, max_chars: usize) -> Result<(), AppError> {
 /// Trim `s`, renvoie `None` si le résultat est vide.
 fn normalize_optional(s: Option<String>) -> Option<String> {
     s.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+/// Désérialiseur pour un champ `Option<Option<T>>` (combiné à `#[serde(
+/// default)]`) qui distingue champ absent (`None` extérieur, via le défaut)
+/// de `null` explicite (`Some(None)`) — contrairement au `Option<T>` seul,
+/// où serde confond les deux. Utilisé pour `purchased_at`/`next_check_at`
+/// du PATCH équipement (#8998) : les dates n'ont pas d'équivalent au `""`
+/// des champs texte pour signaler un effacement, donc le `null` explicite
+/// doit être le seul moyen de les vider.
+fn deserialize_some<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    T: Deserialize<'de>,
+    D: Deserializer<'de>,
+{
+    Deserialize::deserialize(deserializer).map(Some)
 }
 
 /// Détecte une violation de contrainte FOREIGN KEY Postgres (SQLSTATE `23503`).
@@ -265,7 +280,10 @@ pub async fn create_equipment(
 }
 
 /// Corps de `PATCH /v1/cabinet/equipment/:id`. Champ absent = inchangé ;
-/// champ optionnel fourni blanc l'efface (stocké `NULL`).
+/// champ texte optionnel fourni blanc l'efface (stocké `NULL`) ; pour
+/// `purchased_at`/`next_check_at`, qui n'ont pas d'équivalent au `""` d'une
+/// date, c'est `null` explicite (`Some(None)` une fois désérialisé) qui
+/// efface — l'absence du champ reste `None` (inchangé), cf. `deserialize_some`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PatchEquipmentBody {
@@ -275,8 +293,10 @@ pub struct PatchEquipmentBody {
     pub supplier: Option<String>,
     pub technician_email: Option<String>,
     pub technician_phone: Option<String>,
-    pub purchased_at: Option<String>,
-    pub next_check_at: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_some")]
+    pub purchased_at: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_some")]
+    pub next_check_at: Option<Option<String>>,
 }
 
 /// `PATCH /v1/cabinet/equipment/:id` — met à jour un équipement.
@@ -317,22 +337,32 @@ pub async fn patch_equipment(
             return Err(AppError::ValidationError);
         }
     }
+    // `Option<Option<NaiveDate>>` : `None` = champ absent (inchangé),
+    // `Some(None)` = champ fourni `null` ou blanc (efface), `Some(Some(d))`
+    // = nouvelle échéance (#8998 — avant, un `null` explicite retombait sur
+    // `None` comme un champ absent, rendant la date impossible à effacer).
     let purchased_at = body
         .purchased_at
-        .as_deref()
-        .map(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d"))
+        .map(normalize_optional)
+        .map(|opt| {
+            opt.map(|s| chrono::NaiveDate::parse_from_str(&s, "%Y-%m-%d"))
+                .transpose()
+        })
         .transpose()
         .map_err(|_| AppError::ValidationError)?;
-    if let Some(purchased_at) = purchased_at {
+    if let Some(Some(purchased_at)) = purchased_at {
         text_validation::validate_due_date(purchased_at)?;
     }
     let next_check_at = body
         .next_check_at
-        .as_deref()
-        .map(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d"))
+        .map(normalize_optional)
+        .map(|opt| {
+            opt.map(|s| chrono::NaiveDate::parse_from_str(&s, "%Y-%m-%d"))
+                .transpose()
+        })
         .transpose()
         .map_err(|_| AppError::ValidationError)?;
-    if let Some(next_check_at) = next_check_at {
+    if let Some(Some(next_check_at)) = next_check_at {
         text_validation::validate_due_date(next_check_at)?;
     }
 
@@ -381,12 +411,18 @@ pub async fn patch_equipment(
             .try_get("technician_phone")
             .map_err(|_| AppError::Internal)?,
     );
-    let new_purchased_at = purchased_at.or(current
-        .try_get("purchased_at")
-        .map_err(|_| AppError::Internal)?);
-    let new_next_check_at = next_check_at.or(current
-        .try_get("next_check_at")
-        .map_err(|_| AppError::Internal)?);
+    let new_purchased_at = match purchased_at {
+        Some(explicit) => explicit,
+        None => current
+            .try_get("purchased_at")
+            .map_err(|_| AppError::Internal)?,
+    };
+    let new_next_check_at = match next_check_at {
+        Some(explicit) => explicit,
+        None => current
+            .try_get("next_check_at")
+            .map_err(|_| AppError::Internal)?,
+    };
 
     let row = sqlx::query(
         "UPDATE cabinet_equipment \
