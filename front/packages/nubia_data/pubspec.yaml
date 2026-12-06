@@ -21,6 +21,8 @@ dependencies:
     path: ../nubia_domain
   nubia_core:
     path: ../nubia_core
+  nubia_design_system:
+    path: ../nubia_design_system
 
   web_socket_channel: ^3.0.0
 
