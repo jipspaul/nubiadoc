@@ -64,16 +64,22 @@ class NotificationsAppBar extends StatelessWidget
           ),
           actions: [
             if (unreadCount != null && unreadCount > 0)
-              TextButton.icon(
-                onPressed: () => context.read<NotificationsBloc>().add(
-                  const NotificationMarkAllReadRequested(),
-                ),
-                icon: const Icon(Icons.done_all, color: NubiaColors.brand700),
-                label: const Text(
-                  'Tout marquer lu',
-                  style: TextStyle(
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: TextButton.icon(
+                  onPressed: () => context.read<NotificationsBloc>().add(
+                    const NotificationMarkAllReadRequested(),
+                  ),
+                  icon: const Icon(
+                    Icons.done_all,
                     color: NubiaColors.brand700,
-                    fontWeight: FontWeight.w600,
+                  ),
+                  label: const Text(
+                    'Tout marquer lu',
+                    style: TextStyle(
+                      color: NubiaColors.brand700,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
