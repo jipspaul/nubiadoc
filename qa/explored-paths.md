@@ -1,4 +1,4 @@
-## Ronde R208 — 2026-12-06 (00:00–03:0x UTC) — **5 findings** (#8962 **P1**, #8963 P2, #8965 **P1**, #8968 **P1**, #8970 **P1**) — **les 5 corrigés, mergés, déployés ET re-prouvés en live dans la ronde même** — **5/5 apps parcourues**, **8 écrans comparés à leur maquette**, **12/12 lignes cross-app**, **0 doublon skippé**
+## Ronde R208 — 2026-12-06 (00:00–03:1x UTC) — **5 findings** (#8962 **P1**, #8963 P2, #8965 **P1**, #8968 **P1**, #8970 **P1**) — **les 5 corrigés, mergés, déployés ET re-prouvés en live dans la ronde même** — **5/5 apps parcourues**, **10 écrans comparés à leur maquette**, **12/12 lignes cross-app**, **0 doublon skippé**
 
 > **Étape 1bis (diff-driven) — cinq merges depuis le registre R207 (`5bbde354`), les cinq re-testés de droit :**
 > - `b837cd51c` — #8949, puces de filtre du journal patient en `Wrap` (`app_practicien/features/patients/patient_journal_section.dart`)
