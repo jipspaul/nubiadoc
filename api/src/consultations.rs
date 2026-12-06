@@ -607,8 +607,9 @@ pub async fn set_consultation_note(
 /// Un élément de `GET /v1/cabinet/consultations` (historique des séances).
 /// Volontairement sans note clinique : la liste sert l'historique (praticien),
 /// le détail chiffré passe par `GET /v1/cabinet/consultations/:id`.
-/// `acts` ne contient que le premier acte (créé en premier) de la séance —
-/// utilisé par l'encart « Dernières séances » (#4937), pas la liste complète.
+/// `acts` contient tous les actes de la séance — même ensemble que
+/// `acts_count` (#9012 : un `LIMIT 1` plafonnait `acts` à un élément alors
+/// que `acts_count` comptait tout, somme faussée côté appelant).
 #[derive(Serialize)]
 pub struct ConsultationListItem {
     pub id: Uuid,
@@ -711,25 +712,13 @@ pub async fn list_consultations(
                 COALESCE(prov.display_name, '') AS practitioner_name, \
                 (SELECT count(*) FROM consultation_act ca \
                   WHERE ca.appointment_id = cs.appointment_id \
-                    AND ca.cabinet_id = cs.cabinet_id) AS acts_count, \
-                fa.id AS first_act_id, fa.ccam_code AS first_act_ccam_code, \
-                fa.label AS first_act_label, fa.tooth AS first_act_tooth, \
-                fa.amount_cents AS first_act_amount_cents, \
-                fa.created_at AS first_act_created_at \
+                    AND ca.cabinet_id = cs.cabinet_id) AS acts_count \
          FROM consultation_session cs \
          JOIN appointment a ON a.id = cs.appointment_id \
          LEFT JOIN patient pat ON pat.id = a.patient_id \
                                AND pat.cabinet_id = cs.cabinet_id \
          LEFT JOIN provider prov ON prov.practitioner_id = cs.practitioner_id \
                                  AND prov.cabinet_id = cs.cabinet_id \
-         LEFT JOIN LATERAL ( \
-             SELECT ca.id, ca.ccam_code, ca.label, ca.tooth, ca.amount_cents, ca.created_at \
-             FROM consultation_act ca \
-             WHERE ca.appointment_id = cs.appointment_id \
-               AND ca.cabinet_id = cs.cabinet_id \
-             ORDER BY ca.created_at ASC \
-             LIMIT 1 \
-         ) fa ON true \
          WHERE cs.cabinet_id = $1 \
            AND ($2::uuid IS NULL OR a.patient_id = $2) \
            AND ($3::text IS NULL OR cs.status = $3) \
@@ -781,14 +770,69 @@ pub async fn list_consultations(
     .await
     .map_err(|_| AppError::Internal)?;
 
-    tx.commit().await.map_err(|_| AppError::Internal)?;
-
     let has_more = rows.len() > limit as usize;
     let visible = if has_more {
         &rows[..limit as usize]
     } else {
         &rows[..]
     };
+
+    // #9012 : les actes de toutes les séances visibles sont chargés en une
+    // seule requête batch (plutôt que le `LATERAL ... LIMIT 1` précédent, qui
+    // plafonnait `acts` à un élément tout en laissant `acts_count` au vrai
+    // total — les deux champs se contredisaient dans la même réponse).
+    let visible_appointment_ids: Vec<Uuid> = visible
+        .iter()
+        .map(|r| r.try_get("appointment_id").map_err(|_| AppError::Internal))
+        .collect::<Result<Vec<_>, AppError>>()?;
+
+    let mut acts_by_appointment: std::collections::HashMap<Uuid, Vec<ConsultationActItem>> =
+        std::collections::HashMap::new();
+    if !visible_appointment_ids.is_empty() {
+        let act_rows = sqlx::query(
+            "SELECT ca.appointment_id, ca.id, ca.ccam_code, ca.label, ca.tooth, \
+                    ca.amount_cents, ca.created_at \
+             FROM consultation_act ca \
+             WHERE ca.cabinet_id = $1 AND ca.appointment_id = ANY($2) \
+             ORDER BY ca.created_at ASC",
+        )
+        .bind(claims.cabinet_id)
+        .bind(&visible_appointment_ids)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|_| AppError::Internal)?;
+
+        for row in act_rows {
+            let appointment_id: Uuid = row
+                .try_get("appointment_id")
+                .map_err(|_| AppError::Internal)?;
+            let act_id: Uuid = row.try_get("id").map_err(|_| AppError::Internal)?;
+            let ccam_code: String = row.try_get("ccam_code").map_err(|_| AppError::Internal)?;
+            let label: String = row.try_get("label").map_err(|_| AppError::Internal)?;
+            let tooth: Option<String> = row.try_get("tooth").map_err(|_| AppError::Internal)?;
+            let amount_cents: i32 = row
+                .try_get("amount_cents")
+                .map_err(|_| AppError::Internal)?;
+            let act_created_at: chrono::DateTime<chrono::Utc> =
+                row.try_get("created_at").map_err(|_| AppError::Internal)?;
+            acts_by_appointment
+                .entry(appointment_id)
+                .or_default()
+                .push(ConsultationActItem {
+                    id: act_id,
+                    ccam_code,
+                    label,
+                    tooth,
+                    amount_cents,
+                    created_at: act_created_at.to_rfc3339(),
+                    // Statut stérilisation non calculé ici (aperçu liste) —
+                    // réservé au détail (`list_consultation_acts`, #4951).
+                    sterilized: false,
+                });
+        }
+    }
+
+    tx.commit().await.map_err(|_| AppError::Internal)?;
 
     let mut last_started_at: Option<chrono::DateTime<chrono::Utc>> = None;
     let mut last_id: Option<Uuid> = None;
@@ -803,46 +847,16 @@ pub async fn list_consultations(
                 r.try_get("completed_at").map_err(|_| AppError::Internal)?;
             last_started_at = Some(started_at);
             last_id = Some(id);
-            // Premier acte (créé en premier) de la séance, s'il existe — voir
-            // le LATERAL join `fa` ci-dessus (#4937, encart « Dernières séances »).
-            let first_act_id: Option<Uuid> =
-                r.try_get("first_act_id").map_err(|_| AppError::Internal)?;
-            let first_act_ccam_code: Option<String> = r
-                .try_get("first_act_ccam_code")
+            let appointment_id: Uuid = r
+                .try_get("appointment_id")
                 .map_err(|_| AppError::Internal)?;
-            let first_act_label: Option<String> = r
-                .try_get("first_act_label")
-                .map_err(|_| AppError::Internal)?;
-            let first_act_tooth: Option<String> = r
-                .try_get("first_act_tooth")
-                .map_err(|_| AppError::Internal)?;
-            let first_act_amount_cents: Option<i32> = r
-                .try_get("first_act_amount_cents")
-                .map_err(|_| AppError::Internal)?;
-            let first_act_created_at: Option<chrono::DateTime<chrono::Utc>> = r
-                .try_get("first_act_created_at")
-                .map_err(|_| AppError::Internal)?;
-            let acts = match (first_act_id, first_act_ccam_code, first_act_label) {
-                (Some(id), Some(ccam_code), Some(label)) => vec![ConsultationActItem {
-                    id,
-                    ccam_code,
-                    label,
-                    tooth: first_act_tooth,
-                    amount_cents: first_act_amount_cents.unwrap_or(0),
-                    created_at: first_act_created_at
-                        .map(|dt| dt.to_rfc3339())
-                        .unwrap_or_default(),
-                    // Aperçu liste (#4937) — statut stérilisation non affiché
-                    // ici (encart détail uniquement, #4951).
-                    sterilized: false,
-                }],
-                _ => vec![],
-            };
+            let acts = acts_by_appointment
+                .get(&appointment_id)
+                .cloned()
+                .unwrap_or_default();
             Ok(ConsultationListItem {
                 id,
-                appointment_id: r
-                    .try_get("appointment_id")
-                    .map_err(|_| AppError::Internal)?,
+                appointment_id,
                 patient_id: r.try_get("patient_id").map_err(|_| AppError::Internal)?,
                 patient_name: r.try_get("patient_name").map_err(|_| AppError::Internal)?,
                 practitioner: PractitionerSummary {

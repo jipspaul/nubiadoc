@@ -445,3 +445,109 @@ async fn list_cross_tenant_invisible() {
     )
     .await;
 }
+
+// ── Test 8 : `acts` contient tous les actes, pas seulement le premier (#9012) ──
+
+#[tokio::test]
+async fn list_acts_matches_acts_count_with_multiple_acts() {
+    if !db_available() {
+        return;
+    }
+    let owner = owner_pool().await;
+    let (cabinet_id, prac_id, prac_user_id, patient_id, appt_id, session_id) =
+        insert_fixture(&owner).await;
+
+    let act_1_id = Uuid::new_v4();
+    let act_2_id = Uuid::new_v4();
+    {
+        let mut tx = owner.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO consultation_act \
+             (id, cabinet_id, appointment_id, patient_id, practitioner_id, \
+              ccam_code, label, amount_cents) \
+             VALUES ($1, $2, $3, $4, $5, 'HBJD001', 'HBJD001', 1907)",
+        )
+        .bind(act_1_id)
+        .bind(cabinet_id)
+        .bind(appt_id)
+        .bind(patient_id)
+        .bind(prac_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO consultation_act \
+             (id, cabinet_id, appointment_id, patient_id, practitioner_id, \
+              ccam_code, label, amount_cents) \
+             VALUES ($1, $2, $3, $4, $5, 'HBMD030', 'HBMD030', 3000)",
+        )
+        .bind(act_2_id)
+        .bind(cabinet_id)
+        .bind(appt_id)
+        .bind(patient_id)
+        .bind(prac_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+    let token = make_pro_token(prac_user_id, cabinet_id, "practitioner");
+
+    let (status, json) = get_list(state, &token, "").await;
+
+    assert_eq!(status, StatusCode::OK);
+    let data = json["data"].as_array().expect("data doit être un tableau");
+    let item = data
+        .iter()
+        .find(|s| s["id"] == session_id.to_string())
+        .expect("la séance insérée doit apparaître");
+    assert_eq!(item["acts_count"], 2);
+    let acts = item["acts"].as_array().expect("acts doit être un tableau");
+    assert_eq!(
+        acts.len(),
+        2,
+        "acts doit contenir le même nombre d'éléments que acts_count (#9012)"
+    );
+    let sum_cents: i64 = acts
+        .iter()
+        .map(|a| a["amount_cents"].as_i64().unwrap())
+        .sum();
+    assert_eq!(sum_cents, 4907);
+
+    {
+        let mut tx = owner.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .ok();
+        sqlx::query("DELETE FROM consultation_act WHERE appointment_id = $1")
+            .bind(appt_id)
+            .execute(&mut *tx)
+            .await
+            .ok();
+        tx.commit().await.ok();
+    }
+
+    cleanup_fixture(
+        &owner,
+        cabinet_id,
+        prac_id,
+        prac_user_id,
+        patient_id,
+        appt_id,
+        session_id,
+    )
+    .await;
+}

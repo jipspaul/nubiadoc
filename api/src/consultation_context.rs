@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// Un acte CCAM réalisé pendant la séance.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct ConsultationActItem {
     pub id: Uuid,
     pub ccam_code: String,
