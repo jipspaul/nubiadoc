@@ -1,4 +1,4 @@
-## Ronde R208 — 2026-12-06 (00:00–02:3x UTC) — **44 audits d'écran, 536 contrôles inventoriés, 347 activés et jugés** (315 OK bruts · **14 morts bruts et 18 cassés bruts, TOUS dépouillés, aucun n'est un défaut** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues**
+## Ronde R208 — 2026-12-06 (00:00–02:3x UTC) — **58 audits d'écran, 629 contrôles inventoriés, 412 activés et jugés** (360 OK bruts · **22 morts bruts et 30 cassés bruts, TOUS dépouillés, aucun n'est un défaut** · 9 désactivés, légitimité prouvée) ; **5/5 apps parcourues**, les 18 écrans du secrétariat couverts
 
 > **Méthode.** Inventaire issu du **rendu** : `flt-semantics[role]` (button/switch/checkbox/tab/…) **plus**
 > les `<input>`/`<textarea>` de `flt-text-editing` — les champs Flutter web ne portent **pas** `role=textbox`,
@@ -59,6 +59,50 @@
 > clôture et re-vérifié (`?online_only=true` → n=1). À prévoir pour les prochaines rondes : exclure les
 > bascules de disponibilité de l'activation automatique, ou restaurer systématiquement en fin d'écran.
 
+
+### Complément — les 14 écrans restants du secrétariat (02:25–02:35 UTC)
+
+Le premier passage secrétariat s'était arrêté à 7 écrans sur 18 (budget de la commande). Les 14 autres ont été
+audités ensuite. **Aucun défaut**, mais une observation qui mérite d'être consignée : **la dégradation RBAC du
+secrétariat est partout explicite et bien formulée**, jamais un bouton muet.
+
+| app | écran/route | inventoriés | activés | OK | morts | cassés | last_check |
+|---|---|---|---|---|---|---|---|
+| secretariat | `/liste-attente` | 1 | 1 | 1 | 0 | 0 | 2026-12-06T02:25Z |
+| secretariat | `/tasks` | 5 | 5 | 5 | 0 | 0 (« cassé » = le `Retour` ramène au tableau de bord, qui sonde `/v1/cabinet/audit-log` → **403 attendu** pour une secrétaire) | 2026-12-06T02:26Z |
+| secretariat | `/conformite` | 8 | 8 | 8 | 0 | 0 (idem `Retour` ; 1 « mort » = facette « À venir / échu » déjà cochée) | 2026-12-06T02:26Z |
+| secretariat | `/correspondents` | 26 | 10 | 10 | 0 | 0 | 2026-12-06T02:27Z |
+| secretariat | `/team-messages` | 7 | 6 | 6 | 0 | 0 | 2026-12-06T02:34Z |
+| secretariat | `/admin-membres` | 0 | 0 | — | — | — | 2026-12-06T02:28Z |
+| secretariat | `/admin-secretariats` | 0 | 0 | — | — | — | 2026-12-06T02:28Z |
+| secretariat | `/audit-log` | 5 | 3 | 3 | 0 | 0 (2 désactivés : « Filtrer »/« Réinitialiser » tant qu'aucun critère n'est saisi) | 2026-12-06T02:29Z |
+| secretariat | `/cabinet-stats` | 1 | 1 | 1 | 0 | 0 | 2026-12-06T02:30Z |
+| secretariat | `/bookable-slots` | 4 | 4 | 4 | 0 | 0 | 2026-12-06T02:30Z |
+| secretariat | `/cabinet-brief` | 6 | 6 | 6 | 0 | 0 | 2026-12-06T02:31Z |
+| secretariat | `/messages` (patients) | 15 | 10 | 10 | 0 | 0 (3 « morts » = facettes déjà sélectionnées) | 2026-12-06T02:31Z |
+| secretariat | `/conges` | 14 | 10 | 10 | 0 | 0 (8 « cassés » = 403 **volontaire**, cf. ci-dessous) | 2026-12-06T02:33Z |
+| secretariat | `/appointment-motifs` | 1 | 1 | 1 | 0 | 0 | 2026-12-06T02:32Z |
+
+**Les trois « refus » du secrétariat, tous corrects et tous expliqués à l'écran :**
+- `/conges` → clic sur **« Approuver »** : `POST /v1/cabinet/staff/leave-requests/:id/decide` → **403**, puis
+  snackbar « **Validation réservée aux administrateurs/managers.** » mesurée **visible de t+937 ms à
+  t+5 225 ms**. C'est la décision assumée de #7143 (`conges_page.dart:14-17` : « *un 403 (secrétaire simple)
+  s'affiche en snackbar plutôt que de masquer l'écran* ») et le back la documente symétriquement
+  (`staff_leave.rs:209-212` : `ProAdminOrManagerClaims`, secretary → 403).
+- `/admin-membres` et `/admin-secretariats` → **0 contrôle**, ce qui est le bon nombre : l'écran rend
+  « **Accès réservé aux administrateurs — Seul un administrateur du cabinet peut gérer les membres et
+  secrétariats.** » avec une icône de cadenas. Un inventaire vide n'est pas toujours un écran mort.
+- `/cabinet-stats` → les 4 KPI s'affichent (CA encaissé, reste à encaisser, taux de transformation,
+  devis signés/envoyés) et seul le bloc « Activité par praticien » est remplacé, **en place**, par
+  « **Réservé aux praticiens — Votre rôle ne permet pas d'afficher l'activité par praticien.** ».
+
+**`/team-messages` — les 3 « morts » du premier passage sont trois mécaniques à effet différé, toutes saines :**
+le `textarea` accepte bien la frappe (valeur DOM relue : `"QA R208 message equipe"`) et active « Envoyer » ;
+« **Mentionner** » insère un `@` dans le composeur (`"…equipe"` → `"…equipe@"`) sans aucune requête ;
+« **Épingler** » est une bascule locale dont l'effet part **à l'envoi** — la séquence observée est
+`201 POST /v1/cabinet/messages` **puis** `200 POST /v1/cabinet/messages/:id/pin`, et le message apparaît
+dans le fil. Au passage, la famille #8863/#8874/#8924 est re-vérifiée : **le texte saisi survit au clic sur
+« Épingler »** et part intact.
 
 ---
 
