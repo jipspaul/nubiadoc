@@ -1,17 +1,23 @@
-## Ronde R210 — 2026-12-06 (12:00–15:15 UTC) — **43 audits d'écran sur 41 écrans distincts, 661 contrôles inventoriés, 364 activés et jugés** (358 OK · **1 « mort » et 5 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel de contrôle** · 2 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, viewports 390×844 (patient, infirmière) et 1280×800 / 1440×900 (praticien, secrétariat, pharmacie)
+## Ronde R210 — 2026-12-06 (12:00–15:15 UTC) — **58 audits d'écran sur 58 écrans distincts, 1007 contrôles inventoriés, 514 activés et jugés** (506 OK · **2 « morts » et 6 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel de contrôle** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, viewports 390×844 (patient, infirmière) et 1280×800 / 1440×900 (praticien, secrétariat, pharmacie)
 
 > **Méthode (inchangée depuis R208/R209).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
 > restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
 > (`MAXC` 12–16 selon l'écran). Contrôles destructifs (`Se déconnecter`, `Supprimer mon compte`) **non activés**,
 > notés et passés.
 >
-> **Les 6 verdicts négatifs bruts, dépouillés un par un — aucun n'est un défaut :**
+> **Les 8 verdicts négatifs bruts, dépouillés un par un — aucun n'est un bouton réellement mort ou cassé**
+> (l'un d'eux a toutefois fait découvrir un vrai défaut d'accessibilité, **#9009**) **:**
+> 0. **MORT — patient `/profile` « Modifier la photo de profil ».** Re-testé avec l'écoute de l'évènement
+>    `filechooser` de Playwright : le bouton **ouvre bien le sélecteur de fichier** (`filechooser` déclenché).
+>    Le harnais ne pouvait pas le voir — la boîte de dialogue est hors page, donc ni navigation, ni requête,
+>    ni repeinture. **Faux positif** — mais la vérification a mis au jour que son nœud Semantics fait
+>    358 × 104 **sans `aria-label`** et capte les clics sur le nom et l'e-mail du patient → **#9009 P2**.
 > 1. **MORT — patient `/pharmacy` « Appeler ».** `pharmacy_card.dart:126` appelle `callPhoneNumber()` →
 >    `launchUrl(Uri(scheme:'tel'))` (`packages/nubia_core/.../phone_launcher.dart:7`). Chrome **desktop** n'a aucun
 >    gestionnaire `tel:` : rien ne se passe, par conception de la plateforme. Le jumeau « Itinéraire » (`maps_launcher.dart`,
 >    `LaunchMode.externalApplication` vers `google.com/maps`) est jugé **OK** par le même harnais, ce qui confirme que
 >    c'est le schéma d'URL et non le bouton. **Faux positif de banc d'essai — l'app est mobile-first.**
-> 2. **CASSÉ ×3 — secrétariat `/notification-preferences`, `/conformite`, `/cabinet-brief`, bouton « Retour ».**
+> 2. **CASSÉ ×4 — secrétariat `/notification-preferences`, `/conformite`, `/cabinet-brief`, bouton « Retour ».**
 >    Le `403 GET /v1/cabinet/audit-log` capté au clic n'est pas déclenché par le bouton : c'est le **sondage de rôle**
 >    au montage du shell (`AuditLogAccessCubit.probe`, `audit_log_access_cubit.dart:22`), documenté dans
 >    `pro_config.dart:47-50` — « seul un **403** prouve le non-admin/manager ». Conséquence correcte et observée :
@@ -20,11 +26,17 @@
 >    est le **contrat documenté** de l'endpoint (`quote_attestation.rs:200-204` — « Devis hors patient/`draft`, ou
 >    **aucune attestation déposée** → `404` »). Re-joué à la main : aucune erreur affichée, aucun écran blanc,
 >    `white=0.869`, la liste reste intacte. **Faux positif.**
-> 4. **DÉSACTIVÉ ×2 — patient `/profile/consents`, « Traitement de mes données de santé » et « Soins ».**
->    Légitimité **prescrite par la maquette** (`Patient Consentements v2.html`, point 3 : « Tout n'est pas un
+> 4. **DÉSACTIVÉ ×6 — patient `/profile/consents` (2) et `/profile/notifications` (3), `/profile` (1).**
+>    Les 2 de `/profile/consents`, « Traitement de mes données de santé » et « Soins ».**
+>    sont légitimes par **prescription de la maquette** (`Patient Consentements v2.html`, point 3 : « Tout n'est pas un
 >    consentement […] ils passent en section verrouillée, avec leur base légale énoncée ») et implémentée telle
 >    quelle : `_LockedConsentCard` rend `Switch(value: true, onChanged: null)` (`consents_page.dart:592`) sous le
 >    badge « Non modifiable », avec la puce « Base légale : exécution du contrat » / « Requis pour être soigné ».
+>    Les 3 de `/profile/notifications` (« Confirmation et modification », « Rappel 48 h avant », « Rappel 2 h avant »)
+>    le sont par le code, documenté #8770 : `_LockedPrefRow` (« la notification part déjà en production et ne peut
+>    pas être désactivée ») et `_PendingApiPrefRow` (« aucun champ API dédié — désactivée plutôt que mappée à un
+>    champ parent, pour ne jamais persister un état que l'utilisateur n'a pas choisi »).
+>    Le 6ᵉ, « Authentification biométrique » de `/profile`, n'est pas disponible en navigateur.
 >
 > **Deux angles morts du harnais, à corriger pour les prochaines rondes :**
 > - L'inventaire **filtre les contrôles sans libellé propre** : le curseur « Rayon d'intervention » de l'app
@@ -42,6 +54,10 @@
 |---|---|---|---|---|---|---|---|---|
 | infirmiere | `/` | 8 | 7 | 7 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | infirmiere | `/notification-preferences` | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/appointments` | 15 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/cgu` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/home-care` | 17 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/home-care/new` | 13 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/implant-passport` | 7 | 7 | 7 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/oubliettes` | 11 | 10 | 10 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/pharmacy` | 7 | 7 | 6 | 1 | 0 | 0 | 2026-12-06T15:00Z |
@@ -49,7 +65,11 @@
 | patient | `/pharmacy/quotes` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/pharmacy/search` | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/pharmacy/send` | 85 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/prescriptions` | 11 | 11 | 11 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/profile` | 17 | 11 | 10 | 1 | 0 | 1 | 2026-12-06T15:00Z |
 | patient | `/profile/consents` | 9 | 4 | 4 | 0 | 0 | 2 | 2026-12-06T15:00Z |
+| patient | `/profile/dependents` | 19 | 5 | 5 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/profile/notifications` | 12 | 9 | 9 | 0 | 0 | 3 | 2026-12-06T15:00Z |
 | patient | `/profile/referring-doctor` | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/reviews` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/treatment-plans` | 9 | 9 | 7 | 0 | 2 | 0 | 2026-12-06T15:00Z |
@@ -66,10 +86,14 @@
 | praticien | `/mes-conges` | 21 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/opportunites` | 29 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/ordonnances` | 20 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/patients/:id` | 41 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/patients/:id/dental-chart` | 55 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/patients/:id/periodontal-chart` | 57 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/questionnaire-templates` | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/stock-inventory` | 33 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/tasks` | 5 | 5 | 5 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/team-messages` | 25 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/admin-membres` | 21 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/admin-secretariats` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/appointment-motifs` | 22 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/bookable-slots` | 25 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
@@ -77,13 +101,16 @@
 | secretariat | `/cabinet-payouts` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/cabinet-stats` | 22 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/conformite` | 8 | 6 | 5 | 0 | 1 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/conges` | 35 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/correspondents` | 47 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/liste-attente` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/maintenance` | 25 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/notification-preferences` | 12 | 12 | 11 | 0 | 1 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/onboard` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/reprise-donnees` | 25 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
-| **TOTAL R210** | **41 écrans distincts** | **661** | **364** | **358** | **1** (faux positif) | **5** (faux positifs) | **2** (légitimes) | |
+| secretariat | `/tasks` | 5 | 5 | 4 | 0 | 1 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/team-messages` | 27 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| **TOTAL R210** | **58 écrans distincts** | **1007** | **514** | **506** | **2** (faux positifs) | **6** (faux positifs) | **6** (légitimes) | |
 
 
 ## Ronde R209 — 2026-12-06 (06:00–08:50 UTC) — **152 audits d'écran sur 76 écrans distincts, 3 096 contrôles inventoriés, 1 691 activés et jugés** (1 651 OK · **3 « morts » et 37 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 12 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)

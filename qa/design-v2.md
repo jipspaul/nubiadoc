@@ -1,4 +1,4 @@
-## Ronde R210 — 2026-12-06 (12:00–15:15 UTC) — **10 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔ ×2), **7 conformes, 3 divergents**, **0 écran sur l'ancienne charte**, **6 issues design-v2 ouvertes** (#8999 P1, #9004 P1, #9001 P2, #9002 P2, #9005 P2, #9007 P2)
+## Ronde R210 — 2026-12-06 (12:00–15:15 UTC) — **10 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔ ×2), **7 conformes, 3 divergents**, **0 écran sur l'ancienne charte**, **6 issues design-v2 ouvertes** (#8999 P1, #9004 P1, #9001 P2, #9002 P2, #9005 P2, #9007 P2) — et 2 issues hors design-v2 nées de la même ronde UI (#9009 accessibilité, #9010 tri du Spotlight)
 
 > **Sélection.** Les maquettes les **moins citées** du registre, mesurées par `grep` du nom de fichier dans ce
 > ledger avant la ronde : `Ecrans PC - Praticien et Pharmacie.html` (24 citations, la plus rare des maquettes
