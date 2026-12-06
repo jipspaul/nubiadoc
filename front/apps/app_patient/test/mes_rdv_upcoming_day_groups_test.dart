@@ -1,6 +1,7 @@
 // Issue #5262 — l'onglet « À venir » doit regrouper les cartes par jour sous
-// des en-têtes collants : « Aujourd'hui » en brand700 pour le jour courant,
-// puis le libellé de date pour les jours suivants (ex. « Jeudi 13 août »).
+// des en-têtes collants : « AUJOURD'HUI » en brand700 pour le jour courant,
+// puis le libellé de date pour les jours suivants (ex. « JEUDI 13 AOÛT »),
+// en capitales comme `.day .d` dans la maquette (#9023).
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,7 +43,8 @@ const _months = [
 ];
 
 String _dayLabel(DateTime date) =>
-    '${_weekdays[date.weekday - 1]} ${date.day} ${_months[date.month - 1]}';
+    '${_weekdays[date.weekday - 1]} ${date.day} ${_months[date.month - 1]}'
+        .toUpperCase();
 
 void main() {
   setUpAll(() {
@@ -71,7 +73,7 @@ void main() {
   tearDown(() async => GetIt.instance.reset());
 
   testWidgets(
-      'les RDV à venir sont regroupés par jour, "Aujourd\'hui" en tête en brand700',
+      'les RDV à venir sont regroupés par jour, "AUJOURD\'HUI" en tête en brand700, en capitales',
       (tester) async {
     final now = DateTime.now();
     final today9h = DateTime(now.year, now.month, now.day, 9);
@@ -101,17 +103,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('upcoming_list')), findsOneWidget);
-    expect(find.text('Aujourd\'hui'), findsOneWidget);
+    expect(find.text('AUJOURD\'HUI'), findsOneWidget);
     expect(find.text(laterLabel), findsOneWidget);
 
-    final todayHeader = tester.widget<Text>(find.text('Aujourd\'hui'));
+    final todayHeader = tester.widget<Text>(find.text('AUJOURD\'HUI'));
     expect(
       todayHeader.style?.color,
       NubiaColors.brand700,
-      reason: 'le jour courant doit afficher "Aujourd\'hui" en brand700',
+      reason: 'le jour courant doit afficher "AUJOURD\'HUI" en brand700',
     );
 
-    final todayTop = tester.getTopLeft(find.text('Aujourd\'hui')).dy;
+    final todayTop = tester.getTopLeft(find.text('AUJOURD\'HUI')).dy;
     final laterTop = tester.getTopLeft(find.text(laterLabel)).dy;
     expect(todayTop, lessThan(laterTop),
         reason: 'le groupe du jour courant doit précéder les jours suivants');
