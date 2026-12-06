@@ -2775,8 +2775,8 @@ class _LaidOutLaneItem {
 /// peint qui masquait l'autre en `left:0, right:0`. Les blocs isolés dans le
 /// temps gardent la pleine largeur (`columns == 1`). Regroupement par
 /// balayage trié sur `top` (les intervalles ne se recoupant pas partitionnent
-/// exactement en composantes connexes), puis tri par [_practitionerRank]
-/// dans chaque groupe pour un couloir stable par praticien.
+/// exactement en composantes connexes), puis [_assignLanes] colorie chaque
+/// composante par sa concurrence maximale réelle, pas par sa taille (#8968).
 ///
 /// Le chevauchement est jugé sur [_LaneItem.rawHeight] (durée réelle), pas
 /// sur `height` (dessin, rehaussé par le plancher #8861) : sinon des RDV
@@ -2807,15 +2807,41 @@ List<_LaidOutLaneItem> _layoutLanes(List<_LaneItem> items) {
   return result;
 }
 
+/// Coloration gloutonne d'un cluster (composante connexe d'intervalles) :
+/// le nombre de couloirs est sa concurrence maximale, pas sa taille (#8968).
+/// Balayage trié sur `top` (tri stable garantissant le nombre minimal de
+/// couloirs — théorème classique de coloration d'un graphe d'intervalles),
+/// [_practitionerRank] ne départageant que les ex-aequo au même top pour un
+/// couloir stable par praticien. Chaque bloc prend le premier couloir libéré
+/// (dont le dernier bloc se termine avant son propre début), sinon un
+/// nouveau couloir est ouvert.
 List<_LaidOutLaneItem> _assignLanes(List<_LaneItem> cluster) {
   final ordered = [...cluster]..sort((a, b) {
+      final byTop = a.top.compareTo(b.top);
+      if (byTop != 0) return byTop;
       final byRank = a.rank.compareTo(b.rank);
       return byRank != 0 ? byRank : a.order.compareTo(b.order);
     });
-  final columns = ordered.length;
+  final laneEnds = <double>[];
+  final columnIndexByItem = <int>[];
+  for (final item in ordered) {
+    final freeLane = laneEnds.indexWhere((end) => end <= item.top);
+    if (freeLane == -1) {
+      columnIndexByItem.add(laneEnds.length);
+      laneEnds.add(item.top + item.rawHeight);
+    } else {
+      columnIndexByItem.add(freeLane);
+      laneEnds[freeLane] = item.top + item.rawHeight;
+    }
+  }
+  final columns = laneEnds.length;
   return [
     for (var i = 0; i < ordered.length; i++)
-      _LaidOutLaneItem(item: ordered[i], columnIndex: i, columns: columns),
+      _LaidOutLaneItem(
+        item: ordered[i],
+        columnIndex: columnIndexByItem[i],
+        columns: columns,
+      ),
   ];
 }
 
