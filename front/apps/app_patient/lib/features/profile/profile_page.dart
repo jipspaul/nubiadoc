@@ -753,6 +753,7 @@ class _AvatarPickerState extends State<_AvatarPicker> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Semantics(
+      container: true,
       button: true,
       label: 'Modifier la photo de profil',
       child: InkWell(
