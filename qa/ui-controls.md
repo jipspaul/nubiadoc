@@ -1,4 +1,4 @@
-## Ronde R208 — 2026-12-06 (00:00–03:4x UTC) — **44 audits d'écran, 536 contrôles inventoriés, 347 activés et jugés** (315 OK bruts · **14 morts bruts et 18 cassés bruts, TOUS dépouillés, aucun n'est un défaut** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues**
+## Ronde R208 — 2026-12-06 (00:00–02:3x UTC) — **44 audits d'écran, 536 contrôles inventoriés, 347 activés et jugés** (315 OK bruts · **14 morts bruts et 18 cassés bruts, TOUS dépouillés, aucun n'est un défaut** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues**
 
 > **Méthode.** Inventaire issu du **rendu** : `flt-semantics[role]` (button/switch/checkbox/tab/…) **plus**
 > les `<input>`/`<textarea>` de `flt-text-editing` — les champs Flutter web ne portent **pas** `role=textbox`,

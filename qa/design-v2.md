@@ -1,4 +1,4 @@
-## Ronde R208 — 2026-12-06 (00:00–03:4x UTC) — **8 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **6 conformes, 1 divergent (#8968), 1 dont une mécanique prescrite est FAUSSE (#8965)**
+## Ronde R208 — 2026-12-06 (00:00–02:3x UTC) — **8 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **6 conformes, 1 divergent (#8968), 1 dont une mécanique prescrite est FAUSSE (#8965)**
 
 > **Sélection.** Les deux premiers viennent de l'Étape 1bis (merges `3fd14a05e` et `b837cd51c`, tous deux
 > dans `app_practicien`) ; les cinq autres sont les plus anciens du registre (`Secretariat Navigation`
