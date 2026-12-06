@@ -1,4 +1,4 @@
-## Ronde R209 — 2026-12-06 (06:00–08:00 UTC) — **10 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔ ×2), **10 conformes, 0 divergent**, **0 écran sur l'ancienne charte**, **0 nouvelle issue design-v2**
+## Ronde R209 — 2026-12-06 (06:00–08:30 UTC) — **10 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔ ×2), **10 conformes, 0 divergent**, **0 écran sur l'ancienne charte**, **0 nouvelle issue design-v2**
 
 > **Sélection.** Les maquettes les **moins citées** du registre (`design-v2.md` grep par nom de fichier) :
 > `Patient Invitation proche adulte.html` (29 citations), `Praticien Consultation PC.html` (33),

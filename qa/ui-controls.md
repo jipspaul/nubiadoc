@@ -1,4 +1,4 @@
-## Ronde R209 — 2026-12-06 (06:00–08:00 UTC) — **123 audits d'écran sur 74 écrans distincts, 2 423 contrôles inventoriés, 1 339 activés et jugés** (1 310 OK · **1 « mort » et 28 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 11 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
+## Ronde R209 — 2026-12-06 (06:00–08:30 UTC) — **131 audits d'écran sur 75 écrans distincts, 2 656 contrôles inventoriés, 1 448 activés et jugés** (1 418 OK · **2 « morts » et 28 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 12 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
 
 > **Méthode (inchangée depuis R208).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
 > restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
@@ -100,7 +100,14 @@
 | secretariat | `/liste-attente` (1280×800) | 22 | 14 | 14 | 0 | 0 | 2026-12-06T08:00Z |
 | secretariat | `/devis` (1280×800) | 40 | 14 | 14 | 0 | 0 | 2026-12-06T08:00Z |
 | secretariat | `/stock` (1280×800) | 41 | 14 | 14 | 0 | 0 | 2026-12-06T08:00Z |
-| **TOTAL R209** | **123 audits / 74 écrans distincts** | **2423** | **1339** | **1310** | **1 brut → 0 réel** | **28 bruts → 0 réel** | |
+| patient | `/` (430×932) | 16 | 12 | 12 | 0 | 0 | 2026-12-06T08:20Z |
+| praticien | `/` (1440×900) | 29 | 14 | 14 | 0 | 0 | 2026-12-06T08:20Z |
+| praticien | `/patients` (1440×900) | 37 | 14 | 14 | 0 | 0 | 2026-12-06T08:20Z |
+| praticien | `/devis` (1440×900) | 27 | 14 | 14 | 0 | 0 | 2026-12-06T08:20Z |
+| secretariat | `/patients` (1440×900) | 42 | 14 | 14 | 0 | 0 | 2026-12-06T08:20Z |
+| secretariat | `/messages` (1440×900) | 37 | 14 | 14 | 0 | 0 | 2026-12-06T08:20Z |
+| secretariat | `/team-messages` (1440×900) | 28 | 14 | 14 | 0 | 0 | 2026-12-06T08:20Z |
+| **TOTAL R209** | **131 audits / 75 écrans distincts** | **2656** | **1448** | **1418** | **2 bruts → 0 réel** | **28 bruts → 0 réel** | |
 
 > ### Cas adversariaux joués cette ronde (Étape 2f) — 10 cas, **1 défaut**
 > | cas | écran | résultat |
