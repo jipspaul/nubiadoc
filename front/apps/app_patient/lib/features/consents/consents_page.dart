@@ -20,12 +20,15 @@ String _consentsSubtitle(List<Consent> consents) {
       '$refusedCount ${pluralize(refusedCount, 'refusé')}';
 }
 
-// #5214 — nom du cabinet responsable et e-mail DPO ne sont exposés nulle
-// part côté patient (ni `ConsentsLoaded`, ni `patient_di.dart`, ni aucune
-// config de session) : pas de champ à lire tant que l'API/session cabinet
-// n'expose pas ces informations. TODO(#5214) : remplacer par la config du
-// cabinet dès qu'elle est exposée au front patient.
-const _kDataControllerName = 'Cabinet Nubia Opéra';
+// #5214 — un patient peut être suivi par plusieurs cabinets (`patient` est
+// scopé par cabinet en base, `consent_record` est lui au niveau du compte) :
+// aucune API/session patient n'expose un unique « cabinet responsable »
+// à nommer ici. En attendant cette exposition (TODO #5214), on nomme
+// l'entité réellement responsable des traitements listés sur cet écran
+// (hébergement HDS, IA scribe, mise en relation) — Nubia elle-même, déjà
+// désignée comme telle par les CGU (`cgu_page.dart`, §3/§4) — jamais le
+// cabinet fictif de démonstration de la maquette (#8999).
+const _kDataControllerName = 'Nubia';
 const _kDpoEmail = 'dpo@nubia.fr';
 
 /// Libellés lisibles des finalités RGPD connues (fallback = purpose brut).
