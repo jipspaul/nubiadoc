@@ -1,4 +1,4 @@
-## Ronde R208 — 2026-12-06 (00:00–03:0x UTC) — **5 findings** (#8962 **P1**, #8963 P2, #8965 **P1**, #8968 **P1**, #8970 **P1**) — **4 sur 5 corrigés, mergés, déployés ET re-prouvés en live dans la ronde même** (#8962, #8963, #8965, #8968) — **5/5 apps parcourues**, **8 écrans comparés à leur maquette**, **12/12 lignes cross-app**, **0 doublon skippé**
+## Ronde R208 — 2026-12-06 (00:00–03:0x UTC) — **5 findings** (#8962 **P1**, #8963 P2, #8965 **P1**, #8968 **P1**, #8970 **P1**) — **les 5 corrigés, mergés, déployés ET re-prouvés en live dans la ronde même** — **5/5 apps parcourues**, **8 écrans comparés à leur maquette**, **12/12 lignes cross-app**, **0 doublon skippé**
 
 > **Étape 1bis (diff-driven) — cinq merges depuis le registre R207 (`5bbde354`), les cinq re-testés de droit :**
 > - `b837cd51c` — #8949, puces de filtre du journal patient en `Wrap` (`app_practicien/features/patients/patient_journal_section.dart`)
@@ -28,7 +28,15 @@
 >   **2 positions de couloir au lieu de 4**, ce qui correspond exactement à la concurrence maximale réelle du
 >   cluster (2). Le texte des cartes est de nouveau peint.
 >
-> Seul **#8970** (déposé à 02:20) reste ouvert à la clôture.
+> - **#8970** (`741eae525`) — la puce d'interprétation annonce maintenant
+>   « *Chirurgien-dentiste — **Villeurbanne : ville non reconnue, résultats non filtrés*** », vérifié
+>   **à l'API et à l'écran**, et « dentiste à Lyon » rend toujours « près de Lyon » (aucune régression sur
+>   une ville résolue). C'est l'option (a) proposée au ticket. À noter pour les prochaines rondes : ce
+>   correctif **API** a mis ~40 min à se propager (merge 02:34 → effectif ~03:14), là où les quatre
+>   correctifs **Flutter** de la même ronde étaient en ligne en quelques minutes — ne pas conclure
+>   « correctif sans effet » sans avoir laissé passer le build Rust.
+>
+> **Les 5 findings de la ronde sont donc refermés avant la clôture.**
 
 > ### La leçon de la ronde : un « MORT » ou un « CASSÉ » brut n'est un finding qu'après contre-épreuve
 > Le moteur d'audit a rendu **14 MORT** et **18 CASSÉ** bruts. Après dépouillement, **aucun** n'est un
