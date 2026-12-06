@@ -14,6 +14,17 @@ import 'patients_bloc.dart';
 import 'patients_event.dart';
 import 'patients_state.dart';
 
+const int _maxDisplayedQueryLength = 40;
+
+/// Tronque une requête de recherche pour l'affichage (#8983) : une saisie
+/// adversariale très longue ne doit pas faire déborder le message d'état
+/// vide hors de la gouttière de contenu.
+String _truncatedQuery(String query) {
+  return query.length > _maxDisplayedQueryLength
+      ? '${query.substring(0, _maxDisplayedQueryLength)}…'
+      : query;
+}
+
 /// Écran "Patients" côté secrétariat — liste + fiche administrative.
 ///
 /// Cloisonnement : ZÉRO donnée clinique. Seules les informations
@@ -330,9 +341,16 @@ class _PatientsPageState extends State<PatientsPage> {
                   if (state.patients.isEmpty)
                     Expanded(
                       child: Center(
-                        child: Text(
-                          'Aucun patient ne correspond à « $_query ».',
-                          key: const Key('patients_search_no_results'),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 480),
+                          child: Text(
+                            'Aucun patient ne correspond à « '
+                            '${_truncatedQuery(_query)} ».',
+                            key: const Key('patients_search_no_results'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                     )

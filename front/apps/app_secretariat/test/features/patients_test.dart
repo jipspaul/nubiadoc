@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
@@ -314,6 +316,43 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Aucun patient enregistré.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'message « aucun résultat » tronque une recherche très longue '
+        '(#8983)', (tester) async {
+      final stateController = StreamController<PatientsState>.broadcast();
+      addTearDown(stateController.close);
+      whenListen(
+        bloc,
+        stateController.stream,
+        initialState: PatientsLoaded([
+          CabinetPatient(
+            id: 'p1',
+            cabinetId: 'c1',
+            firstName: 'Alice',
+            lastName: 'Martin',
+            createdAt: DateTime(2026, 1, 1),
+          ),
+        ]),
+      );
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      final longQuery = 'QA-R209-${'W' * 240}';
+      await tester.enterText(find.byType(TextField), longQuery);
+      // Débounce de la recherche serveur, puis la réponse ne renvoie
+      // aucun patient — même scénario adversarial que le ticket #8983.
+      await tester.pump(const Duration(milliseconds: 400));
+      stateController.add(const PatientsLoaded([]));
+      await tester.pumpAndSettle();
+
+      final textWidget = tester.widget<Text>(
+        find.byKey(const Key('patients_search_no_results')),
+      );
+      expect(textWidget.data, isNot(contains(longQuery)));
+      expect(textWidget.maxLines, 2);
+      expect(textWidget.overflow, TextOverflow.ellipsis);
     });
 
     testWidgets('affiche le message d\'erreur', (tester) async {
