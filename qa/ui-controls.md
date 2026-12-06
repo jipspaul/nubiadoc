@@ -1,4 +1,4 @@
-## Ronde R209 — 2026-12-06 (06:00–08:00 UTC) — **99 audits d'écran sur 73 écrans distincts, 1 912 contrôles inventoriés, 1 064 activés et jugés** (1 043 OK · **1 « mort » et 20 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 11 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
+## Ronde R209 — 2026-12-06 (06:00–08:00 UTC) — **123 audits d'écran sur 74 écrans distincts, 2 423 contrôles inventoriés, 1 339 activés et jugés** (1 310 OK · **1 « mort » et 28 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 11 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
 
 > **Méthode (inchangée depuis R208).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
 > restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
@@ -96,7 +96,11 @@
 | secretariat | `/messages` (1280×800) | 36 | 14 | 12 | 0 | 2 | 2026-12-06T07:55Z |
 | secretariat | `/onboard` (1280×800) | 1 | 1 | 0 | 0 | 1 | 2026-12-06T07:55Z |
 | secretariat | `/team-messages` (1280×800) | 27 | 14 | 13 | 0 | 1 | 2026-12-06T07:55Z |
-| **TOTAL R209** | **99 audits / 73 écrans distincts** | **1912** | **1064** | **1043** | **1 brut → 0 réel** | **20 bruts → 0 réel** | |
+| praticien | `/patients` (1280×800) | 35 | 14 | 14 | 0 | 0 | 2026-12-06T08:00Z |
+| secretariat | `/liste-attente` (1280×800) | 22 | 14 | 14 | 0 | 0 | 2026-12-06T08:00Z |
+| secretariat | `/devis` (1280×800) | 40 | 14 | 14 | 0 | 0 | 2026-12-06T08:00Z |
+| secretariat | `/stock` (1280×800) | 41 | 14 | 14 | 0 | 0 | 2026-12-06T08:00Z |
+| **TOTAL R209** | **123 audits / 74 écrans distincts** | **2423** | **1339** | **1310** | **1 brut → 0 réel** | **28 bruts → 0 réel** | |
 
 > ### Cas adversariaux joués cette ronde (Étape 2f) — 10 cas, **1 défaut**
 > | cas | écran | résultat |
