@@ -632,6 +632,64 @@ async fn parse_keywords_rage_de_dent_and_dent_mal_do_not_resolve_implantologie()
     }
 }
 
+/// #8996 : repro exacte de l'issue — le durcissement #8989 (match sur le
+/// champ entier `^...$`) a rendu inatteignable toute entrée multi-mots de
+/// `medical_act` : la boucle mot-à-mot de `resolve_specialty` ne teste
+/// jamais plus d'un mot à la fois contre ce champ entier, donc ni le
+/// libellé exact d'un acte (« Pose d'implant », « Bilan orthodontique ») ni
+/// un de ses motifs multi-mots (« dent manquante ») ne pouvaient plus
+/// jamais matcher.
+#[tokio::test]
+async fn parse_keywords_multi_word_medical_act_label_or_motif_resolves_specialty() {
+    if !db_available() {
+        return;
+    }
+
+    for (q, expected_specialty, expected_interpretation) in [
+        (
+            "Pose d'implant",
+            "d2000000-0000-0000-0000-000000000002",
+            "Implantologie",
+        ),
+        (
+            "Bilan orthodontique",
+            "d2000000-0000-0000-0000-000000000003",
+            "Orthodontie",
+        ),
+        (
+            "dent manquante",
+            "d2000000-0000-0000-0000-000000000002",
+            "Implantologie",
+        ),
+    ] {
+        let response = app(state(app_pool().await))
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/search/parse")
+                    .header("content-type", "application/json")
+                    .body(Body::from(format!(r#"{{"q":"{q}"}}"#)))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(
+            v["query"]["specialty"], expected_specialty,
+            "« {q} » doit résoudre specialty={expected_specialty}, obtenu : {}",
+            v["query"]["specialty"]
+        );
+        assert_eq!(v["interpretation"], expected_interpretation, "pour « {q} »");
+    }
+}
+
 /// #8666 : repro exacte de l'issue — « dentiste dubois » (profession +
 /// nom de praticien) ne doit pas faire disparaître « dubois » de `q`.
 /// `resolve_specialty` rendait jusqu'ici `clean_q` = seul le mot apparié

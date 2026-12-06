@@ -2589,6 +2589,62 @@ async fn resolve_specialty(
     raw: &str,
 ) -> (Option<Uuid>, Option<String>, Option<String>) {
     let words: Vec<&str> = raw.split_whitespace().collect();
+
+    // #8996 : la boucle mot-à-mot ci-dessous ne teste jamais plus d'un mot à
+    // la fois contre le champ entier (`^...$`, posé par #8989 pour éviter le
+    // faux positif #8989 sur « dent », mot entier du motif multi-mots « dent
+    // manquante ») — toute entrée multi-mots du catalogue `medical_act`
+    // (libellé comme « Pose d'implant », motif comme « dent manquante »)
+    // était donc structurellement inatteignable, y compris en tapant le
+    // libellé exact d'un acte. On essaie donc d'abord les fenêtres de mots
+    // contigus de `raw` (de la plus longue à la plus courte, >= 2 mots)
+    // contre ce même champ entier, avant la boucle mot-à-mot (laissée
+    // inchangée : elle reste seule responsable des motifs/libellés d'un seul
+    // mot et des branches spécialité/profession).
+    let cleaned_words: Vec<String> = words
+        .iter()
+        .map(|w| {
+            w.trim_matches(|c: char| !c.is_alphanumeric())
+                .to_lowercase()
+        })
+        .collect();
+    for window_len in (2..=cleaned_words.len()).rev() {
+        for start in 0..=(cleaned_words.len() - window_len) {
+            let span = &cleaned_words[start..start + window_len];
+            if span.iter().any(|w| w.is_empty()) {
+                continue;
+            }
+            let phrase = span.join(" ");
+            let regex_term = crate::text_validation::escape_regex_pattern(&phrase);
+            let sql = "SELECT s.id AS id, s.label AS label \
+                       FROM medical_act m JOIN specialty s ON s.id = m.specialty_id \
+                       WHERE m.label ~* ('^' || $1 || '$') \
+                          OR EXISTS (SELECT 1 FROM unnest(m.motifs) AS mo WHERE mo ~* ('^' || $1 || '$')) \
+                       ORDER BY s.label LIMIT 1";
+            if let Ok(Some(row)) = sqlx::query(sql).bind(&regex_term).fetch_optional(db).await {
+                if let Ok(id) = row.try_get::<Uuid, _>("id") {
+                    let label = row.try_get::<String, _>("label").unwrap_or_default();
+                    // Les mots hors fenêtre survivent dans `q`, comme pour le
+                    // reste de la fonction (#8666).
+                    let other_words: String = cleaned_words
+                        .iter()
+                        .enumerate()
+                        .filter(|&(i, _)| i < start || i >= start + window_len)
+                        .map(|(_, w)| w.as_str())
+                        .filter(|w| w.chars().count() >= 3 && !PARSE_STOPWORDS.contains(w))
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let clean_q = if other_words.is_empty() {
+                        Some(phrase)
+                    } else {
+                        Some(format!("{phrase} {other_words}"))
+                    };
+                    return (Some(id), Some(label), clean_q);
+                }
+            }
+        }
+    }
+
     for (idx, word) in words.iter().enumerate() {
         let term = word.trim_matches(|c: char| !c.is_alphanumeric());
         if term.chars().count() < 3 {
