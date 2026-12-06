@@ -1587,6 +1587,13 @@ pub struct CabinetAppointmentsQuery {
     pub per_page_camel: Option<String>,
     #[serde(rename = "pageSize")]
     pub page_size: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?cursor` (#8977 :
+    /// `cursor` est honoré par `/v1/notifications` dans la même API, donc
+    /// un appelant qui le réutilise ici se retrouvait avec la liste entière
+    /// (les RDV les plus anciens du cabinet) jetée en silence au lieu d'un
+    /// signal explicite — même doctrine que `page`/`per_page` ci-dessus,
+    /// déjà appliquée à `?cursor` sur `/v1/acts` (#8963)).
+    pub cursor: Option<String>,
     /// Capté uniquement pour rejeter explicitement `?from` (#8840 : `from`
     /// est honoré par l'endpoint sœur `GET /v1/cabinet/slots` du même
     /// domaine scheduling, donc un appelant qui le réutilise ici se
@@ -1667,7 +1674,10 @@ pub struct CabinetAppointmentsResponse {
 /// `?per_page`/`?perPage`/`?pageSize` sont refusés de la même façon (#8816 :
 /// `per_page` est honoré par `/v1/search/providers` dans la même API, donc un
 /// appelant qui le réutilise ici se retrouvait avec la liste entière jetée en
-/// silence plutôt qu'un signal explicite).
+/// silence plutôt qu'un signal explicite). `?cursor` est refusé de la même
+/// façon (#8977 : `cursor` est honoré par `/v1/notifications` dans la même
+/// API — avant, il était jeté en silence, laissant l'appelant croire qu'il
+/// paginait alors qu'il relisait toujours la première page).
 /// `?from`/`?to` sont refusés explicitement de la même façon (`400
 /// unsupported_date_window_param`, #8840 : `from`/`to` sont honorés par
 /// `/v1/cabinet/slots` dans le même domaine scheduling, donc un appelant qui
@@ -1693,6 +1703,9 @@ pub async fn get_cabinet_appointments(
     }
     if params.page_size.is_some() {
         return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
+    if params.cursor.is_some() {
+        return Err(AppError::UnsupportedPageParam("cursor", "offset"));
     }
     const APPOINTMENTS_DATE_WINDOW_HINT: &str = "utilisez `date` pour un jour précis, ou \
         `from_date` pour filtrer à partir d'une date (sans borne de fin — cet endpoint n'a pas \

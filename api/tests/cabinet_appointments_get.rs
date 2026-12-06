@@ -380,6 +380,73 @@ async fn list_appointments_per_page_variants_return_400() {
     .await;
 }
 
+// ── Test (#8977) : `cursor` est refusé explicitement, pas jeté ──────────────
+//
+// `cursor` n'existait pas dans `CabinetAppointmentsQuery` : `axum::extract::
+// Query` le désérialisait dans le néant sans erreur, et l'appelant recevait
+// silencieusement la liste par défaut (les 200 RDV les plus anciens du
+// cabinet) en croyant avoir avancé d'une page — `cursor` est pourtant honoré
+// par `GET /v1/notifications` dans la même API.
+
+#[tokio::test]
+async fn list_appointments_cursor_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let seed_db = seed_pool().await;
+    let (cabinet_id, prac_id, prac_user_id, sec_user_id, appt_id) =
+        insert_fixture(&seed_db, "confirmed").await;
+
+    for query in [
+        "cursor=abc",
+        "cursor=1796538994813390%7Cf8e2e599-1687-431f-8688-d38f6d84834e",
+    ] {
+        let state = AppState {
+            db: app_pool().await,
+            jwt_secret: JWT_SECRET.to_string(),
+            mailer: std::sync::Arc::new(StubMailer),
+        };
+
+        let response = app(state)
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(format!("/v1/cabinet/appointments?{query}"))
+                    .header(
+                        "Authorization",
+                        format!("Bearer {}", make_secretary_token(sec_user_id, cabinet_id)),
+                    )
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "query: {query}");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["code"], "unsupported_pagination_param", "query: {query}");
+        assert!(
+            v["message"].as_str().unwrap().contains("`cursor`"),
+            "query: {query}, message: {}",
+            v["message"]
+        );
+    }
+
+    cleanup_fixture(
+        &seed_pool().await,
+        &app_pool().await,
+        cabinet_id,
+        prac_id,
+        prac_user_id,
+        sec_user_id,
+        appt_id,
+    )
+    .await;
+}
+
 // ── Test (#8840, #8871) : `from`/`to`/`to_date` sont refusés explicitement,
 // pas jetés ───────────────────────────────────────────────────────────────
 //
