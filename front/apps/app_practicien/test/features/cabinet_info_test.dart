@@ -14,10 +14,19 @@ import 'package:app_practicien/features/cabinet/cabinet_info_page.dart';
 // Mocks
 // ---------------------------------------------------------------------------
 
+class MockGetCabinetUseCase extends Mock implements GetCabinetUseCase {}
+
 class MockUpdateCabinetUseCase extends Mock implements UpdateCabinetUseCase {}
 
 class MockCabinetInfoCubit extends MockCubit<CabinetInfoState>
     implements CabinetInfoCubit {}
+
+const _existingCabinet = CabinetInfo(
+  name: 'Cabinet Lyon',
+  address: '12 rue de la Republique, 69002 Lyon',
+  phone: '+33 4 72 00 00 99',
+  siret: '12345678900012',
+);
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -50,14 +59,45 @@ void main() {
   // ── Cubit tests ────────────────────────────────────────────────────────────
 
   group('CabinetInfoCubit', () {
+    late MockGetCabinetUseCase mockGetUseCase;
     late MockUpdateCabinetUseCase mockUseCase;
 
     setUp(() {
+      mockGetUseCase = MockGetCabinetUseCase();
       mockUseCase = MockUpdateCabinetUseCase();
     });
 
-    CabinetInfoCubit makeCubit() =>
-        CabinetInfoCubit(updateCabinet: mockUseCase);
+    CabinetInfoCubit makeCubit() => CabinetInfoCubit(
+          getCabinet: mockGetUseCase,
+          updateCabinet: mockUseCase,
+        );
+
+    blocTest<CabinetInfoCubit, CabinetInfoState>(
+      'émet [Loading, Loaded] quand le GET réussit (#8974)',
+      build: () {
+        when(() => mockGetUseCase())
+            .thenAnswer((_) async => const Right(_existingCabinet));
+        return makeCubit();
+      },
+      act: (c) => c.load(),
+      expect: () => [
+        isA<CabinetInfoLoading>(),
+        isA<CabinetInfoLoaded>()
+            .having((s) => s.info, 'info', _existingCabinet),
+      ],
+    );
+
+    blocTest<CabinetInfoCubit, CabinetInfoState>(
+      'émet [Loading, Failure] quand le GET échoue',
+      build: () {
+        when(() => mockGetUseCase()).thenAnswer(
+          (_) async => const Left(NetworkFailure()),
+        );
+        return makeCubit();
+      },
+      act: (c) => c.load(),
+      expect: () => [isA<CabinetInfoLoading>(), isA<CabinetInfoFailure>()],
+    );
 
     blocTest<CabinetInfoCubit, CabinetInfoState>(
       'émet [Loading, Success] quand le PATCH réussit',
@@ -131,6 +171,27 @@ void main() {
     setUp(() {
       cubit = MockCabinetInfoCubit();
       when(() => cubit.state).thenReturn(const CabinetInfoIdle());
+      when(() => cubit.load()).thenAnswer((_) async {});
+    });
+
+    testWidgets(
+        'cabinet déjà créé (#8974) → les 4 champs sont pré-remplis au chargement',
+        (tester) async {
+      whenListen(
+        cubit,
+        Stream.fromIterable([
+          const CabinetInfoLoaded(_existingCabinet),
+        ]),
+        initialState: const CabinetInfoIdle(),
+      );
+
+      await tester.pumpWidget(_wrap(cubit));
+      await tester.pump();
+
+      expect(find.text('Cabinet Lyon'), findsOneWidget);
+      expect(find.text('12 rue de la Republique, 69002 Lyon'), findsOneWidget);
+      expect(find.text('+33 4 72 00 00 99'), findsOneWidget);
+      expect(find.text('12345678900012'), findsOneWidget);
     });
 
     testWidgets('formulaire vide → bouton désactivé', (tester) async {

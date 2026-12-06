@@ -474,7 +474,9 @@ export 'src/usecases/cabinet_messaging/convert_conversation_to_appointment_use_c
 export 'src/usecases/cabinet_messaging/assign_cabinet_conversation_use_case.dart';
 export 'src/usecases/cabinet_messaging/update_conversation_qualification_use_case.dart';
 // cabinet info pro
+export 'src/entities/cabinet_info.dart';
 export 'src/repositories/cabinet_repository.dart';
+export 'src/usecases/cabinet_info/get_cabinet_use_case.dart';
 export 'src/usecases/cabinet_info/update_cabinet_use_case.dart';
 // cabinet act-categories pro (#7185/#7186)
 export 'src/entities/act_category_setting.dart';

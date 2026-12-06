@@ -9,6 +9,28 @@ class CabinetRepositoryImpl implements CabinetRepository {
   const CabinetRepositoryImpl(this._api);
 
   @override
+  Future<Either<Failure, CabinetInfo>> getCabinet() async {
+    try {
+      final dto = await _api.getCabinet();
+      return Right(dto.toDomain());
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) {
+        return const Left(UnauthorizedFailure());
+      }
+      if (e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout) {
+        return const Left(NetworkFailure());
+      }
+      return Left(ServerFailure(
+        message: 'Erreur lors de la récupération du cabinet.',
+        statusCode: e.response?.statusCode,
+      ));
+    } catch (_) {
+      return const Left(ParseFailure());
+    }
+  }
+
+  @override
   Future<Either<Failure, void>> updateCabinet(
     UpdateCabinetRequest request,
   ) async {

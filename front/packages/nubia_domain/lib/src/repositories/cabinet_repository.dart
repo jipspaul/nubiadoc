@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import '../entities/cabinet_info.dart';
 import '../error/failure.dart';
 
 class UpdateCabinetRequest {
@@ -16,5 +17,6 @@ class UpdateCabinetRequest {
 }
 
 abstract class CabinetRepository {
+  Future<Either<Failure, CabinetInfo>> getCabinet();
   Future<Either<Failure, void>> updateCabinet(UpdateCabinetRequest request);
 }

@@ -77,7 +77,10 @@ void registerPro(GetIt gi) {
   );
 
   gi.registerFactory<CabinetInfoCubit>(
-    () => CabinetInfoCubit(updateCabinet: gi<UpdateCabinetUseCase>()),
+    () => CabinetInfoCubit(
+      getCabinet: gi<GetCabinetUseCase>(),
+      updateCabinet: gi<UpdateCabinetUseCase>(),
+    ),
   );
 
   gi.registerFactory<GetActCategoriesUseCase>(

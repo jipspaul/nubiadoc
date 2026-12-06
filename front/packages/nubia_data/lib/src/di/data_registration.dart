@@ -929,6 +929,7 @@ void _registerPro(GetIt gi, {bool includeClinical = true}) {
 
   // Pro use cases (non-clinical — available to both praticien and secrétariat)
   gi
+    ..registerFactory(() => GetCabinetUseCase(gi()))
     ..registerFactory(() => UpdateCabinetUseCase(gi()))
     ..registerFactory(() => GetProDashboardSummaryUseCase(gi()))
     ..registerFactory(() => GetMyKpisUseCase(gi()))

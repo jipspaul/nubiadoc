@@ -47,6 +47,12 @@ class _CabinetInfoPageState extends State<CabinetInfoPage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    context.read<CabinetInfoCubit>().load();
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _address.dispose();
@@ -70,6 +76,13 @@ class _CabinetInfoPageState extends State<CabinetInfoPage> {
                 );
               } else if (state is CabinetInfoSuccess) {
                 context.go(AppRouter.home);
+              } else if (state is CabinetInfoLoaded) {
+                setState(() {
+                  _name.text = state.info.name;
+                  _address.text = state.info.address;
+                  _phone.text = state.info.phone;
+                  _siret.text = state.info.siret ?? '';
+                });
               }
             },
             builder: (context, state) {
