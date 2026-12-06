@@ -1,6 +1,6 @@
 //! Tests : `LabStatsPage`/`LabStatsCubit` (#7163, DP-F19.c) — coût labo / CA
 //! patient / marge du mois courant, agrégés par laboratoire et par
-//! praticien.
+//! praticien. Sélecteur de mois de l'en-tête : #8972.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
@@ -212,6 +212,24 @@ void main() {
         find.byKey(const Key('lab_stats_by_practitioner_empty')),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        "l'en-tête expose un sélecteur de mois qui recharge les stats sur "
+        'le mois choisi (#8972)', (tester) async {
+      final cubit = MockLabStatsCubit();
+      when(() => cubit.state).thenReturn(const LabStatsLoaded(_stats));
+      when(() => cubit.changeMonth(any())).thenAnswer((_) async {});
+      await tester.pumpWidget(_wrap(cubit));
+
+      expect(find.text('Septembre 2026'), findsOneWidget);
+      expect(find.byKey(const Key('lab_stats_month_prev')), findsOneWidget);
+      expect(find.byKey(const Key('lab_stats_month_next')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('lab_stats_month_prev')));
+      await tester.pump();
+
+      verify(() => cubit.changeMonth(DateTime(2026, 8))).called(1);
     });
   });
 }
