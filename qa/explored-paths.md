@@ -1,4 +1,4 @@
-## Ronde R208 — 2026-12-06 (00:00–02:3x UTC) — **5 findings** (#8962 **P1**, #8963 P2, #8965 **P1**, #8968 **P1**, #8970 **P1**) — **5/5 apps parcourues**, **8 écrans comparés à leur maquette**, **12/12 lignes cross-app**, **0 doublon skippé**
+## Ronde R208 — 2026-12-06 (00:00–03:0x UTC) — **5 findings** (#8962 **P1**, #8963 P2, #8965 **P1**, #8968 **P1**, #8970 **P1**) — **4 sur 5 corrigés, mergés, déployés ET re-prouvés en live dans la ronde même** (#8962, #8963, #8965, #8968) — **5/5 apps parcourues**, **8 écrans comparés à leur maquette**, **12/12 lignes cross-app**, **0 doublon skippé**
 
 > **Étape 1bis (diff-driven) — cinq merges depuis le registre R207 (`5bbde354`), les cinq re-testés de droit :**
 > - `b837cd51c` — #8949, puces de filtre du journal patient en `Wrap` (`app_practicien/features/patients/patient_journal_section.dart`)
@@ -11,6 +11,24 @@
 >   → `q` et `limit` **CLEAN** (casse, accents, `%`/`_` échappés, `limit=abc`→400), mais l'endpoint est **borné sans être parcourable → #8963** (P2).
 > - `573bdb898` — #8948, pagination des annuaires publics
 >   → **CLEAN, balayé en entier** : `/v1/pharmacies` page 1/2/3/99 cohérentes avec `page.total=8`, et `limit`/`offset`/`cursor`/`perPage`/`pageSize` refusés en **400 `unsupported_pagination_param`** sur `/v1/pharmacies` **et** `/v1/search/providers`.
+
+
+> ### Les quatre boucles refermées dans la ronde (re-vérifiées en live avant clôture)
+> Les quatre premiers findings ont été corrigés et déployés pendant que la ronde continuait ; chacun a été
+> **rejoué sur l'env live**, sur le même écran ou le même endpoint que la repro d'origine.
+> - **#8962** (`ad08ee1f4`) — le backfill a reclassé `04206ee7` en `courrier_confrere` : **absent** de la liste
+>   secrétariat, `download` **404** pour elle, **200** pour le praticien. L'accès légitime est préservé.
+> - **#8963** (`e1ba8017a`) — `?limit=2&offset=2` **décale enfin la fenêtre** (['Couronne céramo-métallique', …]
+>   au lieu de la première page à l'identique) et `?page=2` rend **400 `unsupported_pagination_param`** avec le
+>   bon couple de remplacement (`limit`/`offset`, pas `page`/`per_page` — cet endpoint n'est pas l'annuaire).
+> - **#8965** (`b40834446`) — table de vérité rejouée **dans l'UI** : « 3 à 5 jours » 24 → **40**, « 1 mois »
+>   2 → **60**, et les deux cas non régressifs (`7 jours`→21, `14 jours`→56) inchangés. `_quantityDurationInDays`
+>   prend la **borne haute** d'une plage et 30 jours pour un mois — le bon arbitrage clinique.
+> - **#8968** (`4a9512c7c`) — colonne SAM 5 remesurée : **28 px → 61 px** à 1280 et **5 px → 15 px** à 390,
+>   **2 positions de couloir au lieu de 4**, ce qui correspond exactement à la concurrence maximale réelle du
+>   cluster (2). Le texte des cartes est de nouveau peint.
+>
+> Seul **#8970** (déposé à 02:20) reste ouvert à la clôture.
 
 > ### La leçon de la ronde : un « MORT » ou un « CASSÉ » brut n'est un finding qu'après contre-épreuve
 > Le moteur d'audit a rendu **14 MORT** et **18 CASSÉ** bruts. Après dépouillement, **aucun** n'est un
