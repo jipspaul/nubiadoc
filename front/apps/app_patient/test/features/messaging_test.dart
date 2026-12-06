@@ -908,6 +908,57 @@ void main() {
     });
   });
 
+  // #9005 — les réponses rapides ignoraient `interlocutorType` : « Proposer
+  // un créneau » s'affichait aussi dans un fil pharmacie, alors qu'une
+  // officine ne prend pas de rendez-vous.
+  group('MessagingPage — réponses rapides pharmacie (#9005)', () {
+    final pharmacyConv = Conversation(
+      id: 'conv-pharma',
+      cabinetId: 'pharma-1',
+      cabinetName: 'Pharmacie du Rhône',
+      unreadCount: 1,
+      interlocutorType: ConversationInterlocutorType.pharmacy,
+    );
+
+    testWidgets(
+        'propose les trois chips pharmacie et pas « Proposer un créneau »',
+        (tester) async {
+      when(() => mockGetMessages(any())).thenAnswer((_) async => Right([_msg]));
+      when(() => mockMarkRead(any()))
+          .thenAnswer((_) async => const Right(null));
+
+      final bloc = _makeBloc(
+        getConversations: mockGetConversations,
+        getMessages: mockGetMessages,
+        sendMessage: mockSendMessage,
+        markRead: mockMarkRead,
+      )..add(MessagingThreadOpened(pharmacyConv));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NubiaTheme.light,
+          home: BlocProvider.value(
+            value: bloc,
+            child: const Scaffold(body: MessagingPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('messaging_quick_reply_order_ready')),
+          findsOneWidget);
+      expect(find.byKey(const Key('messaging_quick_reply_hours')),
+          findsOneWidget);
+      expect(find.byKey(const Key('messaging_quick_reply_thanks')),
+          findsOneWidget);
+      expect(find.byKey(const Key('messaging_quick_reply_slot')), findsNothing);
+      expect(find.byKey(const Key('messaging_quick_reply_callback')),
+          findsNothing);
+      expect(find.text('Proposer un créneau'), findsNothing);
+      expect(find.text('Je rappelle'), findsNothing);
+    });
+  });
+
   // #4545 — le thread s'ouvrait sur le tout premier message (historique),
   // sans scroll auto vers le plus récent : `reverse: true` sur la ListView
   // ancre systématiquement la vue sur le dernier message.

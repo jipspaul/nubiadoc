@@ -451,6 +451,51 @@ class _ThreadViewState extends State<_ThreadView> {
     _send();
   }
 
+  /// Puces de réponse rapide (#9005) : aiguillées sur `interlocutorType`,
+  /// comme déjà fait pour l'avatar et le sous-titre de la liste
+  /// (`_InterlocutorAvatar`, `_who`). Une officine ne prend pas de
+  /// rendez-vous — « Proposer un créneau » n'a de sens que pour le cabinet ;
+  /// le jeu pharmacie reprend le cadrage de sa propre maquette
+  /// (`Pharmacie Messagerie v2.html`, point 6) : disponibilité et horaires.
+  List<_QuickReply> _quickRepliesFor(ConversationInterlocutorType type) {
+    if (type == ConversationInterlocutorType.pharmacy) {
+      return const [
+        _QuickReply(
+          key: Key('messaging_quick_reply_order_ready'),
+          label: 'Ma commande est-elle prête ?',
+          icon: Icons.inventory_2,
+        ),
+        _QuickReply(
+          key: Key('messaging_quick_reply_hours'),
+          label: 'Quels sont vos horaires ?',
+          icon: Icons.schedule,
+        ),
+        _QuickReply(
+          key: Key('messaging_quick_reply_thanks'),
+          label: 'Merci !',
+          icon: Icons.check,
+        ),
+      ];
+    }
+    return const [
+      _QuickReply(
+        key: Key('messaging_quick_reply_slot'),
+        label: 'Proposer un créneau',
+        icon: Icons.event_available,
+      ),
+      _QuickReply(
+        key: Key('messaging_quick_reply_thanks'),
+        label: 'Merci !',
+        icon: Icons.check,
+      ),
+      _QuickReply(
+        key: Key('messaging_quick_reply_callback'),
+        label: 'Je rappelle',
+        icon: Icons.schedule,
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -537,8 +582,9 @@ class _ThreadViewState extends State<_ThreadView> {
           ),
           // Input bar
           const Divider(height: 1),
-          // Réponses rapides (#5283) : trois suggestions contextuelles
-          // au-dessus du composeur, pour répondre sans ouvrir le clavier.
+          // Réponses rapides (#5283, aiguillées par interlocuteur — #9005) :
+          // trois suggestions contextuelles au-dessus du composeur, pour
+          // répondre sans ouvrir le clavier.
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
             child: SingleChildScrollView(
@@ -546,47 +592,26 @@ class _ThreadViewState extends State<_ThreadView> {
               child: Row(
                 key: const Key('messaging_quick_replies'),
                 children: [
-                  // Action one-shot (envoi immédiat), pas une bascule : on
-                  // fixe le rôle accessible à "bouton" plutôt que d'hériter
-                  // du rôle "switch" de NubiaChipVariant.filter.
-                  Semantics(
-                    button: true,
-                    child: NubiaChip(
-                      key: const Key('messaging_quick_reply_slot'),
-                      label: 'Proposer un créneau',
-                      icon: Icons.event_available,
-                      variant: NubiaChipVariant.choice,
-                      onTap: state.sending
-                          ? null
-                          : () => _sendQuickReply('Proposer un créneau'),
+                  for (final reply
+                      in _quickRepliesFor(state.conversation.interlocutorType))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      // Action one-shot (envoi immédiat), pas une bascule : on
+                      // fixe le rôle accessible à "bouton" plutôt que
+                      // d'hériter du rôle "switch" de NubiaChipVariant.filter.
+                      child: Semantics(
+                        button: true,
+                        child: NubiaChip(
+                          key: reply.key,
+                          label: reply.label,
+                          icon: reply.icon,
+                          variant: NubiaChipVariant.choice,
+                          onTap: state.sending
+                              ? null
+                              : () => _sendQuickReply(reply.label),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Semantics(
-                    button: true,
-                    child: NubiaChip(
-                      key: const Key('messaging_quick_reply_thanks'),
-                      label: 'Merci !',
-                      icon: Icons.check,
-                      variant: NubiaChipVariant.choice,
-                      onTap: state.sending
-                          ? null
-                          : () => _sendQuickReply('Merci !'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Semantics(
-                    button: true,
-                    child: NubiaChip(
-                      key: const Key('messaging_quick_reply_callback'),
-                      label: 'Je rappelle',
-                      icon: Icons.schedule,
-                      variant: NubiaChipVariant.choice,
-                      onTap: state.sending
-                          ? null
-                          : () => _sendQuickReply('Je rappelle'),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -625,6 +650,20 @@ class _ThreadViewState extends State<_ThreadView> {
       ),
     );
   }
+}
+
+/// Puce de réponse rapide (#9005) : libellé + icône + clé de widget, pour
+/// construire le jeu adapté au type d'interlocuteur dans `_quickRepliesFor`.
+class _QuickReply {
+  const _QuickReply({
+    required this.key,
+    required this.label,
+    required this.icon,
+  });
+
+  final Key key;
+  final String label;
+  final IconData icon;
 }
 
 /// Élément affiché dans le fil : soit un message, soit un séparateur de jour
