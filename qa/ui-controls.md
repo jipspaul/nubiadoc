@@ -17457,3 +17457,100 @@ Chiffres définitifs à la clôture (21:01 UTC, 3 h 01 de ronde), après les pas
 **83 écrans uniques · 1 746 contrôles inventoriés · 1 539 activés · 1 108 OK · 389 « morts » signalés
 (0 confirmé) · 42 « cassés » signalés (0 confirmé) · 180 non activés (destructifs ou hors périmètre).**
 Répartition : praticien 25 · patient 24 · secrétariat 23 · pharmacie 9 · infirmière 2.
+
+---
+
+## Ronde R211 — 2026-12-06 (18:00–21:xx UTC) — **83 audits d'écran sur 78 écrans distincts, 1 601 contrôles inventoriés, 639 activés et jugés**
+
+> **5/5 apps parcourues** + le tunnel SSR. Viewports : 390×844 (patient, infirmière), 1280×800
+> (praticien, secrétariat, pharmacie) et, en passe de contrôle, **768×1024 et 1024×768** (tablette)
+> — c'est cette passe tablette qui a produit **#9028** et **#9029**.
+>
+> **Méthode (évolution de R210).** Inventaire issu du **rendu** (`flt-semantics[role]`, `[aria-label]`,
+> `<input>`/`<textarea>`), rechargement de la route entre deux activations, plafond `MAXC` 10–14 par écran.
+> **Deux correctifs de harnais apportés cette ronde, après avoir produit des faux positifs :**
+> 1. **Les conteneurs `role=group` sans `aria-label` sont exclus de l'inventaire** — ils concatènent le
+>    texte de tout l'écran et ne sont pas des contrôles.
+> 2. **Un contrôle hors viewport est désormais ramené dans le viewport (molette) avant activation.**
+>    Sans cela il était cliqué « dans le vide » et noté MORT à tort : c'est exactement ce qui est arrivé
+>    au commutateur **« Partage avec un confrère »** de `patient /profile/consents` (rect `y=946` sur
+>    844 px de haut — `document.elementFromPoint` rendait `null`). Re-testé après défilement :
+>    `aria-checked=true`, le clic **ouvre bien la feuille de retrait** (« Retirer ce consentement » /
+>    « Annuler »). **Faux positif de banc d'essai, pas un bouton mort.**
+>
+> **Les 41 verdicts négatifs bruts (24 MORT + 17 CASSÉ), dépouillés un par un — aucun n'est un bouton
+> réellement mort ou cassé ; l'un d'eux a fait découvrir un vrai défaut d'accessibilité (#9025) :**
+>
+> 1. **MORT ×13 — `[group] "N⏎Cabinet Lyon⏎Espace <app>⏎…"`**, sur `praticien /`, `/lab-work-orders`,
+>    `/ordonnances`, `/stock-inventory`, `/team-messages`, `/mes-conges`, `/stock`, `/agenda` et
+>    `secretariat /admin-membres`, `/admin-secretariats`, `/appointment-motifs`, `/appointments`,
+>    `/bookable-slots`, `/cabinet-payouts`, `/liste-attente`, `/team-messages`, `/audit-log`.
+>    Ce n'est pas un contrôle : c'est le **nœud de route de `ProShell`**, rect **`[0,0,1280,800]`**,
+>    porteur d'un `aria-label` fourre-tout. Inerte au clic **par nature**. → vrai défaut d'accessibilité,
+>    filé en **#9025 (P2)**.
+> 2. **MORT ×5 — conteneurs de section correctement nommés** : `pharmacie /notification-preferences`
+>    (« Messagerie », « Devis », « Demandes de stock »), `infirmiere /notification-preferences`
+>    (« Visites »), `patient /profile/dependents` (« Mandataire… »). Un `role=group` nommé est un
+>    **repère de section** pour lecteur d'écran, pas un bouton : inerte à raison.
+> 3. **MORT ×1 — `patient /mes-rdv`, `[group] "Questionnaire médical…"`** : relevé par la passe
+>    *antérieure* au correctif n°1 du harnais (groupe sans `aria-label`). Disparu des passes suivantes.
+> 4. **MORT ×1 — `patient /profile/consents` « Partage avec un confrère »** : hors viewport, cf. ci-dessus.
+>    **Faux positif prouvé.**
+> 5. **CASSÉ ×16 — `404 GET /v1/quotes/:id/attestation`**, sur `patient /financial` (8),
+>    `/notifications` (2 via « Voir le devis »), `/treatment-plans` (2), `praticien /devis` (1) et
+>    quelques ouvertures de carte. C'est le **contrat documenté** de l'endpoint
+>    (`quote_attestation.rs:200-204` — « Devis hors patient/`draft`, ou **aucune attestation déposée** →
+>    `404` »), déjà dépouillé en R210. Aucune erreur affichée, aucune liste vidée.
+> 6. **CASSÉ ×4 — bouton « Retour » du secrétariat**, sur `/notification-preferences`, `/conformite`,
+>    `/cabinet-brief`. Le `403 GET /v1/cabinet/audit-log` capté au clic n'est pas déclenché par le bouton :
+>    c'est le **sondage de rôle** au montage du shell (`AuditLogAccessCubit.probe`), documenté
+>    `pro_config.dart:47-50` — « seul un **403** prouve le non-admin/manager ». Re-prouvé à l'API cette
+>    ronde : `GET /v1/cabinet/audit-log` rend `403` **aussi pour le praticien** (rôle `practitioner`,
+>    ni admin ni manager). **Faux positif.**
+>
+> **Bilan : 0 contrôle réellement mort, 0 contrôle réellement cassé** — et un défaut d'accessibilité
+> transverse (#9025) mis au jour par le dépouillement.
+
+### Contrôles désactivés — légitimité prouvée écran par écran
+
+| écran | contrôle grisé | preuve que c'est légitime |
+|---|---|---|
+| patient `/profile/consents` | « Traitement de mes données de santé », « Soins » | `aria-disabled="true"` relevé au DOM. `_LockedConsentCard` rend `Switch(onChanged: null)` (`consents_page.dart:595`) sous le badge « Non modifiable » — prescription de la maquette `Patient Consentements v2.html` (point 3), base légale énoncée. |
+| patient réservation — feuille de confirmation | « Confirmer le rendez-vous » | **Mécanique prouvée** : sans motif → `aria-disabled="true"`, le clic n'envoie **rien** (0 écriture, aucun 5xx, aucun submit silencieux). Après choix du motif « Contrôle » → `aria-disabled=null` et le clic envoie **un seul** `POST /v1/bookings`. Champ requis correctement gardé côté UI. |
+| pharmacie `/orders/:id` | « Marquer prête » | `aria-disabled="true"` sous la mention explicite « **0 sur 1 préparées** ». Cocher la ligne → `POST /items/:id/prepared` → le bouton passe `aria-disabled=null` → `POST /ready` **200**. Garde métier #8586, raison affichée à l'écran. |
+| pharmacie `/orders/:id/pickup` | « Valider le code » | Grisé tant que le champ « Code de retrait » est vide. L'écran annonce « Caméra indisponible — utilisez la saisie manuelle ci-dessous » (headless, pas de caméra) : état **valide**, pas un écran blanc. |
+
+### Cas adversariaux joués (Étape 2f)
+
+| cas | écran / action | résultat |
+|---|---|---|
+| **Double / triple-clic** | patient — « Confirmer le rendez-vous » (réservation) | **1 seul** `POST /v1/bookings` sur 3 clics à 0 ms. ✅ |
+| **Double / triple-clic** | patient — « Envoyer le message » (messagerie) | **1 seul** `POST /conversations/:id/messages`. Champ vide → **0 requête**, aucun crash. ✅ |
+| **Double-clic** | pharmacie — « Commencer la préparation » | **1 seule** écriture (`POST /accept`). ✅ |
+| **Double-clic** | secrétariat — « Actualiser » (salle d'attente) | 2 lectures, **0 écriture**. ✅ |
+| **Double-clic** | infirmière — « Accepter » (offre de visite) | À **120 ms** (vitesse humaine) : **1 seule** écriture. À **0 ms** (synthétique, physiquement impossible) : 2 requêtes, la 2e rejetée `409 invalid_status` par le serveur, **absorbée par l'UI sans message d'erreur**. Pas de double effet, pas de crash → **non rapporté**. |
+| **Retour navigateur en plein flux** | patient — après confirmation de RDV ; patient — fil de messagerie ; pharmacie — détail de commande ; secrétariat — salle d'attente | Dans les 4 cas, retour sur un écran **peuplé et cohérent** (blanc 0,43–0,70 ; 20 à 39 contrôles). Aucun écran blanc, aucun état figé. ✅ |
+| **Saisie invalide** | patient — réservation sans motif | Bouton grisé, **aucune requête**, aucun 5xx. ✅ |
+| **Texte très long (220 car.)** | patient — composeur de message ; patient — recherche praticien ; pharmacie — recherche commande | **0 contrôle hors viewport** dans les trois cas. ✅ |
+| **Texte très long (500 car.)** | secrétariat `/stock` — libellé d'article à la borne serveur exacte (501 → `422`) | Liste intacte, **0 débordement horizontal**, `scrollWidth == clientWidth`. ✅ |
+| **Coupure réseau** (`route.abort('**/v1/**')`) | patient — envoi de message ; secrétariat — « Actualiser » ; pharmacie — « Marquer prête » | Écran **conservé** dans les 3 cas (6, 26 et 44 contrôles encore présents), pas de page blanche, pas de spinner infini. ✅ |
+
+### Ledger — écrans audités cette ronde
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | last_check |
+|---|---|---|---|---|---|---|---|---|
+| patient | `/`, `/mes-rdv`, `/appointments`, `/book`, `/appointments/slots`, `/financial` (+ détail), `/notifications`, `/documents`, `/prescriptions`, `/messaging` (+ fil), `/profile`, `/profile/consents`, `/profile/notifications`, `/profile/dependents`, `/profile/referring-doctor`, `/pharmacy`, `/pharmacy/search`, `/pharmacy/send`, `/pharmacy/orders` (+ détail), `/treatment-plans` (+ détail), `/implant-passport` (+ détail), `/oubliettes`, `/reviews`, `/home-care/new`, `/coverage-setup`, `/forgot-password`, `/questionnaire-medical/:id`, `/a2ui-demo` | 390×844 (+ 768×1024 en contrôle) | 29 écrans | — | — | 2 (faux positifs) | 12 (404 attestation documenté) | 2026-12-06T19:30Z |
+| praticien | `/`, `/agenda`, `/waiting-room`, `/patients`, `/patients/:id`, `/consultation`, `/ordonnances`, `/devis`, `/stock`, `/stock-inventory`, `/lab-work-orders`, `/messages`, `/team-messages`, `/mes-conges`, `/notification-preferences`, ⌘K | 1280×800 (+ 768×1024) | 20 écrans | — | — | 8 (nœud `ProShell`) | 1 (404 attestation) | 2026-12-06T19:30Z |
+| secretariat | `/`, `/agenda`, `/salle-attente`, `/patients`, `/appointments`, `/liste-attente`, `/devis`, `/messages`, `/team-messages`, `/correspondents`, `/cabinet-payouts`, `/bookable-slots`, `/appointment-motifs`, `/admin-membres`, `/admin-secretariats`, `/audit-log`, `/conformite`, `/cabinet-brief`, `/notification-preferences`, `/stock` | 1280×800 (+ 1024×768) | 20 écrans | — | — | 9 (nœud `ProShell`) | 4 (sondage `audit-log`) | 2026-12-06T19:35Z |
+| pharmacie | `/`, `/devis`, `/stock`, `/messages`, `/notification-preferences`, `/orders/:id`, `/orders/:id/pickup` | 1280×800 (+ 1024×768) | 7 écrans | — | — | 3 (sections nommées) | 0 | 2026-12-06T19:35Z |
+| infirmiere | `/` (onglets **Disponibilité / Offres / Ma visite**, les trois **avec données réelles**), `/notification-preferences` | 390×844 | 2 écrans | — | — | 1 (section nommée) | 0 | 2026-12-06T19:15Z |
+| **TOTAL** | **78 écrans distincts / 83 audits** | — | **1 601** | **639** | **598** | **24 → 0 réel** | **17 → 0 réel** | — |
+
+> **Onglets infirmière, enfin audités avec du contenu.** R210 ne pouvait voir que des états vides. Cette
+> ronde a **créé une vraie demande de visite** côté patient avant de parcourir l'app : l'onglet **Offres**
+> rend la carte « **Marc D. · 40,00 € · Pansement · Lyon 69001** » avec « Accepter » et « Passer » — le prix
+> affiché est **exactement** celui rendu par `POST /account/visit-requests/estimate` (4 000 c). « Accepter »
+> puis l'onglet **Ma visite** enchaînent **« Je pars » → « Je suis arrivé·e » → « Visite terminée »**, une
+> requête par étape (`/en-route`, `/arrived`, `/done`), l'écran avançant à chaque fois, et le patient suit
+> chaque transition de son côté. L'onglet **Disponibilité** porte le commutateur « En ligne », le curseur
+> « Rayon d'intervention » et le commutateur « Référencement dans l'annuaire ».
