@@ -448,6 +448,28 @@ pub struct CabinetImplantPassportResponse {
     pub data: Vec<CabinetImplantItem>,
 }
 
+/// Query de `GET /v1/cabinet/patients/:id/implants`.
+#[derive(Deserialize)]
+pub struct CabinetImplantsQuery {
+    /// `limit` (défaut 200, max 500) et `offset` bornent le résultat (#9014 :
+    /// avant, l'endpoint renvoyait le passeport implantaire entier du
+    /// patient, sans aucune borne — 52 éléments/7,2 Ko sur le cabinet de
+    /// démo). Même doctrine que `cabinet_correspondents::ListCorrespondentsQuery`
+    /// (#8930).
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#9014).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#9014).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#9014).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#9014).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
+}
+
 /// `GET /v1/cabinet/patients/:id/implants` — liste les implants posés à un
 /// patient, vue cabinet (#4830).
 ///
@@ -458,11 +480,33 @@ pub struct CabinetImplantPassportResponse {
 /// `GET /v1/implant-passport` (vue patient), inclut `implant_ref` —
 /// traçabilité dispositif médical (rappel de lot) requise à la saisie mais
 /// jamais restituée avant ce correctif.
+///
+/// `limit`/`offset` bornent le résultat ; `?page`/`?per_page`/`?perPage`/
+/// `?pageSize` sont refusés explicitement (`400 unsupported_pagination_param`,
+/// #9014 : avant, aucun extracteur de pagination n'existait et l'endpoint
+/// rendait systématiquement le passeport entier, quels que soient les
+/// paramètres fournis).
 pub async fn list_cabinet_implants(
     State(state): State<AppState>,
     claims: ProPractitionerClaims,
     Path(patient_id): Path<Uuid>,
+    Query(params): Query<CabinetImplantsQuery>,
 ) -> Result<Json<CabinetImplantPassportResponse>, AppError> {
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
+    let limit: i64 = params.limit.unwrap_or(200).clamp(1, 500);
+    let offset: i64 = params.offset.unwrap_or(0).max(0);
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
@@ -506,10 +550,13 @@ pub async fn list_cabinet_implants(
         "SELECT id, brand, implant_ref, lot_number, placement_date, tooth_position, notes \
          FROM implant_passport \
          WHERE patient_id = $1 AND cabinet_id = $2 AND deleted_at IS NULL \
-         ORDER BY placement_date DESC NULLS LAST, id DESC",
+         ORDER BY placement_date DESC NULLS LAST, id DESC \
+         LIMIT $3 OFFSET $4",
     )
     .bind(patient_id)
     .bind(claims.cabinet_id)
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;

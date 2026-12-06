@@ -932,17 +932,60 @@ pub struct ListCabinetTreatmentPlansResponse {
     pub data: Vec<CabinetTreatmentPlanItem>,
 }
 
+/// Query de `GET /v1/cabinet/patients/:id/treatment-plans`.
+#[derive(Deserialize)]
+pub struct CabinetTreatmentPlansQuery {
+    /// `limit` (défaut 200, max 500) et `offset` bornent le résultat (#9014 :
+    /// avant, l'endpoint renvoyait tous les plans de traitement du patient,
+    /// sans aucune borne — 95 éléments/257 Ko sur le cabinet de démo). Même
+    /// doctrine que `cabinet_correspondents::ListCorrespondentsQuery` (#8930).
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#9014).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#9014).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#9014).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#9014).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
+}
+
 /// `GET /v1/cabinet/patients/:id/treatment-plans` — plans de traitement d'un
 /// patient, avec leurs phases (écran praticien #4051 : liste + création).
 ///
 /// Praticien uniquement (via `ProPractitionerClaims`). `cabinet_id` extrait du
 /// JWT, jamais du path (invariant tenancy). Patient inexistant ou hors tenant
 /// → 404. Tri des plans par `created_at DESC`, des phases par `position ASC`.
+///
+/// `limit`/`offset` bornent le résultat ; `?page`/`?per_page`/`?perPage`/
+/// `?pageSize` sont refusés explicitement (`400 unsupported_pagination_param`,
+/// #9014 : avant, aucun extracteur de pagination n'existait et l'endpoint
+/// rendait systématiquement tous les plans du patient, quels que soient les
+/// paramètres fournis).
 pub async fn list_cabinet_treatment_plans(
     State(state): State<AppState>,
     claims: ProPractitionerClaims,
     Path(patient_id): Path<Uuid>,
+    Query(params): Query<CabinetTreatmentPlansQuery>,
 ) -> Result<Json<ListCabinetTreatmentPlansResponse>, AppError> {
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
+    let limit: i64 = params.limit.unwrap_or(200).clamp(1, 500);
+    let offset: i64 = params.offset.unwrap_or(0).max(0);
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
@@ -972,10 +1015,13 @@ pub async fn list_cabinet_treatment_plans(
     let plan_rows = sqlx::query(
         "SELECT id, title, status, created_at FROM treatment_plan \
          WHERE patient_id = $1 AND cabinet_id = $2 AND deleted_at IS NULL \
-         ORDER BY created_at DESC",
+         ORDER BY created_at DESC \
+         LIMIT $3 OFFSET $4",
     )
     .bind(patient_id)
     .bind(claims.cabinet_id)
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| AppError::Internal)?;
