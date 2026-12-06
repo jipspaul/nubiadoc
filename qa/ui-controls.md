@@ -1,10 +1,16 @@
-## Ronde R209 — 2026-12-06 (06:00–08:30 UTC) — **131 audits d'écran sur 75 écrans distincts, 2 656 contrôles inventoriés, 1 448 activés et jugés** (1 418 OK · **2 « morts » et 28 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 12 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
+## Ronde R209 — 2026-12-06 (06:00–08:30 UTC) — **143 audits d'écran sur 75 écrans distincts, 2 954 contrôles inventoriés, 1 607 activés et jugés** (1 576 OK · **3 « morts » et 28 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 12 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
 
 > **Méthode (inchangée depuis R208).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
 > restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
 > (`MAXC`, 14 par défaut, **34** sur l'agenda secrétariat).
 >
 > **Deux angles morts du verdict automatique, identifiés et corrigés cette ronde — à garder pour les suivantes :**
+> 0. **« MORT » ≠ bouton mort quand la repeinture est discrète.** Le tri « **Plus proche d'abord** » de
+>    patient `/mes-rdv` a été jugé mort ; re-testé à la main, il **fonctionne parfaitement** : le libellé
+>    bascule en « **Plus lointain d'abord** », l'ordre des cartes s'inverse réellement, et un second clic
+>    **restaure exactement l'ordre initial** (comparaison des 6 premières cartes, identiques au caractère près).
+>    L'empreinte pixel+Semantics ne distingue pas une liste ré-ordonnée dont les cartes se ressemblent.
+>    **Pour un contrôle de tri/filtre, comparer le CONTENU ordonné, pas une empreinte globale.**
 > 1. **« MORT » ≠ bouton mort quand l'effet est hors page.** « Modifier la photo de profil » (patient `/profile`)
 >    a été jugé mort : il ouvre en réalité le **sélecteur de fichier natif**, qui ne change ni le DOM, ni l'arbre
 >    Semantics, ni un seul pixel. Re-test avec `page.on('filechooser')` → l'événement se déclenche aux **deux**
@@ -107,7 +113,12 @@
 | secretariat | `/patients` (1440×900) | 42 | 14 | 14 | 0 | 0 | 2026-12-06T08:20Z |
 | secretariat | `/messages` (1440×900) | 37 | 14 | 14 | 0 | 0 | 2026-12-06T08:20Z |
 | secretariat | `/team-messages` (1440×900) | 28 | 14 | 14 | 0 | 0 | 2026-12-06T08:20Z |
-| **TOTAL R209** | **131 audits / 75 écrans distincts** | **2656** | **1448** | **1418** | **2 bruts → 0 réel** | **28 bruts → 0 réel** | |
+| patient | `/mes-rdv` (430×932) | 17 | 12 | 11 | 1 | 0 | 2026-12-06T08:30Z |
+| patient | `/documents` (430×932) | 32 | 14 | 14 | 0 | 0 | 2026-12-06T08:30Z |
+| praticien | `/ordonnances` (1440×900) | 20 | 14 | 14 | 0 | 0 | 2026-12-06T08:30Z |
+| secretariat | `/cabinet-stats` (1440×900) | 24 | 14 | 14 | 0 | 0 | 2026-12-06T08:30Z |
+| secretariat | `/correspondents` (1440×900) | 48 | 13 | 13 | 0 | 0 | 2026-12-06T08:30Z |
+| **TOTAL R209** | **143 audits / 75 écrans distincts** | **2954** | **1607** | **1576** | **3 bruts → 0 réel** | **28 bruts → 0 réel** | |
 
 > ### Cas adversariaux joués cette ronde (Étape 2f) — 10 cas, **1 défaut**
 > | cas | écran | résultat |
