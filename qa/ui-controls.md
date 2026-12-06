@@ -1,4 +1,4 @@
-## Ronde R209 — 2026-12-06 (06:00–07:15 UTC) — **55 audits d'écran sur 52 écrans distincts, 1 030 contrôles inventoriés, 552 activés et jugés** (539 OK · **1 « mort » et 12 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 9 désactivés, légitimité prouvée) ; **5/5 apps parcourues**, deux viewports sur secrétariat (1280 **et** 1440) et pharmacie
+## Ronde R209 — 2026-12-06 (06:00–08:00 UTC) — **99 audits d'écran sur 73 écrans distincts, 1 912 contrôles inventoriés, 1 064 activés et jugés** (1 043 OK · **1 « mort » et 20 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 11 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
 
 > **Méthode (inchangée depuis R208).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
 > restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
@@ -73,7 +73,30 @@
 | secretariat | `/salle-attente` (1440×900) | 26 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
 | secretariat | `/stock` (1440×900) | 43 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
 | secretariat | `/tasks` (1440×900) | 5 | 5 | 4 | 0 | 1 — 1 « cassé » **faux positif** — même 403 `/v1/cabinet/audit-log` au retour. | 2026-12-06T07:10Z |
-| **TOTAL R209** | **55 audits / 52 écrans distincts** | **1030** | **552** | **539** | **1 brut → 0 réel** | **12 bruts → 0 réel** | |
+| pharmacie | `/` (1440×900) | 29 | 13 | 13 | 0 | 0 | 2026-12-06T07:5xZ |
+| pharmacie | `/devis` (1440×900) | 28 | 13 | 13 | 0 | 0 | 2026-12-06T07:5xZ |
+| patient | `/appointments` (390×844) | 15 | 12 | 12 | 0 | 0 | 2026-12-06T07:55Z |
+| patient | `/home-care` (390×844) | 17 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| patient | `/profile/dependents` (390×844) | 19 | 5 | 5 | 0 | 0 | 2026-12-06T07:55Z |
+| patient | `/book` (390×844) | 15 | 12 | 12 | 0 | 0 | 2026-12-06T07:55Z |
+| praticien | `/ordonnances` (1280×800) | 20 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| praticien | `/messages` (1280×800) | 27 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| praticien | `/team-messages` (1280×800) | 25 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| praticien | `/waiting-room` (1280×800) | 21 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| praticien | `/stock` (1280×800) | 21 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| praticien | `/lab-work-orders` (1280×800) | 24 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| praticien | `/agenda` (1280×800) | 27 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| praticien | `/notification-preferences` (1280×800) | 12 | 12 | 12 | 0 | 0 | 2026-12-06T07:55Z |
+| praticien | `/` (1280×800) | 29 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| secretariat | `/correspondents` (1280×800) | 47 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| secretariat | `/conges` (1280×800) | 35 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| secretariat | `/bookable-slots` (1280×800) | 25 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| secretariat | `/appointments` (1280×800) | 29 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| secretariat | `/cabinet-payouts` (1280×800) | 26 | 14 | 14 | 0 | 0 | 2026-12-06T07:55Z |
+| secretariat | `/messages` (1280×800) | 36 | 14 | 12 | 0 | 2 | 2026-12-06T07:55Z |
+| secretariat | `/onboard` (1280×800) | 1 | 1 | 0 | 0 | 1 | 2026-12-06T07:55Z |
+| secretariat | `/team-messages` (1280×800) | 27 | 14 | 13 | 0 | 1 | 2026-12-06T07:55Z |
+| **TOTAL R209** | **99 audits / 73 écrans distincts** | **1912** | **1064** | **1043** | **1 brut → 0 réel** | **20 bruts → 0 réel** | |
 
 > ### Cas adversariaux joués cette ronde (Étape 2f) — 10 cas, **1 défaut**
 > | cas | écran | résultat |
