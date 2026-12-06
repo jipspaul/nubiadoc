@@ -4992,7 +4992,7 @@ rendent désormais `60,00 €` / `0,00 €` / `0,00 €` / `60,00 €`, un seul 
 
 ---
 
-## Ronde R211 — 2026-12-06 (18:00–21:xx UTC) — **10 écrans comparés à LEUR maquette (rendu + mécanique exécutée)**, 3 divergences filées
+## Ronde R211 — 2026-12-06 (18:00–20:00 UTC) — **12 écrans comparés à LEUR maquette (rendu + mécanique exécutée)**, 3 divergences filées
 
 > **Ciblage.** `git log -1 -- qa/explored-paths.md` = `36f31de3` = **HEAD** : aucun merge de code depuis le
 > dernier registre, donc pas de cible diff-driven. Rotation appliquée sur les maquettes au `last_check`

@@ -15267,10 +15267,10 @@ Le filtre d'octet NUL réel, lui, est testé ailleurs — cf. `reject_nul_byte` 
 
 ---
 
-# Ronde R211 — 2026-12-06 (18:00–21:xx UTC)
+# Ronde R211 — 2026-12-06 (18:00–20:00 UTC)
 
-**8 findings déposés (1 P1, 7 P2)** · **5/5 apps parcourues** + tunnel SSR · **78 écrans / 639 contrôles activés**
-· **10 écrans comparés à leur maquette design-v2** · **matrice cross-app X1→X12 couverte en entier**.
+**8 findings déposés (1 P1, 7 P2)** · **5/5 apps parcourues** + tunnel SSR · **85 écrans / 669 contrôles activés**
+· **12 écrans comparés à leur maquette design-v2** · **matrice cross-app X1→X12 couverte en entier**.
 
 > **Ciblage diff-driven (Étape 1bis) — néant assumé.** `git log -1 --format=%H -- qa/explored-paths.md`
 > rend `36f31de3`, qui **est HEAD** : aucun merge de code depuis le dernier registre (les deux derniers

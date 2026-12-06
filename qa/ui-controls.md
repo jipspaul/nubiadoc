@@ -17460,7 +17460,7 @@ Répartition : praticien 25 · patient 24 · secrétariat 23 · pharmacie 9 · i
 
 ---
 
-## Ronde R211 — 2026-12-06 (18:00–21:xx UTC) — **83 audits d'écran sur 78 écrans distincts, 1 601 contrôles inventoriés, 639 activés et jugés**
+## Ronde R211 — 2026-12-06 (18:00–20:00 UTC) — **94 audits d'écran sur 85 écrans distincts, 1 634 contrôles inventoriés, 669 activés et jugés**
 
 > **5/5 apps parcourues** + le tunnel SSR. Viewports : 390×844 (patient, infirmière), 1280×800
 > (praticien, secrétariat, pharmacie) et, en passe de contrôle, **768×1024 et 1024×768** (tablette)
@@ -17544,7 +17544,7 @@ Répartition : praticien 25 · patient 24 · secrétariat 23 · pharmacie 9 · i
 | secretariat | `/`, `/agenda`, `/salle-attente`, `/patients`, `/appointments`, `/liste-attente`, `/devis`, `/messages`, `/team-messages`, `/correspondents`, `/cabinet-payouts`, `/bookable-slots`, `/appointment-motifs`, `/admin-membres`, `/admin-secretariats`, `/audit-log`, `/conformite`, `/cabinet-brief`, `/notification-preferences`, `/stock` | 1280×800 (+ 1024×768) | 20 écrans | — | — | 9 (nœud `ProShell`) | 4 (sondage `audit-log`) | 2026-12-06T19:35Z |
 | pharmacie | `/`, `/devis`, `/stock`, `/messages`, `/notification-preferences`, `/orders/:id`, `/orders/:id/pickup` | 1280×800 (+ 1024×768) | 7 écrans | — | — | 3 (sections nommées) | 0 | 2026-12-06T19:35Z |
 | infirmiere | `/` (onglets **Disponibilité / Offres / Ma visite**, les trois **avec données réelles**), `/notification-preferences` | 390×844 | 2 écrans | — | — | 1 (section nommée) | 0 | 2026-12-06T19:15Z |
-| **TOTAL** | **78 écrans distincts / 83 audits** | — | **1 601** | **639** | **598** | **24 → 0 réel** | **17 → 0 réel** | — |
+| **TOTAL** | **85 écrans distincts / 94 audits** | — | **1 634** | **669** | **628** | **23 → 0 réel** | **18 → 0 réel** | — |
 
 > **Onglets infirmière, enfin audités avec du contenu.** R210 ne pouvait voir que des états vides. Cette
 > ronde a **créé une vraie demande de visite** côté patient avant de parcourir l'app : l'onglet **Offres**
