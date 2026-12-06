@@ -735,15 +735,14 @@ class _AppointmentCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // #5261 : le rail de date (jour/n°/heure) remplace l'avatar
-                // d'initiales comme repère visuel primaire sur une carte
-                // à venir — la variante « passée » (`.rail.past`) est traitée
-                // par un autre ticket, l'historique garde donc l'avatar ici.
-                isHistory
-                    ? NubiaAvatar(
-                        initials:
-                            appointmentInitials(appointment.practitionerName))
-                    : _DateRail(startsAt: appointment.startsAt),
+                // #5261/#9024 : le rail de date (jour/n°/heure) remplace
+                // l'avatar d'initiales comme repère visuel primaire sur
+                // toute carte, y compris l'historique (variante
+                // neutralisée `.rail.past`).
+                _DateRail(
+                  startsAt: appointment.startsAt,
+                  isPast: isHistory,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -861,14 +860,15 @@ class _AppointmentCard extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// Rail de date (maquette design-v2, issue #5261) : remplace l'avatar
-/// d'initiales en tête de carte « à venir » — jour abrégé / n° du jour /
-/// heure empilés, 52px de large, radius 13, fond `brand50`, bordure
-/// `brand100`, texte `brand700`. Jour et heure dérivés de `startsAt.toLocal()`
-/// (jamais UTC, cf. #4620/#4618). La variante passée (`.rail.past`) est hors
-/// scope, cf. [_AppointmentCard].
+/// d'initiales en tête de carte — jour abrégé / n° du jour / heure
+/// empilés, 52px de large, radius 13. Teinte `brand50`/`brand100`/`brand700`
+/// sur une carte « à venir », neutralisée `n100`/`n200`/`n500` (`.rail.past`,
+/// issue #9024) sur une carte d'historique. Jour et heure dérivés de
+/// `startsAt.toLocal()` (jamais UTC, cf. #4620/#4618).
 class _DateRail extends StatelessWidget {
-  const _DateRail({required this.startsAt});
+  const _DateRail({required this.startsAt, this.isPast = false});
   final DateTime startsAt;
+  final bool isPast;
 
   static const _weekdaysAbbrev = [
     'Lun',
@@ -887,13 +887,17 @@ class _DateRail extends StatelessWidget {
     final number = local.day.toString().padLeft(2, '0');
     final hour = local.hour.toString().padLeft(2, '0');
     final minute = local.minute.toString().padLeft(2, '0');
+    final backgroundColor =
+        isPast ? NubiaColors.n100 : NubiaColors.brand50;
+    final borderColor = isPast ? NubiaColors.n200 : NubiaColors.brand100;
+    final textColor = isPast ? NubiaColors.n500 : NubiaColors.brand700;
     return Container(
       width: 52,
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
       decoration: BoxDecoration(
-        color: NubiaColors.brand50,
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: NubiaColors.brand100),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -904,7 +908,7 @@ class _DateRail extends StatelessWidget {
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.6,
-              color: NubiaColors.brand700.withValues(alpha: 0.75),
+              color: textColor.withValues(alpha: 0.75),
             ),
           ),
           const SizedBox(height: 2),
@@ -913,16 +917,16 @@ class _DateRail extends StatelessWidget {
             style: GoogleFonts.fraunces(
               fontSize: 23,
               fontWeight: FontWeight.w600,
-              color: NubiaColors.brand700,
+              color: textColor,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             '$hour:$minute',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: NubiaColors.brand700,
+              color: textColor,
             ),
           ),
         ],
