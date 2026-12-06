@@ -546,6 +546,10 @@ async fn parse_keywords_implantologue_resolves_implantologie_specialty() {
 /// '%mal%'`), résolvant à tort la spécialité Orthodontie (qui ne traite pas
 /// la douleur dentaire) avant même d'examiner « dent », le mot qui porte le
 /// sens. Le match doit désormais porter sur le mot entier (frontière `\y`).
+/// #8989 : ce durcissement déplaçait le problème sur « dent », mot entier du
+/// motif multi-mots « dent manquante » (acte « Pose d'implant ») — « mal de
+/// dent » résolvait alors à tort Implantologie. Les deux specialties de
+/// niche sont donc exclues ici, pas seulement Orthodontie.
 #[tokio::test]
 async fn parse_keywords_mal_de_dent_does_not_resolve_orthodontie() {
     if !db_available() {
@@ -576,7 +580,56 @@ async fn parse_keywords_mal_de_dent_does_not_resolve_orthodontie() {
         "« mal de dent » ne doit jamais résoudre Orthodontie, obtenu : {}",
         v["query"]["specialty"]
     );
+    assert_ne!(
+        v["query"]["specialty"], "d2000000-0000-0000-0000-000000000002",
+        "« mal de dent » ne doit jamais résoudre Implantologie, obtenu : {}",
+        v["query"]["specialty"]
+    );
     assert_ne!(v["interpretation"], "Orthodontie");
+    assert_ne!(v["interpretation"], "Implantologie");
+}
+
+/// #8989 : repro exacte de l'issue — « rage de dent » (qui résolvait
+/// correctement en Omnipratique avant #8986) et « dent mal » régressaient
+/// tous deux vers Implantologie une fois le mot « dent » seul capable de
+/// matcher le motif multi-mots « dent manquante ». Ni l'un ni l'autre ne
+/// doit résoudre une spécialité de niche : `dent` matche désormais la
+/// profession « Chirurgien-dentiste » (substring, comme « dentiste » seul),
+/// qui porte plusieurs spécialités (Omnipratique + Implantologie) et ne
+/// collapse donc pas (#3618) — `specialty` reste `null`.
+#[tokio::test]
+async fn parse_keywords_rage_de_dent_and_dent_mal_do_not_resolve_implantologie() {
+    if !db_available() {
+        return;
+    }
+
+    for q in ["rage de dent", "dent mal"] {
+        let response = app(state(app_pool().await))
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/search/parse")
+                    .header("content-type", "application/json")
+                    .body(Body::from(format!(r#"{{"q":"{q}"}}"#)))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+        assert_ne!(
+            v["query"]["specialty"], "d2000000-0000-0000-0000-000000000002",
+            "« {q} » ne doit jamais résoudre Implantologie, obtenu : {}",
+            v["query"]["specialty"]
+        );
+        assert_ne!(v["interpretation"], "Implantologie", "pour « {q} »");
+    }
 }
 
 /// #8666 : repro exacte de l'issue — « dentiste dubois » (profession +
