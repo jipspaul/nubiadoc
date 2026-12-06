@@ -125,7 +125,7 @@ pub struct DocumentItem {
 /// même pattern que l'audit juste après (et que `reminders.rs`) ; `provider`
 /// (annuaire public, `is_listed = true`) fournit le nom déjà formaté du
 /// praticien sans dépendre de ce GUC.
-async fn resolve_cabinet_issuer(
+pub(crate) async fn resolve_cabinet_issuer(
     tx: &mut sqlx::PgConnection,
     cabinet_id: Uuid,
     uploaded_by: Option<Uuid>,

@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AppError, ProPractitionerClaims, ProSecretaryPlusClaims},
+    documents::resolve_cabinet_issuer,
     upload_storage, AppState, ObjectStorage,
 };
 
@@ -1298,6 +1299,11 @@ pub struct PatientDocumentItem {
     pub mime_type: String,
     pub size_bytes: i64,
     pub created_at: String,
+    /// Provenance affichée côté cabinet (#8987) : symétrique du `issuer`
+    /// côté coffre-fort patient (`documents.rs`) — un praticien qui lit ce
+    /// dossier doit pouvoir distinguer une pièce émise par le cabinet d'un
+    /// dépôt du patient, ce que la seule forme du DTO ne permettait pas.
+    pub issuer: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1505,7 +1511,8 @@ pub async fn list_patient_documents(
     //   patient_account_id (résolu depuis patient.id, symétrique à la policy
     //   RLS document_cabinet_read_via_patient_account, migration 0135).
     let rows = sqlx::query(
-        "SELECT d.id, d.category, d.filename, d.mime_type, d.size_bytes, d.created_at \
+        "SELECT d.id, d.category, d.filename, d.mime_type, d.size_bytes, d.created_at, \
+         d.cabinet_id, d.uploaded_by \
          FROM document d \
          WHERE ( \
            (d.patient_id = $1 AND d.cabinet_id = $2) \
@@ -1556,8 +1563,6 @@ pub async fn list_patient_documents(
     .await
     .map_err(|_| AppError::Internal)?;
 
-    tx.commit().await.map_err(|_| AppError::Internal)?;
-
     let has_more = rows.len() > limit as usize;
     let visible = if has_more {
         &rows[..limit as usize]
@@ -1577,9 +1582,24 @@ pub async fn list_patient_documents(
         let size_bytes: i64 = row.try_get("size_bytes").map_err(|_| AppError::Internal)?;
         let doc_created_at: chrono::DateTime<chrono::Utc> =
             row.try_get("created_at").map_err(|_| AppError::Internal)?;
+        let doc_cabinet_id: Option<Uuid> =
+            row.try_get("cabinet_id").map_err(|_| AppError::Internal)?;
+        let uploaded_by: Option<Uuid> =
+            row.try_get("uploaded_by").map_err(|_| AppError::Internal)?;
 
         last_created_at = Some(doc_created_at);
         last_id = Some(did);
+
+        // Provenance côté cabinet (#8987), symétrique du `issuer` du
+        // coffre-fort patient (`documents.rs`) : document plateforme
+        // (`cabinet_id` absent) — toujours un dépôt du patient, cf. clause
+        // WHERE ci-dessus — sinon émis par ce cabinet.
+        let issuer = match doc_cabinet_id {
+            None => Some("Déposé par le patient".to_string()),
+            Some(doc_cabinet_id) => {
+                resolve_cabinet_issuer(&mut tx, doc_cabinet_id, uploaded_by).await?
+            }
+        };
 
         data.push(PatientDocumentItem {
             id: did,
@@ -1588,8 +1608,11 @@ pub async fn list_patient_documents(
             mime_type,
             size_bytes,
             created_at: doc_created_at.to_rfc3339(),
+            issuer,
         });
     }
+
+    tx.commit().await.map_err(|_| AppError::Internal)?;
 
     let next_cursor = if has_more {
         last_created_at
