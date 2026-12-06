@@ -1314,6 +1314,129 @@ void main() {
     });
 
     testWidgets(
+        '#8968 : une chaîne de 4 RDV dont la concurrence maximale est 2 '
+        'reçoit 2 couloirs (pas 4) et chaque bloc affiche son texte',
+        (tester) async {
+      final day = _thisWeekMonday().add(const Duration(days: 1));
+      DateTime at(int hour, int minute) =>
+          DateTime(day.year, day.month, day.day, hour, minute);
+
+      // Chaîne A↔B↔C↔D (A-B, B-C, C-D se chevauchent deux à deux) mais
+      // jamais plus de 2 RDV simultanés : 2 couloirs doivent suffire.
+      final entries = [
+        AgendaEntry(
+          id: 'g-chain-a',
+          cabinetId: 'cab-1',
+          practitionerId: 'prac-1',
+          practitionerName: 'Dr Martin',
+          startsAt: at(8, 0),
+          endsAt: at(8, 9),
+          patientName: 'Patient A',
+          isFree: false,
+          status: 'done',
+        ),
+        AgendaEntry(
+          id: 'g-chain-b',
+          cabinetId: 'cab-1',
+          practitionerId: 'prac-2',
+          practitionerName: 'Dr Petit',
+          startsAt: at(8, 0),
+          endsAt: at(8, 16),
+          patientName: 'Patient B',
+          isFree: false,
+          status: 'done',
+        ),
+        AgendaEntry(
+          id: 'g-chain-c',
+          cabinetId: 'cab-1',
+          practitionerId: 'prac-1',
+          practitionerName: 'Dr Martin',
+          startsAt: at(8, 12),
+          endsAt: at(8, 42),
+          patientName: 'Patient C',
+          isFree: false,
+          status: 'done',
+        ),
+        AgendaEntry(
+          id: 'g-chain-d',
+          cabinetId: 'cab-1',
+          practitionerId: 'prac-2',
+          practitionerName: 'Dr Petit',
+          startsAt: at(8, 20),
+          endsAt: at(8, 40),
+          patientName: 'Patient D',
+          isFree: false,
+          status: 'done',
+        ),
+        // Référence hors cluster : RDV isolé, pleine largeur (columns == 1).
+        AgendaEntry(
+          id: 'g-chain-ref',
+          cabinetId: 'cab-1',
+          practitionerId: 'prac-1',
+          practitionerName: 'Dr Martin',
+          startsAt: at(10, 0),
+          endsAt: at(10, 30),
+          patientName: 'Patient Ref',
+          isFree: false,
+          status: 'done',
+        ),
+      ];
+
+      when(() => mockGetAgenda(any())).thenAnswer((_) async => Right(entries));
+      when(() => mockListSlots(from: any(named: 'from'), to: any(named: 'to')))
+          .thenAnswer((_) async => const Right([]));
+
+      final gi = GetIt.instance;
+      await gi.reset();
+      gi.registerFactory<AgendaBloc>(() => AgendaBloc(
+            getAgenda: mockGetAgenda,
+            createAppointment: mockCreate,
+            confirmAppointment: mockConfirm,
+            checkinAppointment: mockCheckin,
+            cancelAppointment: mockCancel,
+            rescheduleAppointment: mockReschedule,
+            listSlots: mockListSlots,
+            listPractitioners: mockListPractitioners,
+            createAppointmentTask: mockCreateTask,
+          ));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NubiaTheme.light,
+          home: const Scaffold(body: AgendaPage()),
+        ),
+      );
+      await tester.pump();
+
+      final blockA = find.byKey(const Key('entry_g-chain-a'));
+      final blockB = find.byKey(const Key('entry_g-chain-b'));
+      final blockC = find.byKey(const Key('entry_g-chain-c'));
+      final blockD = find.byKey(const Key('entry_g-chain-d'));
+      final blockRef = find.byKey(const Key('entry_g-chain-ref'));
+      expect(blockA, findsOneWidget);
+      expect(blockB, findsOneWidget);
+      expect(blockC, findsOneWidget);
+      expect(blockD, findsOneWidget);
+      expect(blockRef, findsOneWidget);
+
+      // Concurrence maximale réelle = 2 → chaque bloc du cluster occupe la
+      // moitié de la largeur pleine (columns == 2), pas un quart.
+      final fullWidth = tester.getRect(blockRef).width;
+      final halfWidth = fullWidth / 2;
+      for (final block in [blockA, blockB, blockC, blockD]) {
+        expect(tester.getRect(block).width, closeTo(halfWidth, 0.5));
+      }
+
+      // Le texte des 4 blocs est bien peint (pas de rectangle vide).
+      expect(find.text('Patient A'), findsOneWidget);
+      expect(find.text('Patient B'), findsOneWidget);
+      expect(find.text('Patient C'), findsOneWidget);
+      expect(find.text('Patient D'), findsOneWidget);
+
+      await GetIt.instance.reset();
+    });
+
+    testWidgets(
         '#6393 : un RDV annulé au même créneau qu\'un RDV confirmé ne '
         "s'affiche pas dans la grille et ne masque plus le RDV confirmé",
         (tester) async {
