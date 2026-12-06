@@ -1,4 +1,4 @@
-## Ronde R208 — 2026-12-06 (00:00–02:3x UTC) — **58 audits d'écran, 629 contrôles inventoriés, 412 activés et jugés** (360 OK bruts · **22 morts bruts et 30 cassés bruts, TOUS dépouillés, aucun n'est un défaut** · 9 désactivés, légitimité prouvée) ; **5/5 apps parcourues**, les 18 écrans du secrétariat couverts
+## Ronde R208 — 2026-12-06 (00:00–03:0x UTC) — **63 audits d'écran sur 55 écrans distincts, 679 contrôles inventoriés, 451 activés et jugés** (386 OK bruts · **26 morts bruts et 39 cassés bruts, TOUS dépouillés, aucun n'est un défaut** · 10 désactivés, légitimité prouvée) ; **5/5 apps parcourues**, les 18 écrans du secrétariat **et** les 13 du praticien couverts
 
 > **Méthode.** Inventaire issu du **rendu** : `flt-semantics[role]` (button/switch/checkbox/tab/…) **plus**
 > les `<input>`/`<textarea>` de `flt-text-editing` — les champs Flutter web ne portent **pas** `role=textbox`,
@@ -103,6 +103,31 @@ le `textarea` accepte bien la frappe (valeur DOM relue : `"QA R208 message equip
 `201 POST /v1/cabinet/messages` **puis** `200 POST /v1/cabinet/messages/:id/pin`, et le message apparaît
 dans le fil. Au passage, la famille #8863/#8874/#8924 est re-vérifiée : **le texte saisi survit au clic sur
 « Épingler »** et part intact.
+
+### Complément 2 — les 5 derniers écrans du praticien (02:55–03:05 UTC)
+
+| app | écran/route | inventoriés | activés | OK | morts | cassés | last_check |
+|---|---|---|---|---|---|---|---|
+| praticien | `/patients` (liste) | 16 | 12 | 12 | 0 | 0 (9 « cassés » = garde §14, cf. ci-dessous) | 2026-12-06T02:56Z |
+| praticien | `/consultation` | 18 | 12 | 12 | 0 | 0 | 2026-12-06T02:58Z |
+| praticien | `/ordonnances` | 1 | 1 | 1 | 0 | 0 | 2026-12-06T02:59Z |
+| praticien | `/messages` (patients) | 8 | 8 | 8 | 0 | 0 | 2026-12-06T03:00Z |
+| praticien | `/team-messages` | 7 | 6 | 6 | 0 | 0 (4 « morts » = mécaniques à effet différé, cf. ci-dessous) | 2026-12-06T03:04Z |
+
+**Les 9 « cassés » de `/patients` sont la garde « relation de soin » (§14), et elle est bien habillée.**
+Ouvrir la fiche d'un patient que ce praticien n'a jamais suivi déclenche six 403 d'affilée
+(`/notes`, `/medical-record`, `/treatment-plans`, `/orthodontics`, `/prescriptions`) — et l'écran rend
+exactement ce qu'il doit : pastille « **Dossier non accessible** » en en-tête, puis un encart par section
+(« *Vous n'avez pas encore suivi ce patient — l'historique clinique n'est pas accessible.* », idem pour les
+plans de traitement et le suivi orthodontique). La partie administrative (e-mail, solde, étiquettes) reste
+lisible. Aucun écran blanc, aucune erreur brute.
+
+**Les 4 « morts » de `/team-messages` praticien sont les mêmes qu'au secrétariat, et tout aussi sains** —
+vérifié sur les **deux** apps plutôt que déduit de l'une : le `textarea` prend la frappe
+(`"QA R208 message equipe"` relu dans le DOM) et active « Envoyer » ; « Mentionner » ajoute `@` au composeur ;
+« Épingler » est une bascule locale dont l'effet part à l'envoi (`201 POST /v1/cabinet/messages` **puis**
+`200 POST /v1/cabinet/messages/:id/pin`). Le texte saisi survit au clic — la famille #8863/#8874/#8924 tient
+sur les deux fronts.
 
 ---
 
