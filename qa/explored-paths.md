@@ -1,4 +1,4 @@
-## Ronde R209 — 2026-12-06 (06:00–08:30 UTC) — **11 findings** (#8985 **P1**, #8974 **P1**, #8972 P2, #8975 P2, #8976 P2, #8977 P2, #8980 P2, #8981 P2, #8982 P2, #8983 P2, #8987 P2) — **5/5 apps parcourues** + tunnel SSR, **73+ audits / 64+ écrans distincts / 783+ contrôles activés / 0 contrôle mort réel**, **10 écrans comparés à leur maquette**, **12/12 lignes cross-app exercées**, **0 doublon skippé**
+## Ronde R209 — 2026-12-06 (06:00–08:30 UTC) — **12 findings** (#8985 **P1**, #8974 **P1**, #8972 P2, #8975 P2, #8976 P2, #8977 P2, #8980 P2, #8981 P2, #8982 P2, #8983 P2, #8987 P2, #8989 P2) — dont **6 corrigés, mergés et re-prouvés en live dans la ronde** — **5/5 apps parcourues** + tunnel SSR, **73+ audits / 64+ écrans distincts / 783+ contrôles activés / 0 contrôle mort réel**, **10 écrans comparés à leur maquette**, **12/12 lignes cross-app exercées**, **0 doublon skippé**
 
 > **Étape 1bis (diff-driven) — aucun merge depuis le registre R208 (`ee4e6cbd`, HEAD) :**
 > `git log ee4e6cbd..HEAD --oneline --first-parent` est **vide**. R208 a refermé ses 5 findings dans la ronde même,
@@ -94,6 +94,25 @@
 > | **#8976** | `914c1e60c` — accord au singulier de `items_not_prepared` | Le snackbar rend maintenant « **0 sur 1 ligne préparée — ouvrez le détail pour la cocher.** » — « ligne », « préparée » **et** « la cocher » accordés, en cohérence avec la colonne « 1 ligne » du tableau. |
 > | **#8977** | `3d69a1101` — `?cursor` rejeté sur `/v1/cabinet/appointments` | `GET /v1/cabinet/appointments?cursor=abc` → **400 `unsupported_pagination_param`** avec le message canonique « *Le paramètre `cursor` n'est pas supporté sur cet endpoint ; utilisez `limit` et `offset` pour paginer.* » Témoin `?page=2` toujours 400. |
 
+> ### Contrôle des VOISINS des correctifs — la leçon de R203, appliquée, et elle a payé
+> Les correctifs livrés pendant la ronde ont été **re-testés après déploiement, au-delà de leur seul symptôme**.
+> Deux d'entre eux n'étaient pas complets :
+>
+> - **#8982 (401 → 403)** : 4 extracteurs sur **5** corrigés. `GET /v1/cabinet/quotes` rend **toujours 401**
+>   avec un jeton pro frais sans cabinet, parce qu'il passe par `ProBillingClaims`
+>   (`api/src/permissions.rs:86`), défini hors de `auth/mod.rs` et donc hors du périmètre de la PR.
+>   Témoins vérifiés : `/cabinet/patients`, `/cabinet/waiting-room`, `/cabinet/appointments` rendent bien
+>   **403** maintenant, et un jeton **réellement invalide** rend toujours **401**. → **commenté sur #8982**.
+> - **#8985 (« mal de dent » → Orthodontie)** : le faux positif `mal`→`malocclusion` est bien mort
+>   (`mal`, `mal de dents`, `j'ai mal aux dents` rendent désormais `specialty: null`), **mais le problème a
+>   glissé d'un token** : `dent` est un **mot entier** du motif `dent manquante` de « Pose d'implant », si
+>   bien que `mal de dent` rend maintenant **Implantologie** — et surtout **`rage de dent` a RÉGRESSÉ**
+>   d'Omnipratique vers Implantologie. Mesuré de part et d'autre du déploiement, à 38 min d'intervalle.
+>   → **#8989 ouverte**, avec le tableau avant/après.
+>
+> Les 4 autres sont **propres** : #8972 (sélecteur de mois réellement câblé sur `?period=`), #8976 (accord au
+> singulier), #8977 (`?cursor=` → 400 avec le message canonique), et la non-régression de chacun vérifiée.
+
 > ### Piège de harnais rencontré (et la correction à garder)
 > `relogin.sh` ré-authentifiait les **cinq** comptes d'affilée. Le **rate-limit de login** (bien actif, cf. B10)
 > coupe à la 4e tentative rapprochée → **4 fichiers de jeton vides**, et donc une volée de **401** sur
@@ -136,7 +155,7 @@
 
 
 
-> ### Contrôle des VOISINS des 5 correctifs (la leçon de R203, appliquée avant clôture)
+> ### (ancien) Contrôle des VOISINS des 5 correctifs (la leçon de R203, appliquée avant clôture)
 > Un correctif ne se vérifie pas que sur son symptôme. Les cinq zones adjacentes ont été rejouées :
 > - **`/v1/acts`** après l'ajout d'`offset` : `q=implant`→1, `q=IMPLANT`→1, `q=implànt`→1 (accents),
 >   `q=%`→0 (échappement #8886), `limit=3`→3, `limit=abc`→**400**, sans paramètre→5. `offset=99` rend une
