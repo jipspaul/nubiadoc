@@ -1,4 +1,4 @@
-## Ronde R209 — 2026-12-06 (06:00–08:30 UTC) — **10 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔ ×2), **10 conformes, 0 divergent**, **0 écran sur l'ancienne charte**, **0 nouvelle issue design-v2**
+## Ronde R209 — 2026-12-06 (06:00–08:50 UTC) — **10 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔ ×2), **10 conformes, 0 divergent**, **0 écran sur l'ancienne charte**, **0 nouvelle issue design-v2**
 
 > **Sélection.** Les maquettes les **moins citées** du registre (`design-v2.md` grep par nom de fichier) :
 > `Patient Invitation proche adulte.html` (29 citations), `Praticien Consultation PC.html` (33),
@@ -1999,7 +1999,7 @@ audités contre les tokens du design system et n'en dévient pas.
 
 ---
 
-## Ronde 2026-09-07 (06:00–08:30 UTC) — 7 écrans comparés (quota ≥5 atteint)
+## Ronde 2026-09-07 (06:00–08:50 UTC) — 7 écrans comparés (quota ≥5 atteint)
 
 Priorisation Étape 1bis : les écrans touchés par les 11 merges depuis `76f3bda5` d'abord
 (`treatment_plans`, `waiting_room` ×2, `agenda`, `lab_work`, `dependents`, `orders_aside`),

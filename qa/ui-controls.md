@@ -1,4 +1,4 @@
-## Ronde R209 — 2026-12-06 (06:00–08:30 UTC) — **147 audits d'écran sur 75 écrans distincts, 2 998 contrôles inventoriés, 1 642 activés et jugés** (1 602 OK · **3 « morts » et 37 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 12 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
+## Ronde R209 — 2026-12-06 (06:00–08:50 UTC) — **152 audits d'écran sur 76 écrans distincts, 3 096 contrôles inventoriés, 1 691 activés et jugés** (1 651 OK · **3 « morts » et 37 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 12 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
 
 > **Méthode (inchangée depuis R208).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
 > restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
@@ -57,7 +57,7 @@
 | praticien | `/cabinet-setup` (1280×800) | 5 | 4 | 4 | 0 | 0 — **→ #8974 (P1) + #8975 (P2)** : 4 champs **vides** alors que `GET /v1/cabinet` rend `Cabinet Lyon / 12 rue de la Republique, 69002 Lyon / +33 4 72 00 00 99 / 12345678900012`, et **aucun contrôle de retour**. | 2026-12-06T07:10Z |
 | praticien | `/consent-templates` (1280×800) | 12 | 3 | 3 | 0 | 0 | 2026-12-06T07:10Z |
 | praticien | `/devis` (1280×800) | 26 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
-| praticien | `/lab-stats` (1280×800) | 2 | 2 | 2 | 0 | 0 — **→ #8972 (P2)** : 2 contrôles (`Retour`, `Actualiser`), aucun sélecteur de période alors que `?period=2026-11` rend 18 laboratoires / 2 597,00 €. | 2026-12-06T07:10Z |
+| praticien | `/lab-stats` (1280×800) | 2 → **4 après correctif** | 2 → **4** | 2 → **4** | 0 | 0 — **→ #8972 (P2), CORRIGÉ ET RE-AUDITÉ DANS LA RONDE** : l'écran porte désormais `Retour`, « **Mois précédent** », « **Mois suivant** », `Actualiser` : 2 contrôles (`Retour`, `Actualiser`), aucun sélecteur de période alors que `?period=2026-11` rend 18 laboratoires / 2 597,00 €. | 2026-12-06T07:10Z |
 | praticien | `/mes-conges` (1280×800) | 21 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
 | praticien | `/opportunites` (1280×800) | 29 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
 | praticien | `/questionnaire-templates` (1280×800) | 3 | 3 | 3 | 0 | 0 | 2026-12-06T07:10Z |
@@ -118,7 +118,11 @@
 | praticien | `/ordonnances` (1440×900) | 20 | 14 | 14 | 0 | 0 | 2026-12-06T08:30Z |
 | secretariat | `/cabinet-stats` (1440×900) | 24 | 14 | 14 | 0 | 0 | 2026-12-06T08:30Z |
 | secretariat | `/correspondents` (1440×900) | 48 | 13 | 13 | 0 | 0 | 2026-12-06T08:30Z |
-| **TOTAL R209** | **147 audits / 75 écrans distincts** | **2998** | **1642** | **1602** | **3 bruts → 0 réel** | **37 bruts → 0 réel** | |
+| pharmacie | `/stock` (1440×900) | 39 | 13 | 13 | 0 | 0 | 2026-12-06T08:45Z |
+| pharmacie | `/messages` (1440×900) | 12 | 11 | 11 | 0 | 0 | 2026-12-06T08:45Z |
+| praticien | `/consultation` (1280×800) | 35 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
+| secretariat | `/tasks` (1280×800) | 5 | 5 | 4 | 0 | 1 | 2026-12-06T08:45Z |
+| **TOTAL R209** | **152 audits / 76 écrans distincts** | **3096** | **1691** | **1651** | **3 bruts → 0 réel** | **37 bruts → 0 réel** | |
 
 > ### Cas adversariaux joués cette ronde (Étape 2f) — 10 cas, **1 défaut**
 > | cas | écran | résultat |
@@ -4138,7 +4142,7 @@ La colonne Action part hors cadre à l'ouverture (tableau large, viewport étroi
 >
 > **Routes inexistantes rencontrées (erreurs de harnais, pas des défauts produit)** : `praticien /labo` (la vraie route est `/lab-work-orders`), `infirmiere /disponibilite` `/visites` `/notification-prefs` (l'app n'a que `/`, `/login`, `/splash`, `/notification-preferences` — les 3 vues sont des **onglets**, pas des routes), `secretariat /encaissements` (c'est `/cabinet-payouts`). Toutes rendent proprement « Page introuvable / Le lien que vous avez suivi n'existe plus ou a changé. » + « Retour à l'accueil » fonctionnel. `praticien /act-categories` rend « Accès réservé aux administrateurs » — RBAC correcte.
 
-## Ronde R145 — 2026-10-22 (06:00–08:30 UTC) — **38 écrans audités, 238 contrôles activés et jugés** (517 inventoriés), 5/5 apps + tunnel SSR — **0 mort et 0 cassé CONFIRMÉS** (6 désactivés, tous justifiés)
+## Ronde R145 — 2026-10-22 (06:00–08:50 UTC) — **38 écrans audités, 238 contrôles activés et jugés** (517 inventoriés), 5/5 apps + tunnel SSR — **0 mort et 0 cassé CONFIRMÉS** (6 désactivés, tous justifiés)
 
 > **Les 3 familles de faux positifs de cette ronde, toutes écartées par preuve positive — à intégrer au harnais :**
 > 1. **Rect périmé entre deux activations.** L'auditeur capturait les rects UNE fois puis cliquait dessus tout au long de l'écran : dès qu'une liste se replie ou qu'un panneau s'ouvre, les coordonnées glissent et on clique à côté (verdict « MORT » mécanique). Sur la nav secrétariat, « Correspondants » atterrissait ainsi sur `/bookable-slots` et « Devis » sur `/stock`. **Correctif** : re-résoudre le contrôle par `(role,label)` sur un inventaire FRAIS juste avant chaque clic, et marquer « ABSENT à la ré-inspection » s'il a disparu.
@@ -7903,7 +7907,7 @@ alors que l'utilisateur voit un message parfaitement clair. Toujours redescendre
 
 ---
 
-## Ronde 2026-09-07 (06:00–08:30 UTC)
+## Ronde 2026-09-07 (06:00–08:50 UTC)
 
 Chromium headless (`/ms-playwright/chromium-1155`), locale `fr-FR`, fuseau `Europe/Paris`.
 Inventaire = arbre Semantics du DOM après activation de l'accessibilité. **Note d'outillage :**

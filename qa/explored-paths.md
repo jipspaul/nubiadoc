@@ -1,4 +1,4 @@
-## Ronde R209 — 2026-12-06 (06:00–08:30 UTC) — **12 findings** (#8985 **P1**, #8974 **P1**, #8972 P2, #8975 P2, #8976 P2, #8977 P2, #8980 P2, #8981 P2, #8982 P2, #8983 P2, #8987 P2, #8989 P2) — dont **5 corrigés et mergés DANS la ronde, tous les 5 re-prouvés en live : 3 propres (#8972, #8976, #8977), 2 incomplets (#8982, #8985 → #8989)** — **5/5 apps parcourues** + tunnel SSR, **147 audits / 75 écrans distincts / 1 642 contrôles activés / 0 contrôle mort réel**, **10 écrans comparés à leur maquette**, **12/12 lignes cross-app exercées**, **0 doublon skippé**
+## Ronde R209 — 2026-12-06 (06:00–08:50 UTC) — **12 findings** (#8985 **P1**, #8974 **P1**, #8972 P2, #8975 P2, #8976 P2, #8977 P2, #8980 P2, #8981 P2, #8982 P2, #8983 P2, #8987 P2, #8989 P2) — dont **5 corrigés et mergés DANS la ronde, tous les 5 re-prouvés en live : 3 propres (#8972, #8976, #8977), 2 incomplets (#8982, #8985 → #8989)** — **5/5 apps parcourues** + tunnel SSR, **152 audits / 76 écrans distincts / 1 691 contrôles activés / 0 contrôle mort réel**, **10 écrans comparés à leur maquette**, **12/12 lignes cross-app exercées**, **0 doublon skippé**
 
 > **Étape 1bis (diff-driven) — aucun merge depuis le registre R208 (`ee4e6cbd`, HEAD) :**
 > `git log ee4e6cbd..HEAD --oneline --first-parent` est **vide**. R208 a refermé ses 5 findings dans la ronde même,
@@ -5148,7 +5148,7 @@ comparés à leur maquette v2** (quota ≥ 5 dépassé), tous désignés par le 
 | correctifs-de-la-ronde-re-verifies | 2026-09-19T02:05:00+00:00 | **4/13 corrigés DANS la ronde** | **#7344** (`814e0a3d`, 25 min après le dépôt) : bornes exactes — titre 200 → 201 / 201 → 422, description 4 000 → 201 / 4 001 → 422 ; et le `PATCH` ne contourne plus la garde — `cancelled → done` et `done → open` rendent **409**, tandis que `PATCH {title}` sur une tâche `done` reste 200 (non-régression). **#7349** (`2a9bf5b0`) : la carte « Reçu au cabinet » n'expose **plus aucun** chip en arrière, 0 requête ≥ 400 sur l'écran. **#7355** (`ecccd12b`) : **2 défauts sur 3 fermés** — octet NUL dans `motif` → **422** (rendait 500) et `motif` de 20 000 car. → **422** (rendait 201) ; en revanche la **pagination de `GET /v1/account/waiting-list` n'est PAS faite** (toujours `keys:["data"]`, sans `page`, et la réponse a même grossi de 116 Ko à **136 Ko**) — commenté sur l'issue pour que le reliquat ne se perde pas. **#7356** (`0f03e427`, PR #7358) : mergé mais **pas encore déployé** au moment de la clôture — re-mesure en live : toujours **47** requêtes `filter=history`, **aucun** `limit`, 4,9 s avant la 1ʳᵉ carte ; à re-vérifier à la prochaine ronde (les correctifs Rust, eux, étaient actifs en live dans l'heure). Les 9 autres issues étaient encore ouvertes à la clôture. |
 | B12-rdv-cas-limites | 2026-09-19T01:02:00+00:00 | **OK** | Double booking du même créneau par deux patients : **409 `slot_taken`** aux deux tentatives. `POST /v1/cabinet/appointments` exige `slot_id` (422 sans). `POST /v1/cabinet/waiting-room/call-next` sans personne en attente : **200 `{"called":false}`** — no-op propre, pas d'erreur. |
 
-#### Ronde 2026-09-18 (06:00–08:30 UTC) — R79, ciblage diff-driven des 7 merges de la nuit (5 apps × parcours + 7 écrans design-v2)
+#### Ronde 2026-09-18 (06:00–08:50 UTC) — R79, ciblage diff-driven des 7 merges de la nuit (5 apps × parcours + 7 écrans design-v2)
 
 Étape 1bis : 7 lots mergés depuis le registre `b364044` (03:04Z) — #7267 (PDF passeport implantaire),
 #7266 (« Dr Dr » courriers), #7265 (repli annuaire `cabinet.adresse`), #7264 (sachet de cycle
@@ -6937,7 +6937,7 @@ correctifs API `prescriptions` (#6507), `nurse/requests` (#6506), `cabinet_quote
 
 ---
 
-## Sweep cross-rôle Opus (2026-09-07 06:00–08:30 UTC) — orchestrateur SOLO, API live + Playwright réel sur les 5 apps
+## Sweep cross-rôle Opus (2026-09-07 06:00–08:50 UTC) — orchestrateur SOLO, API live + Playwright réel sur les 5 apps
 
 Chromium `/ms-playwright/chromium-1155`, `fr-FR`, `Europe/Paris`. Comptes : patient Marc `a5`/`e1`,
 praticien Hugo `a1`/`c1` cabinet Lyon `11111111`, secrétaire Sonia `a3`, pharmacien Jean `b1` → ctx
