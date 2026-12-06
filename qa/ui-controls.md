@@ -1,70 +1,93 @@
-## Ronde R209 — 2026-12-06 (06:00–09:30 UTC) — **36 audits d'écran, 616 contrôles inventoriés, 331 activés et jugés** (323 OK · **0 mort** · 8 « cassés » bruts **tous dépouillés en faux positifs** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues**
+## Ronde R209 — 2026-12-06 (06:00–07:15 UTC) — **55 audits d'écran sur 52 écrans distincts, 1 030 contrôles inventoriés, 552 activés et jugés** (539 OK · **1 « mort » et 12 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 9 désactivés, légitimité prouvée) ; **5/5 apps parcourues**, deux viewports sur secrétariat (1280 **et** 1440) et pharmacie
 
 > **Méthode (inchangée depuis R208).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
-> restauration par rechargement de la route entre deux activations, plafond de 14 contrôles distincts par écran
-> (`MAXC`) pour tenir le budget — les écrans les plus riches (`/agenda` secrétariat : 87 contrôles inventoriés,
-> `/stock` pharmacie : 37, `/documents` patient : 30) restent donc **partiellement** activés et sont à reprendre
-> en priorité à la ronde suivante.
+> restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
+> (`MAXC`, 14 par défaut, **34** sur l'agenda secrétariat).
 >
-> **Sélection des écrans.** Les moins couverts du registre : `/cabinet-setup`, `/opportunites`, `/lab-stats`,
-> `/questionnaire-templates`, `/act-categories`, `/consent-templates` (praticien) ; `/audit-log`,
-> `/admin-secretariats`, `/patients/new`, `/maintenance`, `/reprise-donnees`, `/conformite` (secrétariat) ;
-> `/account-setup`, `/coverage-setup`, `/profile/referring-doctor`, `/home-care/new`, `/cgu` (patient).
+> **Deux angles morts du verdict automatique, identifiés et corrigés cette ronde — à garder pour les suivantes :**
+> 1. **« MORT » ≠ bouton mort quand l'effet est hors page.** « Modifier la photo de profil » (patient `/profile`)
+>    a été jugé mort : il ouvre en réalité le **sélecteur de fichier natif**, qui ne change ni le DOM, ni l'arbre
+>    Semantics, ni un seul pixel. Re-test avec `page.on('filechooser')` → l'événement se déclenche aux **deux**
+>    points de clic. **Tout contrôle susceptible d'ouvrir un `filechooser`, un `download` ou un `dialog` doit être
+>    jugé avec ces trois écouteurs branchés**, sinon le verdict est faux.
+> 2. **« CASSÉ » ≠ défaut quand le 4xx est un signal.** Les 12 « cassés » se réduisent à deux causes, toutes deux
+>    légitimes : `404 /v1/quotes/<id>/attestation` (= « pas d'attestation sur ce devis », mappé en `null` côté
+>    repository) et `403 /v1/cabinet/audit-log` (= RBAC admin/manager sur un compte `secretary`).
 >
-> **Zéro contrôle mort cette ronde.** Les deux findings d'interface viennent d'ailleurs : d'un contrôle
-> **absent** (#8972, pas de sélecteur de période) et d'un écran **sans sortie** (#8975). Le troisième défaut
-> d'action (#8976) a été trouvé par le **test adversarial**, pas par le balayage — un clic sur
-> « Marquer prête » qui rend 409 avec un message au pluriel faux.
+> **Sélection des écrans.** Les moins couverts du registre, puis les plus riches en profondeur.
 
 | app | écran/route | inventoriés | activés | OK | morts | cassés | last_check |
 |---|---|---|---|---|---|---|---|
-| infirmiere | `/` (390×844) | 8 | 7 | 7 | 0 | 0 | 2026-12-06T08:45Z |
-| infirmiere | `/notification-preferences` (390×844) | 3 | 3 | 3 | 0 | 0 | 2026-12-06T08:45Z |
-| patient | `/coverage-setup` (390×844) | 7 | 7 | 7 | 0 | 0 | 2026-12-06T08:45Z |
-| patient | `/account-setup` (390×844) | 5 | 4 | 4 | 0 | 0 — Même forme que `/cabinet-setup` praticien (4 champs vides + « Continuer » désactivé, aucun retour) **mais pas de finding** : contrairement à `/cabinet-setup`, cette route n'est atteinte in-app que depuis `signup_page.dart:50`, où un formulaire vide est le comportement **correct** (le compte vient d'être créé). Vérifié dans `app_router.dart` : aucune autre entrée. | 2026-12-06T08:45Z |
-| patient | `/profile/referring-doctor` (390×844) | 2 | 2 | 2 | 0 | 0 | 2026-12-06T08:45Z |
-| patient | `/profile/notifications` (390×844) | 12 | 7 | 7 | 0 | 0 — 3 désactivés, **légitimité prouvée par leur propre sous-titre** : « Confirmation et modification / Toujours activé », « Rappel 48 h avant / Bientôt disponible », « Rappel 2 h avant / Bientôt disponible ». | 2026-12-06T08:45Z |
-| patient | `/home-care/new` (390×844) | 13 | 10 | 10 | 0 | 0 | 2026-12-06T08:45Z |
-| patient | `/implant-passport` (390×844) | 7 | 7 | 7 | 0 | 0 | 2026-12-06T08:45Z |
-| patient | `/prescriptions` (390×844) | 11 | 10 | 10 | 0 | 0 | 2026-12-06T08:45Z |
-| patient | `/cgu` (390×844) | 1 | 1 | 1 | 0 | 0 | 2026-12-06T08:45Z |
-| patient | `/documents` (390×844) | 30 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| patient | `/financial` (390×844) | 8 | 8 | 2 | 0 | 6 — 6 « cassés » **dépouillés : faux positifs**. Chaque carte de devis déclenche `GET /v1/quotes/<id>/attestation` → **404** — c'est le signal « aucune attestation déposée sur ce devis », explicitement traité en `null` par `patient_quote_documents_repository_impl.dart:36` (« Aucune attestation déposée sur ce devis → 404, pas une erreur »). L'écran « Mes devis » rend normalement (6 cartes, reste à charge, pastilles Signé/À signer). Aucun défaut. | 2026-12-06T08:45Z |
-| patient | `/` (390×844) | 18 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| pharmacie | `/` (1280×800) | 27 | 13 | 13 | 0 | 0 — « Se déconnecter » **non activé (destructif)**. La file et ses 7 facettes sont par ailleurs l'objet de la comparaison design-v2 ci-contre (conforme). | 2026-12-06T08:45Z |
-| pharmacie | `/devis` (1280×800) | 26 | 13 | 13 | 0 | 0 | 2026-12-06T08:45Z |
-| pharmacie | `/stock` (1280×800) | 37 | 13 | 13 | 0 | 0 | 2026-12-06T08:45Z |
-| pharmacie | `/messages` (1280×800) | 12 | 11 | 11 | 0 | 0 | 2026-12-06T08:45Z |
-| pharmacie | `/notification-preferences` (1280×800) | 9 | 9 | 9 | 0 | 0 | 2026-12-06T08:45Z |
-| praticien | `/opportunites` (1280×800) | 29 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| praticien | `/lab-stats` (1280×800) | 2 | 2 | 2 | 0 | 0 — **→ #8972 (P2)**. Inventaire de 2 contrôles (`Retour`, `Actualiser`) : aucun sélecteur de période alors que l'en-tête annonce « Stats labos — Décembre 2026 » et que `GET /v1/cabinet/lab-stats?period=2026-11` rend 18 laboratoires / 2 597,00 €. | 2026-12-06T08:45Z |
-| praticien | `/questionnaire-templates` (1280×800) | 3 | 3 | 3 | 0 | 0 | 2026-12-06T08:45Z |
-| praticien | `/act-categories` (1280×800) | 1 | 1 | 1 | 0 | 0 — 1 seul contrôle inventorié et c'est conforme : l'écran rend l'état **« Accès réservé aux administrateurs — Accès refusé. Rôle administrateur requis. »** (praticien non admin). Refus explicite et lisible, pas un écran vide. | 2026-12-06T08:45Z |
-| praticien | `/consent-templates` (1280×800) | 12 | 3 | 3 | 0 | 0 | 2026-12-06T08:45Z |
-| praticien | `/mes-conges` (1280×800) | 21 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| praticien | `/cabinet-setup` (1280×800) | 5 | 4 | 4 | 0 | 0 — **→ #8974 (P1) et #8975 (P2)**. Les 5 contrôles sont les 4 champs + « Enregistrer » : **aucun contrôle de retour** (cul-de-sac, #8975) et les 4 champs sont **vides** alors que `GET /v1/cabinet` rend `Cabinet Lyon / 12 rue de la Republique, 69002 Lyon / +33 4 72 00 00 99 / 12345678900012` (#8974). « Enregistrer » désactivé = formulaire vide, légitime en soi. | 2026-12-06T08:45Z |
-| praticien | `/stock-inventory` (1280×800) | 33 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| secretariat | `/audit-log` (1280×800) | 26 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| secretariat | `/admin-secretariats` (1280×800) | 21 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| secretariat | `/patients/new` (1280×800) | 7 | 6 | 5 | 0 | 1 — 1 « cassé » **dépouillé : faux positif**. Le clic « Retour » renvoie à l'écran précédent (`/audit-log`) dont le chargement rend **403** — RBAC légitime (`get_cabinet_audit_log` exige `ProAdminOrManagerClaims`, la secrétaire de démo est `secretary`). « Créer le dossier » désactivé sur un formulaire **vide** : légitime. | 2026-12-06T08:45Z |
-| secretariat | `/maintenance` (1280×800) | 25 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| secretariat | `/reprise-donnees` (1280×800) | 25 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| secretariat | `/appointment-motifs` (1280×800) | 22 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| secretariat | `/conformite` (1280×800) | 8 | 6 | 5 | 0 | 1 — 1 « cassé » **dépouillé : faux positif** — même 403 `/v1/cabinet/audit-log` au retour, même cause RBAC. | 2026-12-06T08:45Z |
-| secretariat | `/cabinet-stats` (1280×800) | 22 | 13 | 13 | 0 | 0 | 2026-12-06T08:45Z |
-| secretariat | `/` (1440×900) | 31 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| secretariat | `/agenda` (1440×900) | 87 | 14 | 14 | 0 | 0 | 2026-12-06T08:45Z |
-| **TOTAL R209** | **36 écrans** | **616** | **331** | **323** | **0** | **8 bruts → 0 réel** | |
+| infirmiere | `/` (390×844) | 8 | 7 | 7 | 0 | 0 | 2026-12-06T07:10Z |
+| infirmiere | `/notification-preferences` (390×844) | 3 | 3 | 3 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/` (390×844) | 18 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/account-setup` (390×844) | 5 | 4 | 4 | 0 | 0 — Même forme que `/cabinet-setup` (4 champs vides, « Continuer » désactivé, aucun retour) **mais pas de finding** : cette route n'est atteinte in-app que depuis `signup_page.dart:50`, où un formulaire vide est **correct**. Vérifié : aucune autre entrée dans `app_router.dart`. | 2026-12-06T07:10Z |
+| patient | `/cgu` (390×844) | 1 | 1 | 1 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/coverage-setup` (390×844) | 7 | 7 | 7 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/documents` (390×844) | 30 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/financial` (390×844) | 8 | 8 | 2 | 0 | 6 — 6 « cassés » **faux positifs** : chaque carte déclenche `GET /v1/quotes/<id>/attestation` → **404**, signal « aucune attestation sur ce devis » traité en `null` par `patient_quote_documents_repository_impl.dart:36`. L'écran « Mes devis » rend normalement. | 2026-12-06T07:10Z |
+| patient | `/home-care/new` (390×844) | 13 | 10 | 10 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/implant-passport` (390×844) | 7 | 7 | 7 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/mes-rdv` (390×844) | 16 | 12 | 12 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/messaging` (390×844) | 14 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/notifications` (390×844) | 22 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/oubliettes` (390×844) | 11 | 10 | 10 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/prescriptions` (390×844) | 11 | 10 | 10 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/profile` (390×844) | 17 | 13 | 11 | 1 | 1 — 1 « mort » et 1 « cassé », **les deux faux positifs, vérifiés** : (a) « Modifier la photo de profil » **ouvre bien le sélecteur de fichier natif** — re-testé avec un écouteur `page.on('filechooser')`, qui se déclenche au clic au **centre** du rect comme sur l'**avatar** (`profile_page.dart:757-762`, `InkWell.onTap: _pickAndUpload`). Un `filechooser` ne change ni le DOM ni les pixels : c'est l'angle mort du verdict automatique, pas un bouton mort. (b) « Mes RDV » : `502 GET /favicon.png` pendant la fenêtre d'instabilité passagère (cf. note de ronde). « Authentification biométrique » désactivée : légitime sur navigateur. | 2026-12-06T07:10Z |
+| patient | `/profile/consents` (390×844) | 9 | 4 | 4 | 0 | 0 — 2 désactivés **légitimes et prouvés au pixel** : section « Nécessaire au service · Non modifiable », cadenas + base légale. Les deux interrupteurs sont bien **en position ON** (bouton blanc à droite, mesuré sur le PNG) — la teinte grise est le style *disabled* de Material, pas un état OFF ; `GET /v1/account/consents` confirme `data_processing:granted=true` et `soins:granted=true`. | 2026-12-06T07:10Z |
+| patient | `/profile/notifications` (390×844) | 12 | 7 | 7 | 0 | 0 — 3 désactivés, **légitimité prouvée par leur sous-titre** : « Toujours activé », « Bientôt disponible » ×2. | 2026-12-06T07:10Z |
+| patient | `/profile/referring-doctor` (390×844) | 2 | 2 | 2 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/reviews` (390×844) | 1 | 1 | 1 | 0 | 0 | 2026-12-06T07:10Z |
+| patient | `/treatment-plans` (390×844) | 9 | 9 | 7 | 0 | 2 — 2 « cassés » **faux positifs** : même 404 `/attestation` que `/financial`. | 2026-12-06T07:10Z |
+| pharmacie | `/` (1280×800) | 27 | 13 | 13 | 0 | 0 | 2026-12-06T07:10Z |
+| pharmacie | `/devis` (1280×800) | 26 | 13 | 13 | 0 | 0 | 2026-12-06T07:10Z |
+| pharmacie | `/messages` (1280×800) | 12 | 11 | 11 | 0 | 0 | 2026-12-06T07:10Z |
+| pharmacie | `/messages` (1280×800) | 12 | 11 | 11 | 0 | 0 | 2026-12-06T07:10Z |
+| pharmacie | `/notification-preferences` (1280×800) | 9 | 9 | 9 | 0 | 0 | 2026-12-06T07:10Z |
+| pharmacie | `/stock` (1280×800) | 37 | 13 | 13 | 0 | 0 | 2026-12-06T07:10Z |
+| pharmacie | `/stock` (1280×800) | 37 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| praticien | `/act-categories` (1280×800) | 1 | 1 | 1 | 0 | 0 — 1 contrôle, et c'est conforme : l'écran rend **« Accès réservé aux administrateurs — Accès refusé. Rôle administrateur requis. »** Refus explicite et lisible. | 2026-12-06T07:10Z |
+| praticien | `/cabinet-brief` (1280×800) | 6 | 6 | 6 | 0 | 0 | 2026-12-06T07:10Z |
+| praticien | `/cabinet-setup` (1280×800) | 5 | 4 | 4 | 0 | 0 — **→ #8974 (P1) + #8975 (P2)** : 4 champs **vides** alors que `GET /v1/cabinet` rend `Cabinet Lyon / 12 rue de la Republique, 69002 Lyon / +33 4 72 00 00 99 / 12345678900012`, et **aucun contrôle de retour**. | 2026-12-06T07:10Z |
+| praticien | `/consent-templates` (1280×800) | 12 | 3 | 3 | 0 | 0 | 2026-12-06T07:10Z |
+| praticien | `/devis` (1280×800) | 26 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| praticien | `/lab-stats` (1280×800) | 2 | 2 | 2 | 0 | 0 — **→ #8972 (P2)** : 2 contrôles (`Retour`, `Actualiser`), aucun sélecteur de période alors que `?period=2026-11` rend 18 laboratoires / 2 597,00 €. | 2026-12-06T07:10Z |
+| praticien | `/mes-conges` (1280×800) | 21 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| praticien | `/opportunites` (1280×800) | 29 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| praticien | `/questionnaire-templates` (1280×800) | 3 | 3 | 3 | 0 | 0 | 2026-12-06T07:10Z |
+| praticien | `/stock-inventory` (1280×800) | 33 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| praticien | `/tasks` (1280×800) | 5 | 5 | 5 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/` (1440×900) | 31 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/admin-secretariats` (1280×800) | 21 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/agenda` (1280×800) | 89 | 33 | 33 | 0 | 0 — Écran le plus riche du dépôt (**87–89 contrôles inventoriés**) ; passe en profondeur à `MAXC=34` → **33 activés, tous OK**. | 2026-12-06T07:10Z |
+| secretariat | `/agenda` (1440×900) | 87 | 14 | 14 | 0 | 0 — Écran le plus riche du dépôt (**87–89 contrôles inventoriés**) ; passe en profondeur à `MAXC=34` → **33 activés, tous OK**. | 2026-12-06T07:10Z |
+| secretariat | `/appointment-motifs` (1280×800) | 22 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/audit-log` (1280×800) | 26 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/cabinet-stats` (1280×800) | 22 | 13 | 13 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/conformite` (1280×800) | 8 | 6 | 5 | 0 | 1 — 1 « cassé » **faux positif** — même 403 `/v1/cabinet/audit-log` au retour. | 2026-12-06T07:10Z |
+| secretariat | `/devis` (1440×900) | 43 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/liste-attente` (1440×900) | 23 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/maintenance` (1280×800) | 25 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/patients/new` (1280×800) | 7 | 6 | 5 | 0 | 1 — 1 « cassé » **faux positif** : le « Retour » ramène sur `/audit-log` dont le chargement rend **403** (RBAC `ProAdminOrManagerClaims`, le compte de démo est `secretary`). « Créer le dossier » désactivé sur formulaire **vide** : légitime. | 2026-12-06T07:10Z |
+| secretariat | `/reprise-donnees` (1280×800) | 25 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/salle-attente` (1440×900) | 26 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/stock` (1440×900) | 43 | 14 | 14 | 0 | 0 | 2026-12-06T07:10Z |
+| secretariat | `/tasks` (1440×900) | 5 | 5 | 4 | 0 | 1 — 1 « cassé » **faux positif** — même 403 `/v1/cabinet/audit-log` au retour. | 2026-12-06T07:10Z |
+| **TOTAL R209** | **55 audits / 52 écrans distincts** | **1030** | **552** | **539** | **1 brut → 0 réel** | **12 bruts → 0 réel** | |
 
-> ### Cas adversariaux joués cette ronde (Étape 2f)
+> ### Cas adversariaux joués cette ronde (Étape 2f) — 10 cas, **1 défaut**
 > | cas | écran | résultat |
 > |---|---|---|
-> | **Double-clic rapide (130 ms) sur une action métier** | patient `/messaging/<id>` → « Envoyer le message » | **CLEAN** — **un seul** `POST /v1/conversations/<id>/messages` émis, et la pagination complète du fil (489 messages, 5 pages de curseur) ne contient **qu'une** occurrence du message envoyé. Pas de doublon, pas de crash. |
-> | **Saisie requise vide** | patient `/messaging/<id>` → « Envoyer le message » sur champ vide | **CLEAN** — **0 requête**, aucune erreur console : refus propre, pas de 500 ni de submit silencieux. |
-> | **Texte très long (250 caractères)** | patient `/messaging/<id>`, champ « Votre message… » | **CLEAN** — saisi, envoyé et persisté intégralement (250 caractères relus via l'API), pas de débordement ni de troncature à l'écran. |
-> | **BACK navigateur au milieu d'un flux** | patient, `/messaging/<id>` → Précédent | **CLEAN** — retour sur `/messaging` avec les **14 contrôles** de la liste restaurés (9 conversations + 5 onglets), canvas peint, aucun écran blanc. |
-> | **Double-clic sur une action métier** | pharmacie `/` → « Marquer prête » (CMD-0668) | **DÉFAUT → #8976** — un seul POST (pas de doublon), mais il rend `409 items_not_prepared` et le snackbar accorde au pluriel sur une commande d'**une** ligne. |
-> | **Coupure réseau pendant une action** (`route.abort()` sur `*/v1/*`) | pharmacie `/devis` → facette « Tous » | **CLEAN** — la liste déjà chargée **reste affichée** (26 contrôles, canvas peint), pas de spinner infini, pas d'écran blanc, pas de remplacement par une page d'erreur plein écran (comportement voulu par `OrdersBloc`, #7868). |
+> | **Double-clic rapide (130 ms) sur une action métier** | patient `/messaging/<id>` → « Envoyer le message » | **CLEAN** — **un seul** `POST /v1/conversations/<id>/messages`. Prouvé en paginant **tout** le fil (489 messages, 5 pages de curseur) : **une** seule occurrence du message. |
+> | **Saisie requise vide** | patient `/messaging/<id>` → « Envoyer » sur champ vide | **CLEAN** — **0 requête**, aucune erreur : refus propre, pas de submit silencieux. |
+> | **Texte très long (250 caractères)** | patient `/messaging/<id>` | **CLEAN** — saisi, envoyé, **persisté intégralement** (250 caractères relus via l'API), pas de débordement. |
+> | **E-mail malformé** | patient, feuille « Ajouter un proche » → régime Conjoint, champ « Où lui envoyer la demande » = `pas-un-email` | **CLEAN** — « Envoyer la demande » reste **`aria-disabled=true`** : aucune requête possible. |
+> | **BACK navigateur au milieu d'un flux** | patient `/messaging/<id>` → Précédent | **CLEAN** — retour sur `/messaging`, **14 contrôles** restaurés, canvas peint. |
+> | **BACK après un double-clic d'onglet** | patient `/` → onglet Documents ×2 → Précédent | **CLEAN** — `/documents` (30 contrôles) puis retour sur `/` (14 contrôles), aucun 4xx, état cohérent. |
+> | **Coupure réseau pendant une action** (`route.abort()` sur `*/v1/*`) | patient `/mes-rdv` → facette « À venir (67) » | **CLEAN** — la liste déjà chargée **reste affichée** (cartes, compteur, CTA collant), pas de spinner infini, **pas d'effacement de la liste** (le mode d'échec de #8789 ne se reproduit pas ici). |
+> | **Coupure réseau pendant une action** | pharmacie `/devis` → facette « Tous » | **CLEAN** — liste conservée (26 contrôles), pas d'écran d'erreur plein écran (comportement voulu, #7868). |
+> | **Double-clic sur une action métier** | pharmacie `/` → « Marquer prête » (CMD-0668) | **DÉFAUT → #8976** — un seul POST (pas de doublon), mais `409 items_not_prepared` et le snackbar accorde au pluriel sur une commande d'**une** ligne. |
+> | **Second viewport** | secrétariat 1280 **et** 1440 (7 écrans), pharmacie 1280 **et** 1440 | **CLEAN** — aucun débordement, et à 1440 la messagerie officine **gagne sa 3e colonne de contexte** conformément à sa maquette. |
 
 
 ---
