@@ -2727,6 +2727,13 @@ async fn resolve_specialty(
 /// « près de {place} » que s'il résout dans `KNOWN_CITY_COORDS` (#4484) —
 /// sinon le filtre géo est silencieusement ignoré par search_providers/
 /// search_slots, et promettre une proximité non appliquée serait trompeur.
+/// #8970 : « à {place} » (sans « près de ») restait lui aussi trompeur — rien
+/// ne distingue alors une ville filtrée d'une ville non reconnue, et l'écran
+/// affiche la ville au-dessus de l'annuaire national entier comme si le
+/// filtre avait été appliqué. Une ville non résolue doit donc être annoncée
+/// explicitement comme telle (même doctrine que le refus du tunnel SSR,
+/// `web_tunnel::search_page`, mais sans écran d'erreur plein cadre — cf.
+/// #8610 ci-dessus sur le choix de ne pas rejeter `/search/parse` en 422).
 fn build_interpretation(query: &ParsedQuery, specialty_label: Option<&str>) -> String {
     let mut parts: Vec<String> = Vec::new();
 
@@ -2755,13 +2762,17 @@ fn build_interpretation(query: &ParsedQuery, specialty_label: Option<&str>) -> S
         // search_providers/search_slots n'appliquent que pour les villes de
         // KNOWN_CITY_COORDS (géocodage externe hors scope MVP) — pour toute
         // autre ville, l'annuaire national était renvoyé sans que
-        // l'interprétation ne le laisse deviner. Phrasé neutre (sans « près
-        // de ») pour les villes non résolues : n'affirme pas une proximité
-        // qui ne sera pas appliquée.
+        // l'interprétation ne le laisse deviner.
+        // #8970 : un simple « à {place} » (sans « près de ») se lit encore
+        // comme un filtre appliqué — l'écran affichait la ville au-dessus de
+        // l'annuaire national entier. Phrasé explicite pour les villes non
+        // résolues : dit que la ville n'est pas reconnue et que les
+        // résultats ne sont pas filtrés, plutôt que de la nommer comme si
+        // elle l'était.
         if resolve_place_coords(place).is_some() {
             parts.push(format!("près de {place}"));
         } else {
-            parts.push(format!("à {place}"));
+            parts.push(format!("— {place} : ville non reconnue, résultats non filtrés"));
         }
     }
 

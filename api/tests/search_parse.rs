@@ -292,6 +292,50 @@ async fn parse_unknown_city_does_not_say_pres_de() {
     );
 }
 
+/// #8970 : repro exacte de l'issue — une ville hors KNOWN_CITY_COORDS
+/// (Villeurbanne) ne doit pas être annoncée comme un filtre appliqué
+/// (« à Villeurbanne »), puisque `query.place` est retiré et que
+/// `search_providers` renvoie l'annuaire national entier. L'interprétation
+/// doit le dire explicitement.
+#[tokio::test]
+async fn parse_unknown_city_says_explicitly_not_filtered() {
+    if !db_available() {
+        return;
+    }
+
+    let response = app(state(app_pool().await))
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/search/parse")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"q":"dentiste à Villeurbanne"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert!(
+        v["query"]["place"].is_null(),
+        "ville non résolue → place structuré doit être null : {v}"
+    );
+    let interp = v["interpretation"].as_str().unwrap();
+    assert!(
+        interp.contains("non reconnue") && interp.contains("non filtrés"),
+        "ville non résolue → l'interprétation doit le dire explicitement, pas se lire comme un filtre appliqué : {interp}"
+    );
+    assert!(
+        !interp.contains("à Villeurbanne"),
+        "ne doit pas annoncer « à Villeurbanne » comme si le filtre géo était appliqué : {interp}"
+    );
+}
+
 /// #8615 : recherche par nom de praticien/cabinet (hors dictionnaire
 /// spécialité/acte/profession) avec une préposition de lieu — la préposition
 /// consommée par `detect_place` ne doit pas rester dans `q`, ni se cumuler
