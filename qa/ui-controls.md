@@ -1,12 +1,33 @@
-## Ronde R210 — 2026-12-06 (12:00–15:15 UTC) — **81 audits d'écran sur 78 écrans distincts, 1647 contrôles inventoriés, 695 activés et jugés** (680 OK · **2 « morts » et 13 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel de contrôle** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, viewports 390×844 (patient, infirmière) et 1280×800 / 1440×900 (praticien, secrétariat, pharmacie)
+## Ronde R210 — 2026-12-06 (12:00–15:40 UTC) — **93 audits d'écran sur 84 écrans distincts, 1830 contrôles inventoriés, 808 activés et jugés** (791 OK · **2 « morts » et 15 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel de contrôle** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, viewports 390×844 (patient, infirmière) et 1280×800 / 1440×900 (praticien, secrétariat, pharmacie)
 
 > **Méthode (inchangée depuis R208/R209).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
 > restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
 > (`MAXC` 12–16 selon l'écran). Contrôles destructifs (`Se déconnecter`, `Supprimer mon compte`) **non activés**,
 > notés et passés.
 >
-> **Les 8 verdicts négatifs bruts, dépouillés un par un — aucun n'est un bouton réellement mort ou cassé**
+> **Les 17 verdicts négatifs bruts, dépouillés un par un — aucun n'est un bouton réellement mort ou cassé**
 > (l'un d'eux a toutefois fait découvrir un vrai défaut d'accessibilité, **#9009**) **:**
+> **(R210 — passe de clôture, apps pharmacie et infirmière)**
+> 16. **CASSÉ — pharmacie `/` « Marquer prête ».** `409 POST /v1/pharmacy/orders/<id>/ready`
+>     → corps `{"code":"items_not_prepared","prepared":0,"total":1}`. Re-lu à l'API : la commande est bien
+>     en `preparing` mais **0 de ses 1 lignes n'est cochée « Préparée »** — le refus du serveur est la bonne
+>     réponse (`api/src/pharmacy/orders.rs:1616` l'assume explicitement, #8586). Côté front le code est
+>     distingué de `invalid_status` dans `pharmacy_failure_mapper.dart:49-64` (couvert par
+>     `pharmacy_orders_ready_test.dart`), remonté en `OrdersLoaded.actionError` (`orders_bloc.dart:142`)
+>     et affiché en SnackBar **sans vider la file déjà chargée** (`orders_page.dart:312-315`, #7868).
+>     **Faux positif** — garde-fou métier correctement signalé.
+> 17. **CASSÉ — pharmacie `/orders/:id/pickup` « Valider le code ».** `404 POST /v1/pharmacy/orders/pickup-scan`
+>     parce que le harnais a saisi le code arbitraire `QA209`, qui ne correspond à aucun jeton de retrait.
+>     Le front traite la cause : `NotFoundFailure → PickupScanInvalidCause.unknownCode`
+>     (`pickup_scan_cubit.dart:145-148`, #4884) → message **« Code inconnu »** (`pickup_scan_page.dart:465`),
+>     distinct de `409` (mauvais statut), `410` (expiré) et `pickup_order_mismatch` (#6349). **Faux positif.**
+> 18. **Onglets infirmière « Offres » et « Ma visite » à 99,4 % de blanc, 0 contrôle dans le panneau.**
+>     Vérifié à l'API avec le jeton `nurse` : `GET /v1/nurse/offers` → `200 []` et `GET /v1/nurse/visits`
+>     → `200 null`. Les deux panneaux rendent donc leur `NubiaEmptyState`
+>     (`infirmiere_home_page.dart:313-315` « Aucune offre », `:435-437` « Aucune visite en cours ») —
+>     un état vide n'expose aucun rôle interactif, l'inventaire à 6 contrôles (barre + 3 onglets) est exact.
+>     **Pas un écran blanc** : le ratio reste sous le seuil P0 de 0,92 côté `/` (0,987) et l'app répond.
+>
 > 0. **MORT — patient `/profile` « Modifier la photo de profil ».** Re-testé avec l'écoute de l'évènement
 >    `filechooser` de Playwright : le bouton **ouvre bien le sélecteur de fichier** (`filechooser` déclenché).
 >    Le harnais ne pouvait pas le voir — la boîte de dialogue est hors page, donc ni navigation, ni requête,
@@ -133,7 +154,19 @@
 | secretariat | `/stock` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/tasks` | 5 | 5 | 4 | 0 | 1 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/team-messages` | 27 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
-| **TOTAL R210** | **78 écrans distincts** | **1647** | **695** | **680** | **2** (faux positifs) | **13** (faux positifs) | **6** (légitimes) | |
+| pharmacie | `/` | 29 | 17 | 16 | 0 | 1 | 0 | 2026-12-06T15:35Z |
+| pharmacie | `/devis` | 28 | 15 | 15 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| pharmacie | `/stock` | 39 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| pharmacie | `/messages` | 12 | 11 | 11 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| pharmacie | `/notification-preferences` | 9 | 9 | 9 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| pharmacie | `/orders/:id` | 32 | 17 | 17 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| pharmacie | `/orders/:id/pickup` | 3 | 3 | 2 | 0 | 1 | 0 | 2026-12-06T15:35Z |
+| infirmiere | `/` | 8 | 7 | 7 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| infirmiere | `/notification-preferences` | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| infirmiere | `/` onglet **Disponibilité** | 8 | 7 | 7 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| infirmiere | `/` onglet **Offres** | 6 | 5 | 5 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| infirmiere | `/` onglet **Ma visite** | 6 | 5 | 5 | 0 | 0 | 0 | 2026-12-06T15:35Z |
+| **TOTAL R210** | **84 écrans distincts** | **1830** | **808** | **791** | **2** (faux positifs) | **15** (faux positifs) | **6** (légitimes) | |
 
 
 ## Ronde R209 — 2026-12-06 (06:00–08:50 UTC) — **152 audits d'écran sur 76 écrans distincts, 3 096 contrôles inventoriés, 1 691 activés et jugés** (1 651 OK · **3 « morts » et 37 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 12 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
