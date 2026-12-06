@@ -28,6 +28,11 @@ class MockSendMessageUseCase extends Mock implements SendMessageUseCase {}
 class MockMarkConversationReadUseCase extends Mock
     implements MarkConversationReadUseCase {}
 
+class MockGetUpcomingAppointmentsUseCase extends Mock
+    implements GetUpcomingAppointmentsUseCase {}
+
+class MockGetMyPharmacyUseCase extends Mock implements GetMyPharmacyUseCase {}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -48,18 +53,36 @@ final _msg = Message(
   sentAt: DateTime(2026, 6, 18, 10, 0),
 );
 
+/// [getUpcomingAppointments]/[getMyPharmacy] sont optionnels (#9004) : la
+/// grande majorité des tests de ce fichier ne portent pas sur la mention
+/// d'urgence — à défaut, on fournit des mocks stubbés sans RDV/pharmacie
+/// plutôt que de forcer chaque appelant à les répéter.
 MessagingBloc _makeBloc({
   required MockGetConversationsUseCase getConversations,
   required MockGetConversationMessagesUseCase getMessages,
   required MockSendMessageUseCase sendMessage,
   required MockMarkConversationReadUseCase markRead,
-}) =>
-    MessagingBloc(
-      getConversations: getConversations,
-      getMessages: getMessages,
-      sendMessage: sendMessage,
-      markRead: markRead,
-    );
+  MockGetUpcomingAppointmentsUseCase? getUpcomingAppointments,
+  MockGetMyPharmacyUseCase? getMyPharmacy,
+}) {
+  final upcoming =
+      getUpcomingAppointments ?? MockGetUpcomingAppointmentsUseCase();
+  if (getUpcomingAppointments == null) {
+    when(() => upcoming()).thenAnswer((_) async => const Right([]));
+  }
+  final pharmacy = getMyPharmacy ?? MockGetMyPharmacyUseCase();
+  if (getMyPharmacy == null) {
+    when(() => pharmacy()).thenAnswer((_) async => const Right(null));
+  }
+  return MessagingBloc(
+    getConversations: getConversations,
+    getMessages: getMessages,
+    sendMessage: sendMessage,
+    markRead: markRead,
+    getUpcomingAppointments: upcoming,
+    getMyPharmacy: pharmacy,
+  );
+}
 
 /// Widget de test — utilise BlocBuilder directement (sans GetIt).
 class _MessagingBodyDirect extends StatelessWidget {
@@ -1567,6 +1590,142 @@ void main() {
         ),
         findsNothing,
       );
+    });
+  });
+
+  group("MessagingPage — mention d'urgence (#9004)", () {
+    testWidgets(
+        'fil cabinet : affiche le numéro du cabinet du RDV à venir, pas un '
+        'numéro codé en dur', (tester) async {
+      when(() => mockGetMessages(any())).thenAnswer((_) async => Right([_msg]));
+      when(() => mockMarkRead(any()))
+          .thenAnswer((_) async => const Right(null));
+
+      final mockGetUpcoming = MockGetUpcomingAppointmentsUseCase();
+      when(() => mockGetUpcoming()).thenAnswer((_) async => Right([
+            Appointment(
+              id: 'appt-1',
+              cabinetId: _conv.cabinetId,
+              practitionerName: 'Dr Amélie Rousseau',
+              practitionerSpecialty: 'Dentiste',
+              startsAt: DateTime(2026, 6, 20, 9, 0),
+              duration: const Duration(minutes: 30),
+              motif: 'Contrôle',
+              status: AppointmentStatus.confirmed,
+              cabinetPhone: '+33 4 72 00 00 99',
+            ),
+          ]));
+
+      final bloc = _makeBloc(
+        getConversations: mockGetConversations,
+        getMessages: mockGetMessages,
+        sendMessage: mockSendMessage,
+        markRead: mockMarkRead,
+        getUpcomingAppointments: mockGetUpcoming,
+      )..add(MessagingThreadOpened(_conv));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NubiaTheme.light,
+          home: BlocProvider.value(
+            value: bloc,
+            child: const Scaffold(body: MessagingPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final notice = tester.widget<Text>(find.descendant(
+        of: find.byKey(const Key('messaging_emergency_notice')),
+        matching: find.byType(Text),
+      ));
+      expect(notice.data, contains('+33 4 72 00 00 99'));
+      expect(notice.data, contains('appelez le cabinet au'));
+      expect(notice.data, isNot(contains('01 42 61 08 90')));
+    });
+
+    testWidgets(
+        'fil pharmacie : nomme la pharmacie (pas "le cabinet") avec son '
+        'propre numéro', (tester) async {
+      final pharmacyConv = Conversation(
+        id: 'conv-pharma',
+        cabinetId: 'pharma-1',
+        cabinetName: 'Pharmacie du Rhône',
+        unreadCount: 0,
+        interlocutorType: ConversationInterlocutorType.pharmacy,
+      );
+      when(() => mockGetMessages(any())).thenAnswer((_) async => Right([_msg]));
+      when(() => mockMarkRead(any()))
+          .thenAnswer((_) async => const Right(null));
+
+      final mockGetMyPharmacy = MockGetMyPharmacyUseCase();
+      when(() => mockGetMyPharmacy()).thenAnswer((_) async => const Right(
+            Pharmacy(
+              id: 'pharma-1',
+              name: 'Pharmacie du Rhône',
+              phone: '+33 4 78 00 00 00',
+            ),
+          ));
+
+      final bloc = _makeBloc(
+        getConversations: mockGetConversations,
+        getMessages: mockGetMessages,
+        sendMessage: mockSendMessage,
+        markRead: mockMarkRead,
+        getMyPharmacy: mockGetMyPharmacy,
+      )..add(MessagingThreadOpened(pharmacyConv));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NubiaTheme.light,
+          home: BlocProvider.value(
+            value: bloc,
+            child: const Scaffold(body: MessagingPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final notice = tester.widget<Text>(find.descendant(
+        of: find.byKey(const Key('messaging_emergency_notice')),
+        matching: find.byType(Text),
+      ));
+      expect(notice.data, contains('+33 4 78 00 00 00'));
+      expect(notice.data, contains('appelez la pharmacie au'));
+      expect(notice.data, isNot(contains('le cabinet')));
+    });
+
+    testWidgets(
+        "sans numéro résolu, retombe sur un message générique plutôt qu'un "
+        'faux numéro', (tester) async {
+      when(() => mockGetMessages(any())).thenAnswer((_) async => Right([_msg]));
+      when(() => mockMarkRead(any()))
+          .thenAnswer((_) async => const Right(null));
+
+      final bloc = _makeBloc(
+        getConversations: mockGetConversations,
+        getMessages: mockGetMessages,
+        sendMessage: mockSendMessage,
+        markRead: mockMarkRead,
+      )..add(MessagingThreadOpened(_conv));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NubiaTheme.light,
+          home: BlocProvider.value(
+            value: bloc,
+            child: const Scaffold(body: MessagingPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final notice = tester.widget<Text>(find.descendant(
+        of: find.byKey(const Key('messaging_emergency_notice')),
+        matching: find.byType(Text),
+      ));
+      expect(notice.data, contains('contactez le cabinet'));
+      expect(notice.data, isNot(contains('01 42 61 08 90')));
     });
   });
 }

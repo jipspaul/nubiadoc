@@ -11,6 +11,11 @@ class MessagingBloc extends Bloc<MessagingEvent, MessagingState>
   final GetConversationMessagesUseCase _getMessages;
   final SendMessageUseCase _sendMessage;
   final MarkConversationReadUseCase _markRead;
+  // #9004 : résolvent le numéro affiché par la mention d'urgence sous le
+  // composeur — `GET /v1/conversations` ne porte aucun téléphone, à la
+  // différence des rendez-vous (cabinet) et de la pharmacie déclarée.
+  final GetUpcomingAppointmentsUseCase _getUpcomingAppointments;
+  final GetMyPharmacyUseCase _getMyPharmacy;
 
   /// Conversations ouvertes localement pendant la session courante.
   ///
@@ -29,10 +34,14 @@ class MessagingBloc extends Bloc<MessagingEvent, MessagingState>
     required GetConversationMessagesUseCase getMessages,
     required SendMessageUseCase sendMessage,
     required MarkConversationReadUseCase markRead,
+    required GetUpcomingAppointmentsUseCase getUpcomingAppointments,
+    required GetMyPharmacyUseCase getMyPharmacy,
   })  : _getConversations = getConversations,
         _getMessages = getMessages,
         _sendMessage = sendMessage,
         _markRead = markRead,
+        _getUpcomingAppointments = getUpcomingAppointments,
+        _getMyPharmacy = getMyPharmacy,
         super(const MessagingInitial()) {
     on<MessagingConversationsLoadRequested>(_onConversationsLoad);
     on<MessagingThreadOpened>(_onThreadOpened);
@@ -100,6 +109,7 @@ class MessagingBloc extends Bloc<MessagingEvent, MessagingState>
   ) async {
     emit(MessagingThreadLoading(conversation.id));
     try {
+      final emergencyPhone = await _resolveEmergencyPhone(conversation);
       final result = await _getMessages(conversation.id);
       result.fold(
         (failure) => safeEmit(MessagingThreadError(
@@ -109,6 +119,7 @@ class MessagingBloc extends Bloc<MessagingEvent, MessagingState>
         (messages) => safeEmit(MessagingThreadLoaded(
           conversation: conversation,
           messages: messages,
+          emergencyPhone: emergencyPhone,
         )),
       );
     } catch (_) {
@@ -121,6 +132,27 @@ class MessagingBloc extends Bloc<MessagingEvent, MessagingState>
     // `_markRead` échoue (best effort, fire-and-forget).
     _locallyReadConversationIds.add(conversation.id);
     await _markRead(conversation.id);
+  }
+
+  /// Numéro affiché par la mention d'urgence sous le composeur (#9004) :
+  /// `GET /v1/conversations` n'en porte aucun, à la différence du rendez-vous
+  /// à venir chez ce cabinet (`cabinet.phone`) ou de la pharmacie déclarée du
+  /// patient pour un fil pharmacie (`type: "pharmacy"`). `null` si aucune
+  /// source ne le résout — on préfère un message générique à un faux numéro.
+  Future<String?> _resolveEmergencyPhone(Conversation conversation) async {
+    if (conversation.interlocutorType == ConversationInterlocutorType.pharmacy) {
+      final result = await _getMyPharmacy();
+      return result.fold((_) => null, (pharmacy) => pharmacy?.phone);
+    }
+    final result = await _getUpcomingAppointments();
+    return result.fold((_) => null, (appointments) {
+      for (final appointment in appointments) {
+        if (appointment.cabinetId == conversation.cabinetId) {
+          return appointment.cabinetPhone;
+        }
+      }
+      return null;
+    });
   }
 
   Future<void> _onSend(

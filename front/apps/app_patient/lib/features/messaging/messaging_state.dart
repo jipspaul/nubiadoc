@@ -52,11 +52,18 @@ final class MessagingThreadLoaded extends MessagingState {
   /// (SnackBar), ne remplace pas le fil déjà chargé (même règle que #7140).
   final String? sendError;
 
+  /// Numéro affiché par la mention d'urgence sous le composeur (#9004) :
+  /// téléphone du cabinet (`cabinet.phone` d'un rendez-vous à venir) pour un
+  /// fil cabinet, de la pharmacie déclarée pour un fil pharmacie. `null` si
+  /// aucune source n'a pu le résoudre (aucun RDV / pharmacie connue).
+  final String? emergencyPhone;
+
   const MessagingThreadLoaded({
     required this.conversation,
     required this.messages,
     this.sending = false,
     this.sendError,
+    this.emergencyPhone,
   });
 
   /// [sendError] n'a pas de valeur par défaut héritée : tout nouvel appel
@@ -71,10 +78,12 @@ final class MessagingThreadLoaded extends MessagingState {
         messages: messages ?? this.messages,
         sending: sending ?? this.sending,
         sendError: sendError,
+        emergencyPhone: emergencyPhone,
       );
 
   @override
-  List<Object?> get props => [conversation, messages, sending, sendError];
+  List<Object?> get props =>
+      [conversation, messages, sending, sendError, emergencyPhone];
 }
 
 final class MessagingThreadError extends MessagingState {

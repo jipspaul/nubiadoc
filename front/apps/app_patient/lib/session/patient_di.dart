@@ -286,6 +286,8 @@ void registerPatient(GetIt gi) {
       getMessages: gi<GetConversationMessagesUseCase>(),
       sendMessage: gi<SendMessageUseCase>(),
       markRead: gi<MarkConversationReadUseCase>(),
+      getUpcomingAppointments: gi<GetUpcomingAppointmentsUseCase>(),
+      getMyPharmacy: gi<GetMyPharmacyUseCase>(),
     ),
   );
 

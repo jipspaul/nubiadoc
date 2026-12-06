@@ -11,12 +11,6 @@ import 'messaging_bloc.dart';
 import 'messaging_event.dart';
 import 'messaging_state.dart';
 
-/// Numéro du cabinet affiché dans la mention d'urgence sous le composeur
-/// (#5284). [Conversation] n'expose aujourd'hui aucun numéro de téléphone
-/// cabinet — constante à remplacer par une valeur issue du contrat
-/// conversation/cabinet dès qu'un tel champ existera côté back.
-const _kEmergencyCabinetPhone = '01 42 61 08 90';
-
 /// Onglet "Messages" — liste des conversations + thread + envoi.
 ///
 /// Consomme le [MessagingBloc] fourni par le parent (DashboardPage).
@@ -620,7 +614,10 @@ class _ThreadViewState extends State<_ThreadView> {
               ],
             ),
           ),
-          const _EmergencyNotice(),
+          _EmergencyNotice(
+            interlocutorType: state.conversation.interlocutorType,
+            phone: state.emergencyPhone,
+          ),
         ],
       ),
     );
@@ -693,13 +690,26 @@ class _DaySeparatorLabel extends StatelessWidget {
 
 /// Mention obligatoire sous le composeur (#5284) : toute messagerie de santé
 /// asynchrone doit rappeler qu'elle n'est pas un canal d'urgence, avec le
-/// numéro à appeler — absence = risque, pas une omission de confort.
+/// numéro à appeler — absence = risque, pas une omission de confort. Le
+/// numéro et l'interlocuteur nommé (cabinet ou pharmacie, #9004) viennent du
+/// fil ouvert : [MessagingBloc] le résout via le rendez-vous à venir
+/// (`cabinet.phone`) ou la pharmacie déclarée (`pharmacy.phone`), faute d'un
+/// tel champ sur le contrat conversation lui-même.
 class _EmergencyNotice extends StatelessWidget {
-  const _EmergencyNotice();
+  const _EmergencyNotice({required this.interlocutorType, required this.phone});
+
+  final ConversationInterlocutorType interlocutorType;
+  final String? phone;
 
   @override
   Widget build(BuildContext context) {
     final tokens = Theme.of(context).extension<NubiaTokens>()!;
+    final who = interlocutorType == ConversationInterlocutorType.pharmacy
+        ? 'la pharmacie'
+        : 'le cabinet';
+    // #9004 : sans numéro résolu (aucun RDV / pharmacie déclarée), on évite
+    // d'inventer un numéro plutôt que d'en afficher un faux.
+    final call = phone != null ? 'appelez $who au $phone' : 'contactez $who';
     return Container(
       key: const Key('messaging_emergency_notice'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -714,8 +724,7 @@ class _EmergencyNotice extends StatelessWidget {
           Expanded(
             child: Text(
               "Cette messagerie n'est pas un service d'urgence. En cas de "
-              'douleur aiguë ou de saignement, appelez le cabinet au '
-              '$_kEmergencyCabinetPhone ou le 15.',
+              'douleur aiguë ou de saignement, $call ou le 15.',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: NubiaColors.n500,
                   ),
