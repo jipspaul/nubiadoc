@@ -470,6 +470,80 @@ async fn patch_equipment_rejects_next_check_at_out_of_range() {
 }
 
 #[tokio::test]
+async fn patch_equipment_next_check_at_null_clears_planned_check() {
+    // #8998 : un `null` explicite doit effacer la date planifiée (retour
+    // `200` + `next_check_at: null`), pas être avalé silencieusement comme
+    // un champ absent (ce qui laissait la ressource inchangée en prétendant
+    // un succès). Témoin : un champ absent, lui, ne doit rien changer.
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_token(f.staff_id, f.cabinet_id);
+
+    let (_, equipment) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/equipment",
+        &token,
+        Some(json!({
+            "label": "Fauteuil",
+            "category": "fauteuil",
+            "next_check_at": "2025-01-15",
+        })),
+    )
+    .await;
+    let equipment_id = equipment["id"].as_str().unwrap().to_string();
+
+    // Champ absent : inchangé.
+    let (status, patched) = call(
+        state_with(app_pool().await),
+        "PATCH",
+        &format!("/v1/cabinet/equipment/{equipment_id}"),
+        &token,
+        Some(json!({"room": "Salle 2"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(patched["next_check_at"], "2025-01-15");
+
+    // `null` explicite : efface.
+    let (status, patched) = call(
+        state_with(app_pool().await),
+        "PATCH",
+        &format!("/v1/cabinet/equipment/{equipment_id}"),
+        &token,
+        Some(json!({"next_check_at": null})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(patched["next_check_at"].is_null());
+
+    let (status, list) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/equipment",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let item = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == equipment_id)
+        .unwrap();
+    assert!(
+        item["next_check_at"].is_null(),
+        "la date effacée doit l'être durablement en base, pas juste dans la réponse du PATCH"
+    );
+
+    cleanup(&db, &f).await;
+}
+
+#[tokio::test]
 async fn delete_equipment_referenced_by_ticket_returns_conflict() {
     if !db_available() {
         return;
