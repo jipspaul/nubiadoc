@@ -1,4 +1,4 @@
-## Ronde R210 — 2026-12-06 (12:00–15:15 UTC) — **58 audits d'écran sur 58 écrans distincts, 1007 contrôles inventoriés, 514 activés et jugés** (506 OK · **2 « morts » et 6 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel de contrôle** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, viewports 390×844 (patient, infirmière) et 1280×800 / 1440×900 (praticien, secrétariat, pharmacie)
+## Ronde R210 — 2026-12-06 (12:00–15:15 UTC) — **81 audits d'écran sur 78 écrans distincts, 1647 contrôles inventoriés, 695 activés et jugés** (680 OK · **2 « morts » et 13 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel de contrôle** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, viewports 390×844 (patient, infirmière) et 1280×800 / 1440×900 (praticien, secrétariat, pharmacie)
 
 > **Méthode (inchangée depuis R208/R209).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
 > restauration par rechargement de la route entre deux activations, plafond de contrôles distincts par écran
@@ -22,10 +22,13 @@
 >    au montage du shell (`AuditLogAccessCubit.probe`, `audit_log_access_cubit.dart:22`), documenté dans
 >    `pro_config.dart:47-50` — « seul un **403** prouve le non-admin/manager ». Conséquence correcte et observée :
 >    l'entrée « Journal d'accès » est **absente** de la navigation du compte `secretary`. **Faux positif.**
-> 3. **CASSÉ ×2 — patient `/treatment-plans`, cartes « À accepter ».** `404 GET /v1/quotes/:id/attestation` : ce 404
+> 3. **CASSÉ ×9 — patient `/treatment-plans` (2) et `/financial` (7), cartes de devis.** `404 GET /v1/quotes/:id/attestation` : ce 404
 >    est le **contrat documenté** de l'endpoint (`quote_attestation.rs:200-204` — « Devis hors patient/`draft`, ou
 >    **aucune attestation déposée** → `404` »). Re-joué à la main : aucune erreur affichée, aucun écran blanc,
->    `white=0.869`, la liste reste intacte. **Faux positif.**
+>    `white=0.869`, la liste reste intacte. Contrat re-prouvé en direct : un dépôt d'attestation sur un devis
+>    **signé** rend `409 quote_locked` (`quote_attestation.rs:65-68`), donc le `404` est bien « aucune
+>    attestation », pas une panne. **Faux positif** — à noter tout de même : **toute** ouverture de devis
+>    laisse un `404` dans la console du navigateur.
 > 4. **DÉSACTIVÉ ×6 — patient `/profile/consents` (2) et `/profile/notifications` (3), `/profile` (1).**
 >    Les 2 de `/profile/consents`, « Traitement de mes données de santé » et « Soins ».**
 >    sont légitimes par **prescription de la maquette** (`Patient Consentements v2.html`, point 3 : « Tout n'est pas un
@@ -54,8 +57,11 @@
 |---|---|---|---|---|---|---|---|---|
 | infirmiere | `/` | 8 | 7 | 7 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | infirmiere | `/notification-preferences` | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/` | 17 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/appointments` | 15 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/cgu` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/documents` | 30 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| patient | `/financial` | 8 | 8 | 1 | 0 | 7 | 0 | 2026-12-06T15:00Z |
 | patient | `/home-care` | 17 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/home-care/new` | 13 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | patient | `/implant-passport` | 7 | 7 | 7 | 0 | 0 | 0 | 2026-12-06T15:00Z |
@@ -77,25 +83,37 @@
 | pharmacie | `/messages` | 12 | 11 | 11 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | pharmacie | `/notification-preferences` | 9 | 9 | 9 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | pharmacie | `/stock` | 37 | 13 | 13 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/` | 29 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/act-categories` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/agenda` | 54 | 18 | 18 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/cabinet-brief` | 6 | 6 | 6 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/consent-templates` | 12 | 3 | 3 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/consultation` | 35 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/devis` | 26 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/lab-stats` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/lab-work-orders` | 25 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/mes-conges` | 21 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/messages` | 54 | 18 | 18 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/notification-preferences` | 12 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/opportunites` | 29 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/ordonnances` | 20 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/patients` | 35 | 10 | 10 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/patients/:id` | 41 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/patients/:id/dental-chart` | 55 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/patients/:id/periodontal-chart` | 57 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/questionnaire-templates` | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/stock` | 42 | 18 | 18 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/stock-inventory` | 33 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/tasks` | 5 | 5 | 5 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | praticien | `/team-messages` | 25 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| praticien | `/waiting-room` | 21 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/` | 30 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/admin-membres` | 21 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/admin-secretariats` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/agenda` | 97 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/appointment-motifs` | 22 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/appointments` | 27 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/audit-log` | 26 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/bookable-slots` | 25 | 14 | 14 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/cabinet-brief` | 6 | 6 | 5 | 0 | 1 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/cabinet-payouts` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
@@ -103,14 +121,19 @@
 | secretariat | `/conformite` | 8 | 6 | 5 | 0 | 1 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/conges` | 35 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/correspondents` | 47 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/devis` | 40 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/liste-attente` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/maintenance` | 25 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/messages` | 36 | 8 | 8 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/notification-preferences` | 12 | 12 | 11 | 0 | 1 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/onboard` | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/patients` | 39 | 5 | 5 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/reprise-donnees` | 25 | 16 | 16 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/salle-attente` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
+| secretariat | `/stock` | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/tasks` | 5 | 5 | 4 | 0 | 1 | 0 | 2026-12-06T15:00Z |
 | secretariat | `/team-messages` | 27 | 12 | 12 | 0 | 0 | 0 | 2026-12-06T15:00Z |
-| **TOTAL R210** | **58 écrans distincts** | **1007** | **514** | **506** | **2** (faux positifs) | **6** (faux positifs) | **6** (légitimes) | |
+| **TOTAL R210** | **78 écrans distincts** | **1647** | **695** | **680** | **2** (faux positifs) | **13** (faux positifs) | **6** (légitimes) | |
 
 
 ## Ronde R209 — 2026-12-06 (06:00–08:50 UTC) — **152 audits d'écran sur 76 écrans distincts, 3 096 contrôles inventoriés, 1 691 activés et jugés** (1 651 OK · **3 « morts » et 37 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel** · 12 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, deux viewports sur secrétariat (1280/1440) et pharmacie (1280/1440)
