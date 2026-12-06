@@ -512,6 +512,91 @@ async fn delete_equipment_referenced_by_ticket_returns_conflict() {
     cleanup(&db, &f).await;
 }
 
+#[tokio::test]
+async fn delete_equipment_only_referenced_by_resolved_ticket_succeeds() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_token(f.staff_id, f.cabinet_id);
+
+    let (_, equipment) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/equipment",
+        &token,
+        Some(json!({"label": "Autoclave reforme", "category": "autoclave"})),
+    )
+    .await;
+    let equipment_id = equipment["id"].as_str().unwrap().to_string();
+
+    let (status, ticket) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/maintenance/tickets",
+        &token,
+        Some(json!({"equipment_id": equipment_id, "title": "Panne autoclave"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let ticket_id = ticket["id"].as_str().unwrap().to_string();
+
+    let (status, _) = call(
+        state_with(app_pool().await),
+        "PATCH",
+        &format!("/v1/cabinet/maintenance/tickets/{ticket_id}"),
+        &token,
+        Some(json!({"status": "resolved"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _) = call(
+        state_with(app_pool().await),
+        "DELETE",
+        &format!("/v1/cabinet/equipment/{equipment_id}"),
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (status, equipment_list) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/equipment",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(equipment_list
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|e| e["id"] != json!(equipment_id)));
+
+    let (status, ticket) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/maintenance/tickets",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let ticket = ticket
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == json!(ticket_id))
+        .expect("ticket toujours présent, juste détaché");
+    assert_eq!(ticket["equipment_id"], serde_json::Value::Null);
+
+    cleanup(&db, &f).await;
+}
+
 // ── Tickets : création + e-mail au technicien (mailer mocké) ─────────────
 
 #[tokio::test]

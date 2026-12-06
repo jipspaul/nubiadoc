@@ -440,8 +440,13 @@ pub async fn patch_equipment(
 /// `DELETE /v1/cabinet/equipment/:id` — retire un équipement de l'inventaire.
 ///
 /// Équipement absent ou hors tenant → `404`. Référencé par un ticket de
-/// maintenance (FK composite `(equipment_id, cabinet_id)`, migration 0291)
-/// → `409 equipment_in_use` plutôt qu'un `500` sur la violation `23503`.
+/// maintenance **non terminal** (`open`/`in_progress`) → `409
+/// equipment_in_use` : l'intervention est encore à suivre, l'équipement doit
+/// rester rattaché. Les tickets déjà terminaux (`resolved`/`cancelled`) sont
+/// détachés (`equipment_id = NULL`, colonne nullable — un ticket peut déjà
+/// être créé sans équipement rattaché, migration 0291) avant la suppression :
+/// leur historique est conservé mais ils ne bloquent plus le retrait d'un
+/// appareil réformé (#8997).
 pub async fn delete_equipment(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -454,6 +459,31 @@ pub async fn delete_equipment(
         .execute(&mut *tx)
         .await
         .map_err(|_| AppError::Internal)?;
+
+    let open_ticket = sqlx::query(
+        "SELECT id FROM maintenance_ticket \
+         WHERE equipment_id = $1 AND cabinet_id = $2 AND status IN ('open', 'in_progress') \
+         LIMIT 1",
+    )
+    .bind(id)
+    .bind(claims.cabinet_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?;
+
+    if open_ticket.is_some() {
+        return Err(AppError::EquipmentInUse);
+    }
+
+    sqlx::query(
+        "UPDATE maintenance_ticket SET equipment_id = NULL \
+         WHERE equipment_id = $1 AND cabinet_id = $2",
+    )
+    .bind(id)
+    .bind(claims.cabinet_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?;
 
     let deleted =
         sqlx::query("DELETE FROM cabinet_equipment WHERE id = $1 AND cabinet_id = $2 RETURNING id")
