@@ -2136,9 +2136,11 @@ impl FromRequestParts<AppState> for ProAdminClaims {
         }
 
         // Deuxième passe : décode les champs pro obligatoires (cabinet_id, role).
+        // Un token `pro` valide dont le porteur n'a pas (encore) de cabinet
+        // n'est pas « non authentifié » : 403, pas 401 (#8982).
         let claims = decode::<ProAdminClaims>(token, &key, &validation)
             .map(|d| d.claims)
-            .map_err(|_| AppError::Unauthorized)?;
+            .map_err(|_| AppError::Forbidden)?;
 
         if claims.role != "admin" {
             return Err(AppError::Forbidden);
@@ -2190,9 +2192,11 @@ impl FromRequestParts<AppState> for ProAdminOrManagerClaims {
         }
 
         // Deuxième passe : décode les champs pro obligatoires (cabinet_id, role).
+        // Un token `pro` valide dont le porteur n'a pas (encore) de cabinet
+        // n'est pas « non authentifié » : 403, pas 401 (#8982).
         let claims = decode::<ProAdminOrManagerClaims>(token, &key, &validation)
             .map(|d| d.claims)
-            .map_err(|_| AppError::Unauthorized)?;
+            .map_err(|_| AppError::Forbidden)?;
 
         if claims.role != "admin" && claims.role != "manager" {
             return Err(AppError::Forbidden);
@@ -2243,9 +2247,11 @@ impl FromRequestParts<AppState> for ProPractitionerClaims {
         }
 
         // Deuxième passe : décode les champs pro obligatoires (cabinet_id, role).
+        // Un token `pro` valide dont le porteur n'a pas (encore) de cabinet
+        // n'est pas « non authentifié » : 403, pas 401 (#8982).
         let claims = decode::<ProPractitionerClaims>(token, &key, &validation)
             .map(|d| d.claims)
-            .map_err(|_| AppError::Unauthorized)?;
+            .map_err(|_| AppError::Forbidden)?;
 
         // `manager` est un rôle de secrétariat (front-office, créé via
         // /cabinet/secretariats/:id/staff) : même tier non-clinique que
@@ -2408,9 +2414,11 @@ impl FromRequestParts<AppState> for ProSecretaryPlusClaims {
         }
 
         // Deuxième passe : décode les champs pro obligatoires (cabinet_id, role).
+        // Un token `pro` valide dont le porteur n'a pas (encore) de cabinet
+        // n'est pas « non authentifié » : 403, pas 401 (#8982).
         let claims = decode::<ProSecretaryPlusClaims>(token, &key, &validation)
             .map(|d| d.claims)
-            .map_err(|_| AppError::Unauthorized)?;
+            .map_err(|_| AppError::Forbidden)?;
 
         Ok(claims)
     }
