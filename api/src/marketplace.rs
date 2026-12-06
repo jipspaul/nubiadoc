@@ -2772,7 +2772,9 @@ fn build_interpretation(query: &ParsedQuery, specialty_label: Option<&str>) -> S
         if resolve_place_coords(place).is_some() {
             parts.push(format!("près de {place}"));
         } else {
-            parts.push(format!("— {place} : ville non reconnue, résultats non filtrés"));
+            parts.push(format!(
+                "— {place} : ville non reconnue, résultats non filtrés"
+            ));
         }
     }
 
