@@ -70,14 +70,9 @@ void main() {
     // rendu tant que ces destinations n'existent pas.
     expect(find.byIcon(Icons.chevron_right), findsNothing);
 
-    await tester.ensureVisible(find.byKey(const Key('right_export_data')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('right_export_data')));
-    await tester.pump();
-
-    expect(
-      find.text('Export des données bientôt disponible.'),
-      findsOneWidget,
-    );
+    // #9001 — le tap ouvre désormais une vraie demande pré-remplie vers le
+    // DPO (`sendEmail`/url_launcher), pas un stub « bientôt disponible » :
+    // comme `openDocumentUrl` ailleurs dans ce monorepo, l'appel réel au
+    // plugin n'est pas exercé au niveau widget, seulement sa présence.
   });
 }

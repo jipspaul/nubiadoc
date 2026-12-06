@@ -1080,19 +1080,21 @@ class _ConsentsFooter extends StatelessWidget {
 
 /// Section « Vos droits » (maquette design-v2, #5213) : trois droits RGPD
 /// opposables (export, historique, suppression) absents des bascules de
-/// consentement au-dessus. Les 3 destinations n'existent pas encore côté
-/// front (écrans hors périmètre de ce ticket) : le tap affiche un message
-/// explicite plutôt qu'un no-op silencieux. Pas de `chevron_right` en
-/// trailing (#6860) : ce glyphe de la maquette v2 promet une navigation que
-/// ces 3 lignes ne tiennent pas encore, et le rend donc indiscernable d'une
-/// vraie ligne de navigation.
+/// consentement au-dessus. Aucun des 3 n'a d'écran ni d'API patient dédiés
+/// (#9001) : plutôt qu'un stub « bientôt disponible » qui ne mène nulle
+/// part — le patient croit avoir déclenché l'action alors qu'aucun chemin
+/// n'existe réellement, cf. #9001 — chaque ligne ouvre une demande
+/// pré-remplie vers le DPO (même canal que [_ConsentsFooter]/
+/// [_ConsentDetailsSheet]) : un vrai chemin de traitement de la demande,
+/// cohérent avec le délai légal de 30 jours annoncé en sous-titre et avec
+/// la revue des durées de conservation requise avant toute suppression de
+/// compte. Pas de `chevron_right` en trailing (#6860) : ce glyphe de la
+/// maquette v2 promet une navigation in-app que ces 3 lignes n'offrent pas.
 class _RightsSection extends StatelessWidget {
   const _RightsSection();
 
-  void _showComingSoon(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+  void _requestByEmail({required String subject, required String body}) {
+    sendEmail(_kDpoEmail, subject: subject, body: body);
   }
 
   @override
@@ -1123,9 +1125,12 @@ class _RightsSection extends StatelessWidget {
                   leading: const Icon(Icons.download),
                   title: 'Exporter mes données',
                   subtitle: 'Copie complète, format lisible · sous 30 jours',
-                  onTap: () => _showComingSoon(
-                    context,
-                    'Export des données bientôt disponible.',
+                  onTap: () => _requestByEmail(
+                    subject: 'Demande d\'export de mes données personnelles',
+                    body: 'Bonjour,\n\nJe souhaite exercer mon droit '
+                        'd\'accès et recevoir une copie complète de mes '
+                        'données personnelles (article 15 du RGPD).\n\n'
+                        'Cordialement.',
                   ),
                 ),
                 ListRow(
@@ -1137,9 +1142,12 @@ class _RightsSection extends StatelessWidget {
                   // Seul `GET /v1/cabinet/audit-log` (côté pro) existe
                   // aujourd'hui : aucune API front patient ne l'expose,
                   // donc masqué plutôt qu'une valeur inventée.
-                  onTap: () => _showComingSoon(
-                    context,
-                    'Historique des choix bientôt disponible.',
+                  onTap: () => _requestByEmail(
+                    subject: 'Demande d\'historique de mes choix de '
+                        'consentement',
+                    body: 'Bonjour,\n\nJe souhaite obtenir l\'historique '
+                        'détaillé des modifications de mes choix de '
+                        'consentement.\n\nCordialement.',
                   ),
                 ),
                 ListRow(
@@ -1148,9 +1156,12 @@ class _RightsSection extends StatelessWidget {
                   title: 'Supprimer mon compte',
                   subtitle: 'Sous réserve des durées légales de conservation',
                   showDivider: false,
-                  onTap: () => _showComingSoon(
-                    context,
-                    'Suppression de compte bientôt disponible.',
+                  onTap: () => _requestByEmail(
+                    subject: 'Demande de suppression de mon compte',
+                    body: 'Bonjour,\n\nJe souhaite exercer mon droit à '
+                        'l\'effacement et demander la suppression de mon '
+                        'compte, sous réserve des durées légales de '
+                        'conservation applicables.\n\nCordialement.',
                   ),
                 ),
               ],
