@@ -12,6 +12,7 @@ import 'orders_bloc.dart';
 import 'orders_event.dart';
 import 'orders_state.dart';
 import 'widgets/orders_aside.dart';
+import 'widgets/orders_compact_list.dart';
 import 'widgets/orders_kpis.dart';
 import 'widgets/orders_list_footer.dart';
 import 'widgets/orders_table.dart';
@@ -109,7 +110,16 @@ class OrdersScreen extends StatelessWidget {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(width: _wideQueueColumnWidth, child: OrdersView()),
+              const SizedBox(
+                width: _wideQueueColumnWidth,
+                // #9002 — à cette largeur (360), le tableau complet
+                // (`OrdersTable.minTotalWidth`, 816) déborde en défilement
+                // horizontal sans barre visible : `Lignes`/`Statut`/`Action`
+                // ne sont alors atteignables par aucun geste signalé. La
+                // maquette montre ici une file compacte (« File du jour »,
+                // point 1) où chaque carte garde le statut visible.
+                child: OrdersView(compact: true),
+              ),
               Expanded(
                 child: OrderDetailPage(
                   orderId: orderId,
@@ -158,7 +168,12 @@ class OrdersScreen extends StatelessWidget {
 /// File des commandes entrantes — tableau de la file, consommable seul
 /// (utilisé aussi par [OrdersScreen] sur petite largeur).
 class OrdersView extends StatefulWidget {
-  const OrdersView({super.key});
+  const OrdersView({super.key, this.compact = false});
+
+  /// Rendu compact (carte patient + statut, sans tableau) — utilisé par
+  /// [OrdersScreen] quand la file n'a que [OrdersScreen._wideQueueColumnWidth]
+  /// pour s'afficher (#9002) : trop étroit pour [OrdersTable.minTotalWidth].
+  final bool compact;
 
   @override
   State<OrdersView> createState() => _OrdersViewState();
@@ -462,21 +477,29 @@ class _OrdersViewState extends State<OrdersView> {
                 : null,
           );
         } else {
+          void onOrderTap(String id) {
+            setState(() => _selectedOrderId = id);
+            context.go('/orders/$id');
+          }
+
           list = RefreshIndicator(
             onRefresh: () {
               _refreshCompleter = Completer<void>();
               context.read<OrdersBloc>().add(const OrdersRefreshRequested());
               return _refreshCompleter!.future;
             },
-            child: OrdersTable(
-              orders: orders,
-              onOrderTap: (id) {
-                setState(() => _selectedOrderId = id);
-                context.go('/orders/$id');
-              },
-              pendingOrderId: pendingOrderId,
-              selectedOrderId: _selectedOrderId,
-            ),
+            child: widget.compact
+                ? OrdersCompactList(
+                    orders: orders,
+                    onOrderTap: onOrderTap,
+                    selectedOrderId: _selectedOrderId,
+                  )
+                : OrdersTable(
+                    orders: orders,
+                    onOrderTap: onOrderTap,
+                    pendingOrderId: pendingOrderId,
+                    selectedOrderId: _selectedOrderId,
+                  ),
           );
         }
         return Column(
