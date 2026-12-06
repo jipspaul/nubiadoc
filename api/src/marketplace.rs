@@ -2645,6 +2645,10 @@ async fn resolve_specialty(
             // est un mot issu du texte libre tapé par l'utilisateur (`raw`), pas
             // un motif ; seuls les caractères en bord de mot sont filtrés par le
             // `trim_matches` ci-dessus, pas ceux au milieu (ex. « Mar_n »).
+            // #8985 : la requête 2) ci-dessous matche sur mot entier (frontière
+            // `\y`), donc son terme est échappé séparément pour la syntaxe
+            // regex, pas pour celle de LIKE.
+            let regex_term = crate::text_validation::escape_regex_pattern(bind_term);
             let bind_term = crate::text_validation::escape_like_pattern(bind_term);
 
             // 1) Spécialité par label.
@@ -2657,13 +2661,16 @@ async fn resolve_specialty(
                 }
             }
 
-            // 2) Acte médical (label ou motif) → sa spécialité.
+            // 2) Acte médical (label ou motif) → sa spécialité. Match sur mot
+            // entier (`\y` = frontière de mot Postgres) : un `ILIKE '%mal%'`
+            // matchait `malocclusion` comme simple sous-texte alors que
+            // « mal » n'y apparaît pas comme mot (#8985).
             let sql = "SELECT s.id AS id, s.label AS label \
                        FROM medical_act m JOIN specialty s ON s.id = m.specialty_id \
-                       WHERE m.label ILIKE '%' || $1 || '%' ESCAPE '\\' \
-                          OR EXISTS (SELECT 1 FROM unnest(m.motifs) AS mo WHERE mo ILIKE '%' || $1 || '%' ESCAPE '\\') \
+                       WHERE m.label ~* ('\\y' || $1 || '\\y') \
+                          OR EXISTS (SELECT 1 FROM unnest(m.motifs) AS mo WHERE mo ~* ('\\y' || $1 || '\\y')) \
                        ORDER BY s.label LIMIT 1";
-            if let Ok(Some(row)) = sqlx::query(sql).bind(&bind_term).fetch_optional(db).await {
+            if let Ok(Some(row)) = sqlx::query(sql).bind(&regex_term).fetch_optional(db).await {
                 if let Ok(id) = row.try_get::<Uuid, _>("id") {
                     let label = row.try_get::<String, _>("label").unwrap_or_default();
                     return (Some(id), Some(label), clean_q);
