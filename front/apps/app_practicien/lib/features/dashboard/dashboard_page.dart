@@ -183,10 +183,18 @@ class _DashboardLoadedView extends StatelessWidget {
   // 1100 px+ — note 6 de la maquette design-v2 : héros + « Journée » à
   // gauche, file de travail à droite. Tout widget qui n'appartient à aucun
   // des deux (ex. `kpi_tiles`) reste pleine largeur au-dessus de la Row.
+  //
+  // Seuls des widgets bornés par la journée courante (donc de hauteur
+  // comparable à la colonne de gauche) vont dans la colonne droite étroite
+  // (430 px). `today_notes`/`week_summary`/`opportunities` agrègent sur une
+  // période plus large (jour + semaine + historique) et leur hauteur varie
+  // sans borne avec la donnée (ex. 12 notes) : confinés dans la colonne
+  // droite, ils la font largement dépasser la gauche, qui s'arrête alors
+  // que le `SingleChildScrollView` parent continue de défiler sur du vide
+  // (#9021). Ils passent donc en pleine largeur sous la Row.
   static const _leftColumnIds = {'next_patient', 'today_schedule'};
-  static const _rightColumnIds = {
-    'pending_actions',
-    'prostheses_today',
+  static const _rightColumnIds = {'pending_actions', 'prostheses_today'};
+  static const _bottomFullWidthIds = {
     'today_notes',
     'week_summary',
     'opportunities',
@@ -289,6 +297,7 @@ class _DashboardLoadedView extends StatelessWidget {
                     for (final widgetId in visibleOrder)
                       if (!_leftColumnIds.contains(widgetId) &&
                           !_rightColumnIds.contains(widgetId) &&
+                          !_bottomFullWidthIds.contains(widgetId) &&
                           widgetsById[widgetId] != null)
                         widgetsById[widgetId]!,
                   ];
@@ -301,6 +310,12 @@ class _DashboardLoadedView extends StatelessWidget {
                   final rightWidgets = [
                     for (final widgetId in visibleOrder)
                       if (_rightColumnIds.contains(widgetId) &&
+                          widgetsById[widgetId] != null)
+                        widgetsById[widgetId]!,
+                  ];
+                  final bottomWidgets = [
+                    for (final widgetId in visibleOrder)
+                      if (_bottomFullWidthIds.contains(widgetId) &&
                           widgetsById[widgetId] != null)
                         widgetsById[widgetId]!,
                   ];
@@ -340,6 +355,10 @@ class _DashboardLoadedView extends StatelessWidget {
                           ),
                         ],
                       ),
+                      for (final widget in bottomWidgets) ...[
+                        const SizedBox(height: 16),
+                        widget,
+                      ],
                     ],
                   );
                 }
