@@ -505,6 +505,28 @@ void main() {
             findsOneWidget);
       });
 
+      testWidgets(
+          '« 3 à 5 jours » (plage) → borne haute, « 1 mois » → 30 jours '
+          '(#8965)', (tester) async {
+        await tester.pumpWidget(_wrap(bloc));
+
+        await _select(tester, const Key('item_0_posology'), '2 comprimés');
+        await _select(tester, const Key('item_0_frequency'), '4 fois / jour');
+        await _select(tester, const Key('item_0_duration'), '3 à 5 jours');
+
+        // 2 × 4 × 5 (borne haute de la plage) = 40 comprimés.
+        expect(find.textContaining('Quantité calculée : 40 comprimés'),
+            findsOneWidget);
+
+        await _select(tester, const Key('item_0_posology'), '1 comprimé');
+        await _select(tester, const Key('item_0_frequency'), '2 fois / jour');
+        await _select(tester, const Key('item_0_duration'), '1 mois');
+
+        // 1 × 2 × 30 (1 mois = 30 jours) = 60 comprimés.
+        expect(find.textContaining('Quantité calculée : 60 comprimés'),
+            findsOneWidget);
+      });
+
       testWidgets('« Modifier » permet de surcharger la quantité calculée',
           (tester) async {
         await tester.pumpWidget(_wrap(bloc));

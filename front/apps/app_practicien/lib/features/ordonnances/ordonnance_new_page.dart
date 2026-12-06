@@ -302,13 +302,34 @@ CalculatedQuantity? computeQuantity(String posology, String duration) {
   final frequency = _frequencyFrom(trimmedPosology);
   if (frequency == null) return null;
 
-  final durationMatch = _leadingNumber.firstMatch(duration.trim());
-  if (durationMatch == null) return null;
-  final days = int.parse(durationMatch.group(1)!);
+  final days = _quantityDurationInDays(duration);
+  if (days == null) return null;
 
   final count = dose * frequency * days;
   return CalculatedQuantity(
       count: count, unit: _unitFrom(trimmedPosology, count));
+}
+
+final _dayRangeDuration =
+    RegExp(r'(\d+)\s*(?:à|-)\s*(\d+)\s*jours?', caseSensitive: false);
+final _monthDuration = RegExp(r'(\d+)\s*mois', caseSensitive: false);
+final _daysDuration = RegExp(r'(\d+)\s*jours?', caseSensitive: false);
+
+/// Durée en jours pour le calcul de quantité (#8965) : contrairement à
+/// [_durationInDaysFrom] (qui ne couvre que les durées déjà exactes en
+/// jours, pour `structured_posology`), cette fonction couvre aussi les
+/// deux valeurs de [_durationOptions] qui ne sont pas un nombre de jours :
+/// une plage (« 3 à 5 jours » -> borne haute, pour ne pas sous-estimer la
+/// quantité) et « 1 mois » (-> 30 jours).
+int? _quantityDurationInDays(String duration) {
+  final trimmed = duration.trim();
+  final range = _dayRangeDuration.firstMatch(trimmed);
+  if (range != null) return int.parse(range.group(2)!);
+  final month = _monthDuration.firstMatch(trimmed);
+  if (month != null) return int.parse(month.group(1)!) * 30;
+  final days = _daysDuration.firstMatch(trimmed);
+  if (days != null) return int.parse(days.group(1)!);
+  return null;
 }
 
 int? _frequencyFrom(String posology) {
