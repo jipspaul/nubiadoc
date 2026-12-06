@@ -196,7 +196,8 @@ pub struct CreateCorrespondentBody {
 /// `display_name` non blanc et borné → `422` sinon. Champs optionnels blancs
 /// stockés `NULL`, chacun borné (`422` si dépassé) ; `email`, s'il est fourni,
 /// doit être syntaxiquement valide (`422 validation_error` sinon, même garde
-/// que `PATCH /v1/account`).
+/// que `PATCH /v1/account`) ; `rpps`, s'il est fourni, doit être 11 chiffres
+/// (même règle que `POST /v1/pro/verification`).
 pub async fn create_correspondent(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -215,11 +216,7 @@ pub async fn create_correspondent(
     let rpps = normalize_optional(body.rpps);
     let notes = normalize_optional(body.notes);
 
-    for (field, value) in [
-        ("specialty", &specialty),
-        ("phone", &phone),
-        ("rpps", &rpps),
-    ] {
+    for (field, value) in [("specialty", &specialty), ("phone", &phone)] {
         if let Some(value) = value {
             validate_optional_field(field, value, MAX_SHORT_FIELD_LEN)?;
         }
@@ -228,6 +225,15 @@ pub async fn create_correspondent(
         validate_optional_field("email", email, MAX_SHORT_FIELD_LEN)?;
         if !is_valid_email_format(email) {
             return Err(AppError::CorrespondentFieldInvalid("email"));
+        }
+    }
+    // RPPS : identifiant réglementaire du confrère (11 chiffres, même règle que
+    // `POST /v1/pro/verification` et `POST /v1/auth/pro/register`) — adressé sur
+    // le courrier (`letters.rs`), pas du texte libre.
+    if let Some(rpps) = &rpps {
+        validate_optional_field("rpps", rpps, MAX_SHORT_FIELD_LEN)?;
+        if rpps.len() != 11 || !rpps.chars().all(|c| c.is_ascii_digit()) {
+            return Err(AppError::CorrespondentFieldInvalid("rpps"));
         }
     }
     if let Some(address) = &address {
@@ -333,11 +339,7 @@ pub async fn patch_correspondent(
     let rpps = body.rpps.map(|s| normalize_optional(Some(s)));
     let notes = body.notes.map(|s| normalize_optional(Some(s)));
 
-    for (field, value) in [
-        ("specialty", &specialty),
-        ("phone", &phone),
-        ("rpps", &rpps),
-    ] {
+    for (field, value) in [("specialty", &specialty), ("phone", &phone)] {
         if let Some(Some(value)) = value {
             validate_optional_field(field, value, MAX_SHORT_FIELD_LEN)?;
         }
@@ -346,6 +348,13 @@ pub async fn patch_correspondent(
         validate_optional_field("email", email, MAX_SHORT_FIELD_LEN)?;
         if !is_valid_email_format(email) {
             return Err(AppError::CorrespondentFieldInvalid("email"));
+        }
+    }
+    // RPPS : même règle que dans `create_correspondent` (11 chiffres).
+    if let Some(Some(rpps)) = &rpps {
+        validate_optional_field("rpps", rpps, MAX_SHORT_FIELD_LEN)?;
+        if rpps.len() != 11 || !rpps.chars().all(|c| c.is_ascii_digit()) {
+            return Err(AppError::CorrespondentFieldInvalid("rpps"));
         }
     }
     if let Some(Some(address)) = &address {

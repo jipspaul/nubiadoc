@@ -285,6 +285,38 @@ async fn create_rejects_blank_name_and_invalid_email() {
     cleanup(&db, &f).await;
 }
 
+// ── Test 2b : validation — `rpps` hors format (11 chiffres) → 422 ────────────
+
+#[tokio::test]
+async fn create_rejects_malformed_rpps() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_pro_jwt(f.user_id, f.cabinet_id, "secretary");
+
+    for rpps in [
+        "12",
+        "abcdefghijk",
+        "0",
+        "99999999999999999999",
+        "<script>alert(1)</script>",
+    ] {
+        let (status, _) = call(
+            state_with(app_pool().await),
+            "POST",
+            "/v1/cabinet/correspondents",
+            &token,
+            Some(json!({"display_name": "Dr Test", "rpps": rpps})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "rpps = {rpps:?}");
+    }
+
+    cleanup(&db, &f).await;
+}
+
 // ── Test 3 : PATCH — met à jour, efface un champ blanc, laisse les absents ──
 
 #[tokio::test]
