@@ -58,6 +58,14 @@ void main() {
       initialState: state,
     );
 
+    // #9024 : le rail de date neutralisé (en tête de carte d'historique) est
+    // plus haut que l'avatar qu'il remplace — surface agrandie pour garder
+    // les deux en-têtes de mois simultanément visibles sans défiler.
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       MaterialApp(
         theme: NubiaTheme.light,

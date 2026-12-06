@@ -102,4 +102,41 @@ void main() {
     expect(find.text('02'), findsOneWidget);
     expect(find.text('2'), findsNothing);
   });
+
+  testWidgets(
+      'une carte d\'historique affiche le rail de date neutralisé '
+      'au lieu de l\'avatar', (tester) async {
+    final appt = Appointment(
+      id: 'rdv-3',
+      cabinetId: 'cab-1',
+      practitionerName: 'Dr Lemaire',
+      practitionerSpecialty: 'Dentiste',
+      startsAt: DateTime.utc(2026, 1, 20, 9, 0),
+      duration: const Duration(minutes: 30),
+      motif: 'Contrôle',
+      status: AppointmentStatus.completed,
+    );
+
+    final state = MesRdvLoaded(upcoming: const [], history: [appt]);
+    whenListen(
+      mockBloc,
+      Stream<MesRdvState>.fromIterable([state]).asBroadcastStream(),
+      initialState: state,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NubiaTheme.light,
+        home: const Scaffold(body: MesRdvPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Historique'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NubiaAvatar), findsNothing);
+    expect(find.text('MAR'), findsOneWidget);
+    expect(find.text('20'), findsOneWidget);
+  });
 }
