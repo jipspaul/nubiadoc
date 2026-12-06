@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:nubia_data/src/remote/pharmacy_orders/pharmacy_order_dto.dart';
+import 'package:nubia_design_system/src/format/plural_format.dart';
 import 'package:nubia_domain/src/error/failure.dart';
 
 /// Mapping d'erreurs commun aux repos pharmacie.
@@ -39,8 +40,7 @@ Future<Either<Failure, T>> guardPharmacyCall<T>(
         if (data is Map && data['code'] == 'already_ordered') {
           return const Left(
             ServerFailure(
-              message:
-                  'Cette ordonnance a déjà été transmise à une pharmacie.',
+              message: 'Cette ordonnance a déjà été transmise à une pharmacie.',
               statusCode: 409,
               code: 'already_ordered',
             ),
@@ -55,10 +55,11 @@ Future<Either<Failure, T>> guardPharmacyCall<T>(
           return Left(
             ServerFailure(
               message: prepared is int && total is int
-                  ? '$prepared sur $total lignes préparées — ouvrez le '
-                      'détail pour les cocher.'
+                  ? '$prepared sur $total ${pluralize(total, 'ligne', 'lignes')} '
+                        '${pluralize(total, 'préparée', 'préparées')} — ouvrez '
+                        'le détail pour ${pluralize(total, 'la cocher', 'les cocher')}.'
                   : 'Il reste des lignes à sortir des rayons — ouvrez le '
-                      'détail pour les cocher.',
+                        'détail pour les cocher.',
               statusCode: 409,
               code: 'items_not_prepared',
             ),
@@ -74,7 +75,8 @@ Future<Either<Failure, T>> guardPharmacyCall<T>(
       case 410:
         return const Left(
           ServerFailure(
-            message: 'Ce code de retrait a expiré. Demandez au patient '
+            message:
+                'Ce code de retrait a expiré. Demandez au patient '
                 'd’actualiser son QR code.',
             statusCode: 410,
             code: 'token_expired',
@@ -85,7 +87,8 @@ Future<Either<Failure, T>> guardPharmacyCall<T>(
       case 429:
         return const Left(
           ServerFailure(
-            message: 'Ce patient a déjà été relancé récemment. '
+            message:
+                'Ce patient a déjà été relancé récemment. '
                 'Réessayez dans un instant.',
             statusCode: 429,
             code: 'too_many_requests',
