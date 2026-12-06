@@ -720,6 +720,32 @@ void main() {
       });
 
       testWidgets(
+          'in_consultation — attente figée sur calledAt - arrivedAt, couleur '
+          'neutre même au-delà de 30 min — #8980', (tester) async {
+        useWideSurface(tester);
+        final now = DateTime.now();
+        when(() => bloc.state).thenReturn(
+          WaitingRoomLoaded([
+            WaitingRoomEntry(
+              id: 'e1',
+              cabinetId: 'c1',
+              patientId: 'p1',
+              patientName: 'Marc Dubois',
+              arrivedAt: now.subtract(const Duration(minutes: 1084)),
+              calledAt: now.subtract(const Duration(minutes: 30)),
+              status: 'in_consultation',
+            ),
+          ]),
+        );
+        await tester.pumpWidget(buildPage());
+        await tester.pumpAndSettle();
+
+        // 1084 - 30 = 1054 min = 17h34 : la valeur reste celle de l'appel,
+        // pas celle de `now()` qui continuerait de courir.
+        expect(colorOfWaitText(tester, '17h34'), NubiaColors.n900);
+      });
+
+      testWidgets(
           'la valeur est affichée en plus grand que le sous-titre — #5162',
           (tester) async {
         await pumpWithWait(tester, 14);

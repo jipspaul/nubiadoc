@@ -911,7 +911,10 @@ class _WaitColumn extends StatelessWidget {
 
   final WaitingRoomEntry entry;
 
-  static Color _colorFor(NubiaTokens tokens, int minutes) {
+  // `isWaiting` d'abord (#6708/#8980) : un patient `in_consultation` n'attend
+  // plus, les seuils de retard ne s'appliquent pas à sa colonne « Attente ».
+  static Color _colorFor(NubiaTokens tokens, int minutes, {required bool isWaiting}) {
+    if (!isWaiting) return NubiaColors.n900;
     if (minutes >= 30) return tokens.dangerFg;
     if (minutes >= 20) return tokens.warningFg;
     if (minutes >= 15) return tokens.infoFg;
@@ -946,7 +949,7 @@ class _WaitColumn extends StatelessWidget {
         Text(
           _formatWait(wait),
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: _colorFor(tokens, wait.inMinutes),
+                color: _colorFor(tokens, wait.inMinutes, isWaiting: entry.isWaiting),
                 fontWeight: FontWeight.w700,
               ),
         ),

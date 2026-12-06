@@ -89,7 +89,11 @@ class WaitingRoomEntry extends Equatable {
         lastVisitAt: lastVisitAt ?? this.lastVisitAt,
       );
 
-  Duration get waitSoFar => DateTime.now().difference(arrivedAt);
+  /// Une fois le patient appelé ([calledAt] renseigné), l'attente est
+  /// terminée et se fige sur sa valeur réelle (`calledAt - arrivedAt`) —
+  /// sinon elle continue de courir indéfiniment pour quelqu'un qui n'attend
+  /// plus (#8980, jumeau de la doctrine [isWaiting] posée par #6708).
+  Duration get waitSoFar => (calledAt ?? DateTime.now()).difference(arrivedAt);
 
   /// `true` sauf si le statut vaut explicitement `in_consultation` (déjà au
   /// fauteuil, n'attend plus) — cf. #6708. `status` absent (avant #6636, ou
