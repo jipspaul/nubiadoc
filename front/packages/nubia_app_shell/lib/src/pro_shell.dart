@@ -1018,48 +1018,60 @@ class _BrandHeader extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final titleColor = dark ? Colors.white : cs.onSurface;
     final subtitleColor = dark ? _sidebarText : tokens.textTertiary;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: NubiaColors.brand600,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Text(
-              'N',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
+    // #9025 — sans nœud Semantics propre, ces `Text` (dont le monogramme
+    // purement décoratif) remontaient tels quels dans le nœud de route de
+    // `ProShell`, qui couvre tout le viewport : un lecteur d'écran entrant
+    // dans la page annonçait un bloc fourre-tout commençant par « N ». Même
+    // patron que `_SearchTrigger` (:898-905, #6192/#6340).
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: 'En-tête du cabinet : $cabinetName, $subtitle',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: NubiaColors.brand600,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'N',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            cabinetName,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: titleColor,
+            const SizedBox(height: 6),
+            Text(
+              cabinetName,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: titleColor,
+              ),
             ),
-          ),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 10.5, color: subtitleColor),
-          ),
-        ],
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, color: subtitleColor),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1093,35 +1105,44 @@ class _UserFooter extends StatelessWidget {
         dark ? Colors.white.withValues(alpha: 0.08) : tokens.borderSubtle;
     final nameColor = dark ? Colors.white : cs.onSurface;
     final roleColor = dark ? _sidebarText : tokens.textTertiary;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Divider(height: 1, thickness: 1, color: dividerColor),
-          const SizedBox(height: 8),
-          NubiaAvatar(initials: initials, radius: 14),
-          const SizedBox(height: 4),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: nameColor,
+    // #9025 — même défaut que `_BrandHeader` : initiales + nom + rôle
+    // remontaient sans nœud propre dans le nœud de route plein viewport.
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: 'Compte connecté : $name, $roleLine',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Divider(height: 1, thickness: 1, color: dividerColor),
+            const SizedBox(height: 8),
+            ExcludeSemantics(
+              child: NubiaAvatar(initials: initials, radius: 14),
             ),
-          ),
-          Text(
-            roleLine,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 10, color: roleColor),
-          ),
-          const SizedBox(height: 8),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              name,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: nameColor,
+              ),
+            ),
+            Text(
+              roleLine,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, color: roleColor),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }
