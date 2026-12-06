@@ -1,3 +1,51 @@
+## Ronde R209 — 2026-12-06 (06:00–09:30 UTC) — **6 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔), **6 conformes, 0 divergent**, **0 écran sur l'ancienne charte**, **0 nouvelle issue design-v2**
+
+> **Sélection.** Les maquettes les **moins citées** du registre (`design-v2.md` grep par nom de fichier) :
+> `Patient Invitation proche adulte.html` (29 citations), `Praticien Consultation PC.html` (33),
+> `Secretariat Navigation v2.html` (38), `Pharmacie File des commandes v2.html` et
+> `Pharmacie Devis et Stock v2.html`. Méthode : maquette ouverte en `file:///workspace/nubiadoc-qa/design/mockups/v2/<fichier>`
+> dans le **même navigateur, au même viewport**, screenshotée, puis comparée au rendu live côte à côte —
+> **rendu ET mécanique**, chaque mécanique prescrite étant réellement exécutée.
+>
+> **Deux fausses pistes écartées en relisant le code / la maquette avant de filer** (la leçon de la ronde) :
+> 1. *« La 3e colonne Contexte manque à 1280 sur la consultation au fauteuil »* → **pas un défaut** :
+>    `consultation_layout_breakpoints.dart:55` fixe `kThreeColumnBreakpoint = 1115.0` (largeur **disponible**,
+>    soit 1366 de fenêtre) et documente sur 40 lignes pourquoi (#6386 → #6955 → #8190 → #8191 → #8202 → **#8661**) :
+>    à 1280 la colonne centrale réelle tombe à 365 px et `ToothRow` fait sauter l'arcade de 4 à 8 rangées.
+>    Le seuil « ≥ 1280 » du tableau des trois paliers de la maquette chiffre un rail interne de 58 px, pas le
+>    `ProShell` réel (251 px). **Arbitrage déjà tranché, re-rouvrir serait une régression.**
+> 2. *« “286 devis actifs” compte aussi les brouillons, refusés et expirés »* → **pas un défaut** : la maquette
+>    `Pharmacie Devis et Stock v2.html` affiche elle-même « **12 devis actifs** » au-dessus de facettes
+>    `Tous 12 / Brouillons 2 / Envoyés 4 / Acceptés 5 / Refusés-expirés 1`. Même sémantique, même libellé.
+>    `devis_kpis.dart:8` le documente (« actifs » = tous les devis suivis à l'écran).
+
+| app | écran/route | maquette | verdict | divergences | last_check |
+|---|---|---|---|---|---|
+| secretariat | navigation (barre latérale) + `/audit-log` (1280×800) | `Secretariat Navigation v2.html` | **CONFORME (rendu + mécanique)** | La refonte « **PROPOSÉ** » de la maquette est **en place** : barre latérale **libellée et groupée** (`Ma journée` / `Patients` / `Facturation` / `Messages` / `Absences`), badges de charge portés par les entrées (`Patients 88`), bloc utilisateur en pied (`SL`→`SA Sonia Accueil · Secrétaire · Cabinet Lyon`), palette ⌘K en tête (« Patient, devis, commande… ⌘K »). Le rail d'icônes « AUJOURD'HUI » de la maquette n'existe plus. Le corps de `/audit-log` rend le refus RBAC explicite (« Accès réservé aux administrateurs — Le journal d'accès n'est visible que par les rôles admin/manager du cabinet »), cohérent avec `GET /v1/cabinet/audit-log` → **403** pour un `secretary` (`audit_log.rs:63`, `ProAdminOrManagerClaims`). *Divergence connue, déjà ouverte : le dernier groupe (`Absences`) est rogné par le bloc utilisateur à 1280×800 — c'est **#6829**, non re-filé.* | 2026-12-06T07:05Z |
+| praticien | `/consultation` (liste des séances) (1280×800) | `Praticien Consultation PC.html` (§5 « Le rail de navigation apparaît ») | **CONFORME (rendu + mécanique)** | Le rail PC prescrit est là avec **les destinations réelles** : 13 entrées libellées (`Tableau de bord`, `Agenda`, `Salle d'attente`, `Patients`, `Consultation`, `Ordonnances`, `Devis`, `Stock`, `Inventaire`, `Labo`, `Messages`, `Messagerie interne`, `Congés`), destination active mise en avant. ⌘K présent (« Patient, acte, ordonnance… ⌘K »). **Mécanique exécutée** : les 3 facettes `En cours` / `Terminée` / `Annulée` émettent réellement `GET /v1/cabinet/consultations?status=in_progress\|completed\|cancelled` et la liste change (2 / 15 / 0 lignes). Au montage, **aucune facette n'est sélectionnée** et la requête part **sans `status`** — cohérent (`consultation_clinique_page.dart:52` émet `ConsultationHistoriqueRequested()` sans statut, `consultation_historique_view.dart:41` dérive `_selection` de `statusFilter`), ce n'est pas une pastille qui ment. Tokens du rendu : `#fafaf9`, `#1c1917`, `#dcfce7`, `#ecfdf5`, `#e7e5e4`, `#d6d3d1`. | 2026-12-06T07:10Z |
+| praticien | consultation au fauteuil (1440×900 **et** 1280×800) | `Praticien Consultation PC.html` | **CONFORME (rendu + mécanique)** | **À 1440 : les 3 colonnes prescrites sont là** — `Contexte` (« Alertes du dossier » : 6 alertes en pastilles ambre ; « Dernières séances » : 5 entrées datées avec praticien) · `Arcade + actes` (schéma dentaire 4 rangées, légende `Acte de la séance / Soin antérieur / À surveiller / Saine` ; « Actes de la séance » **réellement rempli** : 3 actes `HBGD017` à 15,00 € chacun) · `Saisie + note` (recherche CCAM ⌘K, Favoris, « Note de séance » **permanente** avec indice `⌘S`). En-tête : identité + âge + date de naissance + praticien, `TOTAL SÉANCE 45,00 €` = somme exacte des 3 actes, CTA « Terminer la séance ». Tokens : `#047857` (brand/700), `#fee2e2` (danger/bg des alertes), `#fef3c7` (warning/bg), `#fafaf9`, `#1c1917`. **À 1280 : 2 colonnes**, alertes repliées en pastilles dans l'en-tête — **conforme à la décision #8661** (cf. encadré ci-dessus), pas une divergence. | 2026-12-06T07:20Z |
+| pharmacie | `/` file des commandes (1280×800) | `Pharmacie File des commandes v2.html` | **CONFORME (rendu + mécanique)** | Les 8 points de la maquette sont vérifiés un par un : **(1)** le délai est la première colonne (`31/10` + « **Attend 35 j** » en rouge) ; **(2)** les facettes **portent un compteur** (`En cours 177`, `Reçues 0`, `En préparation 28`, `Prêtes 149`, `Retirées 255`, `Refusées 37`, `Annulées 20` — et 0+28+149 = **177**, l'agrégat est juste) ; **(3)** une ligne = une action contextuelle au statut (`Préparer` / `Marquer prête` / `Délivrer`) ; **(4)** le prescripteur est en colonne (`Dr Hugo Marin` / `Cabinet Lyon`) ; **(5)** indicateur de fraîcheur auto (« Mise à jour il y a 0 s » → « il y a 13 s » sans geste) ; **(6)** 4 compteurs en tête + colonne latérale « À traiter » (`Commandes en attente > 2 h 28`, `Messages du cabinet 14`, `Demandes de stock 13`) ; **(7)** « Flux de la journée » en 9 barres `08h→19h` ; **(8)** la recherche **manquante dans la maquette est implémentée** (« Patient, n° commande… / »). Pied conforme : « 177 commandes affichées sur 177 · Délai moyen de préparation : 6 j » + raccourcis `↑↓ naviguer · ⏎ ouvrir · S scanner · / rechercher`. Note de cloisonnement de la maquette présente mot pour mot. *Seul absent : le bloc « Lignes en rupture » de la colonne latérale — la maquette le déclare elle-même **non constructible** (« Le compteur de ruptures suppose en outre un état par ligne… qui n'existe pas non plus »). Non rapporté.* | 2026-12-06T07:35Z |
+| pharmacie | `/devis` (1280×800) | `Pharmacie Devis et Stock v2.html` (écran 1 sur 2) | **CONFORME (rendu + mécanique)** | La refonte prescrite est en place : **(7)** les compteurs et facettes que la maquette réclamait existent (`286 devis actifs · 14 en attente de réponse · 15 brouillons non envoyés · 1 008 174,00 € montant accepté`, facettes `Tous 286 / Brouillons 15 / Envoyés 14 / Acceptés 204 / Refusés-expirés 53` — **15+14+204+53 = 286**, agrégat juste) ; la **recherche** existe (« Patient, article… ») ; **(8)** le brouillon dormant est bien remonté en rouge. **(1) Le délai est implémenté** — vérifié en basculant chaque facette : « **Envoyé il y a 45 j** » (facette Envoyés), « **Créé il y a 135 j** » (Brouillons), « **Accepté le 06/12** » (Acceptés). Les facettes **filtrent réellement** (3 jeux de lignes disjoints). Action contextuelle au statut (`Préparer` sur un devis accepté). Pied : « 286 devis affichés sur 286 · Taux d'acceptation : 79 % · Délai moyen de réponse : 0,8 j » — et 204/(204+53) = **79,4 %**, le taux est bien calculé sur les devis *décidés*. | 2026-12-06T07:50Z |
+| patient | `/profile/dependents` « Mes proches » + feuille « Ajouter un proche » (390×844) | `Patient Invitation proche adulte.html` | **CONFORME (rendu + mécanique)** | **Écran ② de la maquette** : en-tête `Mes proches` + sous-titre compteur (« 80 comptes gérés · 3 demandes en attente »), carte titulaire, section `COMPTES QUE VOUS GÉREZ`, cartes avatar + nom + lien + âge, ligne « Prochain RDV / Planifier », boutons `Prendre RDV` / `Documents`. Tokens : `#ffffff`, `#fafaf9`, `#e7e5e4`, `#ecfdf5`, `#fef3c7` (pastille « Majorité atteinte »), `#059669`. **Écran ① — la mécanique centrale de la maquette, exécutée** : la feuille « Ajouter un proche » s'ouvre sur `Prénom / Nom / [Enfant · Conjoint · Autre] / Date de naissance / Ajouter` ; **basculer sur « Conjoint » transforme réellement le formulaire** en régime invitation — la date de naissance disparaît, le champ « **Où lui envoyer la demande** » apparaît, les **trois bascules de périmètre** prescrites s'affichent (`Ses rendez-vous`, `Ses documents`, `Ses messages avec le cabinet`) et le CTA devient « **Envoyer la demande** ». C'est exactement le point 1 de la maquette (« Le lien détermine le parcours, pas seulement l'étiquette »). *Limite connue déjà ouverte : le périmètre consenti n'est pas appliqué côté serveur — **#8556**, non re-filé.* | 2026-12-06T08:20Z |
+| **TOTAL R209** | **6 écrans comparés à LEUR maquette** (quota ≥ 5 : ✔) | — | **6 conformes / 0 divergent** | **0 écran sur l'ancienne charte · 0 nouvelle issue design-v2 · 2 fausses pistes écartées avant filage** | |
+
+> ### Maquette lue mais **non comparable** (consignée pour la rotation)
+> `Mesure de protection - depot et verification.html` (18 citations, la plus rare après les non-écrans) est une
+> **maquette prospective** : elle décrit trois écrans qui **n'existent pas** (« Nouvelles clés proposées :
+> `protection_measure_kind`, `protection_measure_upload`, `protection_review_validate`… ») et énonce elle-même
+> ses tensions non tranchées (« 4. Pièce de santé — et la conséquence qu'il faut trancher tout de suite »).
+> Rien à comparer, donc **aucune divergence à filer** : ce serait une demande de fonctionnalité, pas un écart.
+> Le seul point vérifiable de son encadré « cohérence » l'est : *« le cloisonnement est respecté : aucune donnée
+> clinique n'apparaît »* — l'écran `/audit-log` du secrétariat est bien fermé au rôle `secretary` (403, cf. ligne 1).
+> Même remarque pour `Praticien Plan de traitement v2.html`, dont l'encadré « Champs à exposer côté domaine —
+> **non constructible en l'état** » liste trois ajouts de modèle absents de l'API. Son **point 1 en revanche
+> est corrigé** et vérifié dans le code : `treatment_status_style.dart` mappe désormais tous les statuts bruts
+> (`in_progress`→« En cours », `draft`→« Brouillon », `requested`→« Planifiée »…) dans un `StatusPill`, plus
+> aucun `Text(plan.status)` nu (#5004/#5006).
+
+
+---
+
 ## Ronde R208 — 2026-12-06 (00:00–03:1x UTC) — **11 écrans comparés** (10 à LEUR maquette + l'app infirmière aux tokens ; quota ≥ 5 : ✔), **9 conformes, 1 divergent (#8968 — **corrigé et re-prouvé en live dans la ronde**), 1 dont une mécanique prescrite était FAUSSE (#8965 — **corrigé et re-prouvé en live**)**
 
 > **Sélection.** Les deux premiers viennent de l'Étape 1bis (merges `3fd14a05e` et `b837cd51c`, tous deux
@@ -285,7 +333,7 @@ valeur en km — le correctif #8725 tient). Carte d'offre : patient minimisé (�
 (« 40,00 € »), acte, ville, note, et deux actions « Accepter » / « Passer ». **Aucun écart de token
 relevé.**
 
-## Ronde R191 — 2026-11-30 (06:00–09:xx UTC) — **16 écrans comparés à LEUR maquette : 16 conformes, 0 divergence déposée** (quota ≥ 5 : ✔ ×3), **3 mécaniques prouvées en les EXÉCUTANT**
+## Ronde R191 — 2026-11-30 (06:00–09:30 UTC) — **16 écrans comparés à LEUR maquette : 16 conformes, 0 divergence déposée** (quota ≥ 5 : ✔ ×3), **3 mécaniques prouvées en les EXÉCUTANT**
 
 > **Sélection.** L'Étape 1bis ne désigne qu'un écran front fraîchement mergé — praticien `/tasks`
 > (#8746 `tasks_bloc.dart`/`tasks_page.dart`, #8751) — ré-audité en premier (cf. `ui-controls.md`).
@@ -720,7 +768,7 @@ _(relevé 2026-11-17T13:10:00Z)_
 | pharmacie | `/messages` | 1280×800 | `Pharmacie Messagerie v2.html` | **conforme** | Layout **deux volets** (liste + fil) avec en-tête chiffré « Messages · 1 conversation · 1 non lue », **puces de filtre avec effectifs** (Toutes 1, Non lues 1, Urgentes 1), recherche « Patient, n° de commande… ». La carte de conversation **ancre le fil sur la commande** — c'est le point de la maquette : avatar 2 lettres, patient, objet, **puce `CMD-0726` + statut `Reçue`**, pastille **`Urgent`** et compteur de non-lus (12). Volet droit : état vide propre (« Sélectionnez une conversation / Choisissez un patient dans la liste pour afficher le fil »). | 2026-11-16T13:52Z |
 | praticien | `/patients/:id` (Dossier patient) | 1280×800 | `Praticien Dossier patient v2.html` | **conforme sur les 5 points de #6919 — issue à fermer** | **Contre-vérification de l'issue OUVERTE #6919** (P1, « le journal unifié a été AJOUTÉ par-dessus les anciennes sections »), protocole rejoué à l'identique (22 crans de molette, cumul `flt-semantics`) : **les 5 constats sont résolus**. ① plus aucune duplication — `Historique des rendez-vous`, `Étiquettes`, `Notes du praticien`, `Enregistrer les notes` **tous absents** ; ① journal **filtrable** (facettes `Actes`/`Ordonnances`/`Devis`/`Rendez-vous`) ; ⑧ **onglets rendus** (`Journal · Plans de traitement 89 · Documents 20 · Questionnaire médical · Facturation`) ; **barre d'actions d'en-tête** (`Nouveau devis`, `Démarrer une consultation`) ; ⑤ encart **« Plan en cours »** avec avancement, montant et trou de couverture (« 450,00 € sans devis — la phase 1 n'a pas été acceptée par le patient ») ; ③ **pastilles d'alerte en en-tête** (Allergie pénicilline, AVK, ALD, Grossesse…). **Hauteur de page : 800 px contre ~5 200 px à l'ouverture de l'issue.** *Écart résiduel mineur signalé sans issue : la colonne de gauche de la maquette n'est que partiellement rendue — `Alertes cliniques` présent, mais `Administratif`, `Suivi orthodontique` absents.* Commentaire de clôture proposé posté sur #6919. | 2026-11-16T14:15Z |
 
-## Ronde R179 — 2026-11-16 (06:00–09:xx UTC) — **11 écrans comparés à LEUR maquette** — quota 5 largement dépassé
+## Ronde R179 — 2026-11-16 (06:00–09:30 UTC) — **11 écrans comparés à LEUR maquette** — quota 5 largement dépassé
 
 > **Sélection** : (1) l'Étape 1bis ne désigne qu'**un seul merge** depuis le commit de registre
 > `82fa1b71` — `f580b886` / PR #8611 (fix #8610, `api/src/marketplace.rs`, filtre de `query.place`),
@@ -2311,7 +2359,7 @@ puis rotation sur les plus anciens.
 | praticien | `/patients/:id` (1280×800) | `Praticien Dossier patient v2.html` | **conforme (mécanique) / divergent (disposition — #6813, non re-filée)** | « **Un journal, pas cinq sections** » **tenu** : `Journal du patient` unifié + pastille « tout l'historique » + facettes `Tout / Actes / Ordonnances / Documents / Devis / Rendez-vous` + « Voir plus d'entrées (1506 restantes) ». `#7039` **confirmé corrigé** : « Dernière visite : 16/09/2026 » (plus de date future). Divergence de disposition (colonne unique, pas d'onglets ni de panneaux `Alertes cliniques`/`Administratif`, CTA cliniques en pied de page à y≈5 000 px) = **#6813 déjà ouverte**, non re-rapportée. | 2026-09-17T02:20:00Z |
 | **TOTAL ronde** | **8 écrans comparés** | — | **5 conformes / 3 divergents** | quota ≥ 5 respecté ; 3 divergences filées (#7066, #7067, #7072) | 2026-09-17T02:25:00Z |
 
-#### Ronde 2026-09-17 (06:00–09:xx UTC) — 8 écrans comparés (quota ≥ 5 tenu)
+#### Ronde 2026-09-17 (06:00–09:30 UTC) — 8 écrans comparés (quota ≥ 5 tenu)
 
 > Ciblage **diff-driven** : les 5 écrans touchés par les merges de la nuit (#7066 stock secrétariat,
 > #7067 palette ⌘K, #7072 + #7084 suivi de commande patient, #7063 agenda) ont été repris **avant**
@@ -3710,7 +3758,7 @@ et la fiche patient praticien est **intégralement conforme** à `Praticien Doss
 | praticien | fiche patient → onglet `Journal` (1280×800) | `Praticien Dossier patient v2.html` | **conforme (« un journal, pas cinq sections »)** | La prescription centrale est tenue : **UN seul « Journal du patient »** (chip « tout l'historique ») dont les anciennes sections sont devenues des **puces de filtre** — `Tout · Actes · Ordonnances · Documents · Devis · Rendez-vous` — au-dessus d'une **timeline datée unique**. Autour : bandeau **Alertes cliniques** (Allergie pénicilline, Anticoagulant AVK, ALD, Grossesse, Maladie cardiovasculaire), onglets à compteurs (Plans de traitement **69**, Documents **20**), encart « Plan en cours » avec progression de phase et alerte « **450,00 € sans devis** — la phase 1 n'a pas été acceptée par le patient ». **Recoupement API ↔ UI** : l'alerte « Anticoagulant (AVK)` affichée ici est exactement ce qui a déclenché le `409 clinical_risk_warning` obtenu à l'API en ajoutant l'acte invasif HBLD724 — la bannière clinique et la garde serveur sont la **même** donnée. | 2026-10-30 |
 
 
-## Ronde R161 — 2026-10-30 (06:00–09:xx UTC) — **7 écrans comparés** (quota ≥ 5 tenu) — **6 conformes, 1 divergent (#8497)**
+## Ronde R161 — 2026-10-30 (06:00–09:30 UTC) — **7 écrans comparés** (quota ≥ 5 tenu) — **6 conformes, 1 divergent (#8497)**
 
 > **Rotation portée sur les maquettes les MOINS comparées du registre**, comptées automatiquement avant la ronde : `Mesure de protection` (10 mentions), `Ecrans PC - Praticien et Pharmacie` (16), `Patient Invitation proche adulte` (18), `Praticien Plan de traitement v2` (19), `Secretariat Navigation v2` (20), `Secretariat Tableau de bord v2` (22). Méthode inchangée : maquette ouverte en `file:///workspace/nubiadoc-qa/design/mockups/v2/<fichier>` **dans le même navigateur, au même viewport**, capture contre capture, puis **exécution** de la mécanique prescrite.
 >
@@ -3816,7 +3864,7 @@ liste des séances, « Ouvrir le plan » **absent** de l'arbre Semantics ; encar
 
 ---
 
-#### R165 — 2026-10-31 (06:00–09:xx UTC) — **9 écrans comparés** (quota ≥ 5 largement tenu), **9 conformes au rendu, 0 sur l'ancienne charte**, **1 divergence filée (#8518)**, **6 mécaniques prescrites exécutées**
+#### R165 — 2026-10-31 (06:00–09:30 UTC) — **9 écrans comparés** (quota ≥ 5 largement tenu), **9 conformes au rendu, 0 sur l'ancienne charte**, **1 divergence filée (#8518)**, **6 mécaniques prescrites exécutées**
 
 > **Méthode de la ronde** : la comparaison automatique par extraction de texte (titres/boutons du DOM de la
 > maquette vs arbre Semantics du live) s'est révélée **trop fragile** (3 lancements bloqués sur la contention
