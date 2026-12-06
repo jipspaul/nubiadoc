@@ -149,6 +149,7 @@ pub async fn patch_appointment(
     // à un créneau `open` du praticien. Les créneaux ouverts sont publiquement
     // lisibles (policy availability_slot_patient_read, 0117 — aucun GUC requis).
     let mut new_slot_id: Option<Uuid> = None;
+    let mut new_slot_ends_at: Option<chrono::DateTime<chrono::Utc>> = None;
     if let Some(new_ts) = new_starts_at {
         if new_ts <= chrono::Utc::now() {
             return Err(AppError::SlotUnavailable);
@@ -169,7 +170,7 @@ pub async fn patch_appointment(
             return Err(AppError::TooLate);
         }
         let dest_slot = sqlx::query(
-            "SELECT s.id, EXISTS ( \
+            "SELECT s.id, s.ends_at, EXISTS ( \
                  SELECT 1 FROM provider_unavailability pu \
                  WHERE pu.provider_id = s.provider_id \
                    AND pu.starts_at < s.ends_at \
@@ -203,13 +204,21 @@ pub async fn patch_appointment(
             return Err(AppError::SlotTaken);
         }
         new_slot_id = Some(dest_slot.try_get("id").map_err(|_| AppError::Internal)?);
+        new_slot_ends_at = Some(dest_slot.try_get("ends_at").map_err(|_| AppError::Internal)?);
     }
 
     // Scope cabinet déjà positionné ci-dessus (avant la résolution du
     // créneau destination, requis par la RLS provider_unavailability) —
     // réutilisé ici pour l'UPDATE (tenant_isolation) et l'audit.
 
-    // Préserve la durée si starts_at change. 23P01 → slot_taken.
+    // Aligne la fenêtre sur le créneau de destination, pas sur la durée
+    // source (#9026) : `dest_slot` ci-dessus est déjà résolu/vérifié et porte
+    // la fenêtre `[starts_at, ends_at]` que `POST /v1/cabinet/appointments`
+    // applique à la création — un RDV reprogrammé doit adopter cette même
+    // fenêtre. Conserver la durée source laissait le RDV déborder du créneau
+    // cible et recouvrir le créneau voisin, qui restait pourtant annoncé
+    // `is_available:true` ("créneau fantôme", 409 slot_taken à la réservation).
+    // 23P01 → slot_taken.
     // Un starts_at différent délie le RDV de son créneau d'origine et le
     // rattache au nouveau créneau de destination (slot_id = new_slot_id),
     // symétrique de create_appointment. Un changement de créneau repasse
@@ -221,9 +230,7 @@ pub async fn patch_appointment(
         "UPDATE appointment \
          SET \
            starts_at  = COALESCE($1, starts_at), \
-           ends_at    = CASE WHEN $1 IS NOT NULL \
-                             THEN $1 + (ends_at - starts_at) \
-                             ELSE ends_at END, \
+           ends_at    = CASE WHEN $1 IS NOT NULL THEN $5 ELSE ends_at END, \
            motif      = COALESCE($2, motif), \
            slot_id    = CASE WHEN $1 IS NOT NULL THEN $4 ELSE slot_id END, \
            status     = CASE WHEN $1 IS NOT NULL THEN 'requested' ELSE status END, \
@@ -235,6 +242,7 @@ pub async fn patch_appointment(
     .bind(body.motif.as_deref())
     .bind(id)
     .bind(new_slot_id)
+    .bind(new_slot_ends_at)
     .fetch_one(&mut *tx)
     .await;
 

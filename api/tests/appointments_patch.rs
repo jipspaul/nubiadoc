@@ -1377,3 +1377,140 @@ async fn patch_appointment_unavailability_returns_409_slot_taken() {
         .await
         .ok();
 }
+
+// ── Test : reprogrammation vers un créneau plus COURT adopte sa fenêtre ──────
+// Régression #9026 : un RDV de 60 min reprogrammé sur un créneau de 30 min
+// conservait sa durée source et débordait de 30 min hors du créneau de
+// destination, recouvrant le créneau voisin — qui restait pourtant annoncé
+// `is_available:true` tout en étant infréservable (409 slot_taken, "créneau
+// fantôme"). Le RDV reprogrammé doit adopter exactement `[starts_at, ends_at]`
+// du créneau cible, comme le fait `POST /v1/cabinet/appointments` à la création.
+#[tokio::test]
+async fn patch_appointment_onto_shorter_slot_adopts_slot_window() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let patient_user_id = Uuid::new_v4();
+    let prac_user_id = Uuid::new_v4();
+    let patient_account_id = Uuid::new_v4();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'patient')",
+    )
+    .bind(patient_user_id)
+    .bind(format!("patch-shorter+{}@nubia.test", patient_user_id))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO patient_account (id, app_user_id, first_name, last_name) \
+         VALUES ($1, $2, 'Patch', 'Shorter')",
+    )
+    .bind(patient_account_id)
+    .bind(patient_user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'pro')",
+    )
+    .bind(prac_user_id)
+    .bind(format!("patch-shorter-prac+{}@nubia.test", prac_user_id))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    // starts_at dans 48 h → dans les délais (> 24 h). RDV source de 60 min
+    // (insert_fixture pose 30 min par défaut : on l'étend juste après).
+    let (cabinet_id, prac_id, patient_id, appt_id) = insert_fixture(
+        &db,
+        prac_user_id,
+        patient_account_id,
+        "confirmed",
+        "now() + interval '48 hours'",
+    )
+    .await;
+
+    sqlx::query("UPDATE appointment SET ends_at = starts_at + INTERVAL '60 min' WHERE id = $1")
+        .bind(appt_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    // Créneau destination réel de 30 min (validation #3558) à ~72 h.
+    let dest_starts_at = seed_open_slot(
+        &db,
+        cabinet_id,
+        prac_id,
+        prac_user_id,
+        "now() + interval '72 hours'",
+    )
+    .await;
+    let dest_ends_at = dest_starts_at + chrono::Duration::minutes(30);
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri(format!("/v1/appointments/{}", appt_id))
+                .header(
+                    "Authorization",
+                    format!(
+                        "Bearer {}",
+                        make_patient_jwt(patient_user_id, patient_account_id)
+                    ),
+                )
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({"starts_at": dest_starts_at.to_rfc3339()}))
+                        .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+    // La réponse doit porter la fenêtre du créneau destination (30 min), pas
+    // la durée source (60 min) qui aurait débordé sur le créneau voisin.
+    let resp_ends_at: chrono::DateTime<chrono::Utc> =
+        v["ends_at"].as_str().unwrap().parse().unwrap();
+    assert_eq!(resp_ends_at, dest_ends_at);
+
+    // Même vérification en base : pas de "créneau fantôme" persisté.
+    let db_ends_at: chrono::DateTime<chrono::Utc> =
+        sqlx::query_scalar("SELECT ends_at FROM appointment WHERE id = $1")
+            .bind(appt_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(db_ends_at, dest_ends_at);
+
+    cleanup(&db, cabinet_id, patient_id, prac_id).await;
+    sqlx::query("DELETE FROM patient_account WHERE id = $1")
+        .bind(patient_account_id)
+        .execute(&db)
+        .await
+        .ok();
+    sqlx::query("DELETE FROM app_user WHERE id = $1 OR id = $2")
+        .bind(patient_user_id)
+        .bind(prac_user_id)
+        .execute(&db)
+        .await
+        .ok();
+}
