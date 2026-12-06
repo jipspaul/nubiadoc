@@ -1,3 +1,59 @@
+## Ronde R208 — 2026-12-06 (00:00–03:4x UTC) — **4 findings** (#8962 **P1**, #8963 P2, #8965 **P1**, #8968 **P1**) — **5/5 apps parcourues**, **7 écrans comparés à leur maquette**, **9/12 lignes cross-app**, **0 doublon skippé**
+
+> **Étape 1bis (diff-driven) — cinq merges depuis le registre R207 (`5bbde354`), les cinq re-testés de droit :**
+> - `b837cd51c` — #8949, puces de filtre du journal patient en `Wrap` (`app_practicien/features/patients/patient_journal_section.dart`)
+>   → **CLEAN, prouvé** : les 6 puces sont rendues sur **deux lignes dans la carte** (y=288 pour Tout/Actes/Ordonnances, y=328 pour Documents/Devis/Rendez-vous, viewport 1280×800), et les 6 **filtrent réellement** (bascule d'état `aria-checked` + contenu de la timeline qui change à chaque clic).
+> - `3fd14a05e` — #8951, carrousel « Partir d'un modèle » (`app_practicien/features/ordonnances/ordonnance_new_page.dart`)
+>   → **CLEAN, prouvé** : « Modèles précédents » est bien `aria-disabled` au montage, « Modèles suivants » défile de 158 px par clic (carte « AAA… » de x=595 → 437 → 345), et le **glisser souris** déplace la bande (x 345 → 894) — le `ScrollConfiguration`/`dragDevices` fait son travail.
+> - `66de1f344` — #8952, `courrier_confrere` sous régime clinique (`api/src/letters.rs`, `clinical.rs`, migration `0328`)
+>   → **CLEAN sur le neuf, MAIS non rétroactif → #8962** (P1) : les courriers générés avant le déploiement gardent `category='courrier'` et restent téléchargés en 200 par le secrétariat.
+> - `53a5bb418` — #8956, `q` + `limit` sur `GET /v1/acts`
+>   → `q` et `limit` **CLEAN** (casse, accents, `%`/`_` échappés, `limit=abc`→400), mais l'endpoint est **borné sans être parcourable → #8963** (P2).
+> - `573bdb898` — #8948, pagination des annuaires publics
+>   → **CLEAN, balayé en entier** : `/v1/pharmacies` page 1/2/3/99 cohérentes avec `page.total=8`, et `limit`/`offset`/`cursor`/`perPage`/`pageSize` refusés en **400 `unsupported_pagination_param`** sur `/v1/pharmacies` **et** `/v1/search/providers`.
+
+> ### La leçon de la ronde : un « MORT » ou un « CASSÉ » brut n'est un finding qu'après contre-épreuve
+> Le moteur d'audit a rendu **14 MORT** et **18 CASSÉ** bruts. Après dépouillement, **aucun** n'est un
+> défaut — et c'est le dépouillement qui a eu de la valeur, pas le compteur :
+> - **13 des 18 CASSÉ** venaient du probe `GET /v1/{cabinet/,}quotes/:id/attestation` → **404**, qui est le
+>   comportement **documenté** (`api/src/quote_attestation.rs:157-159` : « *Aucune attestation déposée → 404* »).
+>   L'écran de détail du devis se peint parfaitement derrière.
+> - **1 CASSÉ** (`401 POST /v1/notifications/:id/read`) était **ma propre session expirée** : le même clic,
+>   rejoué sur une session fraîche, part en 200. Même cause pour le « blocked by CORS » sur
+>   `/v1/quotes/:id/attachments` — re-testé à froid : **200**, et les en-têtes `access-control-allow-origin: *`
+>   sont bien là, y compris sur un 401.
+> - **4 CASSÉ** (`409 items_not_prepared` sur « Marquer prête » depuis la file pharmacie) sont au contraire
+>   une **mécanique correcte** : mesurée deux fois, la `NubiaSnackbar` « *0 sur 1 lignes préparées — ouvrez le
+>   détail pour les cocher.* » est affichée **4 281 ms** puis **4 294 ms** (spec `nubia_snackbar.dart:64` = 4 000 ms).
+>   Ma première mesure, qui concluait à 1,2 s, avait une arithmétique de `waitForTimeout` fausse.
+> - **12 des 14 MORT** étaient le clic sur la **facette déjà sélectionnée** (7 chips pharmacie, 3 onglets
+>   infirmière, filtres patient) : re-testés en cliquant une facette **non** sélectionnée, tous basculent
+>   (`aria-checked` + contenu). **1 MORT** (« Exporter (CSV) », devis secrétariat) télécharge en fait
+>   `suivi_devis.csv` — c'est l'événement `download` que le détecteur ne regardait pas. **1 MORT**
+>   (« Modifier la photo de profil », patient) ouvre un **filechooser natif**, invisible au DOM.
+> Seule survivance, notée sans ticket : la ligne de salle d'attente secrétariat est exposée `role=button`
+> dans Semantics alors qu'elle n'a aucun `onTap` — la sélection y est **volontairement** clavier seule
+> (`waiting_room_page.dart:430-448` : « *ne pilote aucune action back* »). Nit d'accessibilité, P3.
+
+| Scénario | last_check | last_status | Brief |
+|---|---|---|---|
+| **#8962 (P1) — `courrier_confrere` non rétroactif** | 2026-12-06T00:20Z | bug | Chaîne complète : `POST /v1/letter-templates {kind:courrier_confrere}` → `POST /v1/patients/d0…d1/letters` → doc **neuf** `635d5ba0` en `category:courrier_confrere`, **absent** de la liste secrétariat, download **404** pour elle / **200** pour le praticien ✅. Mais `04206ee7` (nom `courrier-courrier_confrere-…pdf`, créé la veille) reste `category:courrier` : **listé** au secrétariat et **téléchargé en 200** (293 o de PDF). Root cause `db/migrations/0328…sql:13-19` — aucun `UPDATE` de backfill. |
+| **#8963 (P2) — `/v1/acts` borné mais non parcourable** | 2026-12-06T00:26Z | bug | `?limit=2` → 2 actes ; `&offset=2`, `&page=2`, `&cursor=x`, `&per_page=2`, `&perPage=2`, `&pageSize=2` → **la même fenêtre**, 200 à chaque fois ; réponse sans clé `page` (aucun total). Les actes 3-5 sont inatteignables dès qu'on borne. Root cause `marketplace.rs:64-72` (struct sans ces champs) + SQL `ORDER BY label LIMIT $3` sans `OFFSET`. |
+| **#8965 (P1) — quantité d'ordonnance fausse sur une durée non numérique** | 2026-12-06T00:35Z | bug | Table de vérité jouée dans l'UI : `7 jours`→**21** ✅, `14 jours`→**56** ✅, **`3 à 5 jours`→24** (au lieu de 40), **`1 mois`→2 comprimés** (au lieu de ~60). Le `POST /v1/cabinet/prescriptions` capté porte `"duration":"1 mois","quantity":"2 comprimés"`, re-GET identique, et `/v1/pharmacy/orders/:id/items` le rend tel quel au comptoir. Root cause `ordonnance_new_page.dart:296-311` (`_leadingNumber` sur la durée) alors que `_durationInDaysFrom:353-362` sait déjà écarter plage et mois. |
+| **#8968 (P1) — couloirs surnuméraires de l'agenda** | 2026-12-06T01:30Z | bug | Colonne SAM 5 : 4 cartes à **w=28 px** (1280) / **w=5 px** (390), libellés présents en Semantics mais **aucun caractère peint**. Or `GET /v1/cabinet/appointments?from_date=2026-12-05` donne **0 chevauchement intra-praticien** et une concurrence maximale de **2** sur le cluster 08:00-08:42. Root cause `agenda_page.dart:2810-2821` : `columns = ordered.length` (taille du cluster) au lieu de la concurrence maximale. #8870 est bien en place (`rawHeight`, pas `height`) — le défaut est en aval. |
+| Ordonnance patient-initiée bout-en-bout (2a→2e) | 2026-12-06T00:50Z | OK | Création 201 + re-GET persisté ; brouillon **invisible** de `/v1/account/prescriptions`, signée **visible** ; `order` 201 (CMD-0842, `patient_display_name:"Marc D."`) ; 2ᵉ commande **409 `already_ordered`** ; commande d'un brouillon **409 `invalid_status`** ; ordonnance d'un autre **404**. Gardes de création : items vide **422**, label vide **422**, patient hors cabinet **404**, création par le secrétariat **403**. |
+| Transitions + retrait pharmacie (X2/X3) | 2026-12-06T00:51Z | OK | `accept`→`preparing` ; `ready` refusé **409 `items_not_prepared {prepared:0,total:1}`** tant que la ligne n'est pas cochée, puis `items/:id/prepared` → `ready` 200 ; `pickup-scan` : mauvais code **404**, `expected_order_id` d'une autre commande **`pickup_order_mismatch`** (garde #6349), bon code **200 → picked_up**, rejeu **409 `invalid_status`**. Les 4 horodatages sont **identiques** côté pharmacie et côté patient. |
+| Cloisonnement par `kind` de jeton | 2026-12-06T00:12Z | OK | Matrice complète : jeton `pro` **non scopé** sur `/nurse/profile` et `/nurse/offers` → **403** ; jeton `nurse` sur `/pharmacy/orders`, `/cabinet/appointments`, `/cabinet/patients` → **403** ; jeton `pharma` sur `/cabinet/patients` et `/nurse/offers` → **403** ; jeton `patient` sur les trois domaines pro → **403**. `select-pharmacy-context` : pharmacie inexistante **404**, pharmacie réelle dont on n'est pas membre **403 `no_membership`** (7 testées). |
+| Soins à domicile B13 / X10 / X11 | 2026-12-06T01:05Z | OK | Barème vérifié (`2500 + actes` ; `["injection"]`→4300, `+pansement`→5800, doublon d'acte **non** compté deux fois, `[]`/acte inconnu/`lat=999` → **422**) et **prix estimé = prix appliqué** (5800 à la création). Machine à états complète `offered→accepted→en_route→arrived→done`, la vue patient suit **à chaque étape** ; après `done`, les 4 transitions et l'annulation patient rendent **409** (pas de cul-de-sac) ; visite inconnue **404** des deux côtés. `is_online:false` : l'infirmière **ne reçoit plus d'offre** (demande créée restée `requested`) et sort de `?online_only=true` (n=0) ; remise en ligne, la demande en attente lui est **re-proposée** (`offered_at` postérieur à `requested_at`). |
+| File d'attente / X4 / X5 | 2026-12-06T01:10Z | OK | `POST /v1/appointments` 201 `requested` → vu par le secrétariat → `confirm` → le patient lit **`confirmed`**. Double-booking du même créneau **409 `slot_taken`**. Check-in avant confirmation **409 `invalid_status`**, check-in d'un RDV de demain **409 `too_early`**. `call-next` praticien sur le patient d'un **autre** praticien → `{"called":false}` ; par le secrétariat → `{"called":true}` et les **3 vues** concordent (patient `/queue` `in_progress`, secrétariat `in_consultation`, `called_at` posé). Garde #8881 vérifiée **dans le code pour les deux chemins** (`scheduling.rs:473-489` praticien, `:511-541` secrétaire — le `NOT EXISTS` y est aussi). |
+| X7 — demandes de stock cabinet→pharmacie | 2026-12-06T01:44Z | OK | `POST /v1/cabinet/stock-requests` 201 → reçue par l'officine (`status:sent`, `items:[{label,qty,note}]`, `cabinet_name`) → `accept` → `fulfill` → le **secrétariat** lit `fulfilled` + `fulfilled_at`. `reject` après `fulfill` **422**. Validations : `qty` négative **422**, label vide **422**, `items:[]` **422**. |
+| X8 — messagerie patient↔cabinet et étanchéité pharmacie | 2026-12-06T01:48Z | OK | Message patient `QA-R208-X8-…` → réponse secrétariat `…-REP-…` → **les deux visibles dans l'app patient** (fil ouvert au clic, le front suit **5 pages de curseur** jusqu'au dernier message, horodatage 02:44 = 01:44 UTC +1 Paris ✅). La **pharmacie** ne voit rien du fil : `/v1/pharmacy/conversations/:id/messages` **404** et le fil est absent de ses 1 conversations. |
+| Notifications B8 — cohérence du compteur | 2026-12-06T01:40Z | OK | **2 500 notifications balayées sur 25 pages de curseur : 0 non lue réelle**, et `page.unread_count` annonce bien **0** (total 4219). `?status=unread` → `total:0` cohérent. `read` idempotent (re-POST 200), notification d'un autre compte **404**. *Noté sans ticket* : `?unread=true` (paramètre non canonique) est **avalé** et rend l'annuaire entier — même famille que #8963, nom de paramètre non documenté. |
+| Cas adversariaux UI | 2026-12-06T01:38Z | OK | **Double-clic** sur « Créer l'ordonnance » → **un seul** `POST /v1/cabinet/prescriptions`. **Back navigateur au milieu du tunnel de réservation** (étape « Il ne reste qu'une étape », créneau retenu 10 min) → retour propre sur `/appointments` (15 contrôles, pas de blanc), puis **Forward** → l'écran créneaux se repeuple (44 contrôles). **Coupure réseau** (`route.abort()` sur `*/v1/*`) sur `/messaging` → « **Erreur réseau. Vérifiez votre connexion.** » + bouton « Réessayer » : ni spinner infini, ni écran blanc. |
+
+
+---
+
 ## Ronde R203 — 2026-12-04 (18:00–21:0x UTC) — **14 findings** (#8870 **P1**, #8871 P2, #8873 P2, #8874 **P1**, #8876 **P1**, #8877 **P1**, #8878 P2, #8879 P2, #8881 **P1**, #8882 P2, #8883 P2, #8884 P2, #8886 P2, #8887 **P1**) — **4 corrigés, mergés, déployés ET re-vérifiés en live dans la ronde même** (#8870, #8874, #8877, #8879) — **5/5 apps parcourues**, **12 écrans comparés à leur maquette**, **12/12 lignes cross-app**, **0 doublon skippé**
 
 > **Étape 1bis (diff-driven) — trois merges depuis le registre R202 (`33e3b0f0`), les trois re-testés de droit :**

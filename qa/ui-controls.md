@@ -1,3 +1,67 @@
+## Ronde R208 — 2026-12-06 (00:00–03:4x UTC) — **44 audits d'écran, 536 contrôles inventoriés, 347 activés et jugés** (315 OK bruts · **14 morts bruts et 18 cassés bruts, TOUS dépouillés, aucun n'est un défaut** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues**
+
+> **Méthode.** Inventaire issu du **rendu** : `flt-semantics[role]` (button/switch/checkbox/tab/…) **plus**
+> les `<input>`/`<textarea>` de `flt-text-editing` — les champs Flutter web ne portent **pas** `role=textbox`,
+> leur libellé est sur `aria-label` (dump du 2026-12-06 sur `/login` praticien). Un inventaire qui ne
+> regarde que `[role]` rate donc **tous** les champs de saisie, y compris les deux du formulaire de login.
+> Les libellés des `flt-semantics` viennent de `textContent`, pas d'`aria-label`.
+> Restauration entre deux activations : **rechargement de la route**. La restauration « re-clic sur
+> l'entrée de nav » a été abandonnée en cours de ronde — dès qu'un contrôle ouvre une modale, la nav est
+> masquée et tous les contrôles suivants retombent en `ABSENT_APRES_RESTORE` (7 écrans perdus avant correction).
+
+| app | écran/route | inventoriés | activés | OK | morts | cassés | last_check |
+|---|---|---|---|---|---|---|---|
+| praticien | `/agenda` (1280×800) | 7 | 6 | 6 | 0 | 0 | 2026-12-06T00:58Z |
+| praticien | `/waiting-room` (1280×800) | 3 | 1 | 1 | 0 | 0 (2 désactivés **légitimes** : la file ne contient qu'un patient d'un AUTRE praticien) | 2026-12-06T00:59Z |
+| praticien | `/stock` (1280×800) | 3 | 2 | 2 | 0 | 0 | 2026-12-06T01:00Z |
+| praticien | `/stock-inventory` (1280×800) | 13 | 13 | 13 | 0 | 0 | 2026-12-06T01:01Z |
+| praticien | `/lab-work-orders` (1280×800) | 7 | 7 | 7 | 0 | 0 | 2026-12-06T01:02Z |
+| praticien | `/mes-conges` (1280×800) | 2 | 2 | 2 | 0 | 0 | 2026-12-06T01:03Z |
+| praticien | `/` tableau de bord (1280×800) | 7 | 6 | 6 | 0 | 0 | 2026-12-06T01:04Z |
+| praticien | `/devis` (1280×800) | 7 | 6 | 6 | 0 | 0 (5 « cassés » bruts = probe `/attestation` **404 documenté**) | 2026-12-06T01:05Z |
+| praticien | `/patients/:id` journal (1280×800) | 41 | 6 puces + 5 onglets | 11 | 0 | 0 | 2026-12-06T00:14Z |
+| praticien | `/ordonnances` → composition (1280×800) | 34 | ~20 (carrousel, chevrons, DCI, 3 feuilles de posologie, création) | ~20 | 0 | 0 | 2026-12-06T00:35Z |
+| praticien | nav : 13 entrées de la barre latérale (1280×800) | 13 | 13 | 13 | 0 | 0 | 2026-12-06T00:45Z |
+| patient | `/` accueil (390×844) | 12 | 12 | 12 | 0 | 0 | 2026-12-06T00:55Z |
+| patient | `/mes-rdv` (390×844) | 11 | 11 | 11 | 0 | 0 (1 « mort » = facette « À venir » **déjà active**) | 2026-12-06T00:57Z |
+| patient | `/messaging` + fil (390×844) | 9 | 9 | 9 | 0 | 0 | 2026-12-06T01:48Z |
+| patient | `/documents` (390×844) | 25 | 14 | 14 | 0 | 0 (1 « mort » = chip « Tous » **déjà cochée**) | 2026-12-06T01:00Z |
+| patient | `/profile` (390×844) | 12 | 11 | 11 | 0 | 0 (1 « mort » = « Modifier la photo » → **filechooser natif**) | 2026-12-06T01:02Z |
+| patient | `/prescriptions` (390×844) | 12 | 11 | 11 | 0 | 0 | 2026-12-06T01:04Z |
+| patient | `/financial` + détail devis (390×844) | 8 | 8 | 8 | 0 | 0 (6 « cassés » = probe `/attestation` 404 + 1 expiration de MA session) | 2026-12-06T01:33Z |
+| patient | `/notifications` (390×844) | 20 | 14 | 14 | 0 | 0 (1 « cassé » = 401 de session expirée, rejoué en 200) | 2026-12-06T01:08Z |
+| patient | `/profile/dependents` (390×844) | 15 | 14 | 14 | 0 | 0 | 2026-12-06T01:10Z |
+| patient | `/home-care` (390×844) | 18 | 14 | 14 | 0 | 0 | 2026-12-06T01:12Z |
+| patient | `/treatment-plans` (390×844) | 9 | 9 | 9 | 0 | 0 (2 « cassés » = probe `/attestation` 404) | 2026-12-06T01:13Z |
+| patient | `/implant-passport` (390×844) | 7 | 7 | 7 | 0 | 0 | 2026-12-06T01:14Z |
+| patient | `/reviews` (390×844) | 1 | 1 | 1 | 0 | 0 | 2026-12-06T01:15Z |
+| patient | `/oubliettes` (390×844) | 11 | 11 | 11 | 0 | 0 | 2026-12-06T01:16Z |
+| patient | `/appointments` → `/appointments/slots` (390×844) | 15 + 38 | 3 + back/forward | 5 | 0 | 0 | 2026-12-06T01:36Z |
+| secretariat | `/` tableau de bord (1280×800) | 14 | 12 | 12 | 0 | 0 | 2026-12-06T01:18Z |
+| secretariat | `/agenda` (1280×800 **et** 390×844) | 72 | 12 | 12 | 0 | 0 | 2026-12-06T01:30Z |
+| secretariat | `/salle-attente` (1280×800) | 12 | 10 | 9 | 0 | 0 (2 désactivés légitimes ; 1 « mort » = ligne `role=button` **sans `onTap` par conception**, sélection clavier seule → nit P3) | 2026-12-06T01:20Z |
+| secretariat | `/patients` (1280×800) | 10 | 10 | 10 | 0 | 0 (1 « mort » = entrée de nav de la page **courante**) | 2026-12-06T01:21Z |
+| secretariat | `/devis` (1280×800) | 28 | 12 | 12 | 0 | 0 (1 « mort » = « Exporter (CSV) » → **télécharge `suivi_devis.csv`**) | 2026-12-06T01:25Z |
+| secretariat | `/cabinet-payouts` (1280×800) | 13 | 11 | 11 | 0 | 0 (1 désactivé **légitime** : 0 virement en décembre) | 2026-12-06T01:23Z |
+| secretariat | `/stock` (1280×800) | 28 | 12 | 12 | 0 | 0 | 2026-12-06T01:24Z |
+| pharmacie | `/` file des commandes (1280×800) | 20 | 12 + 7 facettes re-testées | 19 | 0 | 0 (4 « cassés » = 409 `items_not_prepared` **avec snackbar correcte de 4,3 s**) | 2026-12-06T01:28Z |
+| pharmacie | `/devis` (1280×800) | 19 | 12 | 12 | 0 | 0 | 2026-12-06T01:26Z |
+| pharmacie | `/stock` (1280×800) | 31 | 12 | 12 | 0 | 0 | 2026-12-06T01:27Z |
+| pharmacie | `/messages` (1280×800) | 5 | 5 | 5 | 0 | 0 (3 « morts » = facettes à 1 conversation, toutes **basculent** au re-test) | 2026-12-06T01:29Z |
+| pharmacie | `/orders/:id` délivrance (1280×800) | 32 | 2 | 2 | 0 | 0 (« Marquer prête » **désactivé à juste titre** : « 0 sur 1 préparées ») | 2026-12-06T01:31Z |
+| pharmacie | `/notification-preferences` (1280×800) | 6 | 6 | 6 | 0 | 0 | 2026-12-06T01:32Z |
+| infirmiere | `/` accueil (3 onglets, 390×844) | 7 | 7 + 5 re-tests d'onglets | 12 | 0 | 0 (2 « morts » = onglet **déjà sélectionné**, re-testés : les 3 basculent) | 2026-12-06T01:34Z |
+| infirmiere | `/notification-preferences` (390×844) | 3 | 3 | 3 | 0 | 0 | 2026-12-06T01:35Z |
+
+> **Mutations de test restaurées** — l'audit de l'accueil infirmière active les bascules « En ligne » et
+> « Référencement dans l'annuaire » et saisit dans le champ de rayon : l'infirmière de démo s'est retrouvée
+> `is_online:false`, `is_listed:false`, `service_radius_m:26000`. État **remis à `true/true/20000`** avant
+> clôture et re-vérifié (`?online_only=true` → n=1). À prévoir pour les prochaines rondes : exclure les
+> bascules de disponibilité de l'activation automatique, ou restaurer systématiquement en fin d'écran.
+
+
+---
+
 ## Ronde R203 — 2026-12-04 (18:00–21:0x UTC) — **66 audits d'écran, 1599 contrôles inventoriés, 1104 activés et jugés** (874 OK · 86 morts bruts — **12 écrans concernés, les 4 patrons distincts re-vérifiés à la main, tous faux** · 111 cassés bruts — **12 causes distinctes, toutes dépouillées, aucune n'est un défaut** · 8 désactivés · 25 non activés car destructifs) ; **5/5 apps parcourues**, les écrans du diff-driven aux **DEUX** viewports
 
 > ### La leçon de la ronde : le verdict MORT se propage en cascade dès qu'une surface reste ouverte — et on l'a corrigé dans l'outil
