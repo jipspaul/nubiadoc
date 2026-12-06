@@ -541,6 +541,44 @@ async fn parse_keywords_implantologue_resolves_implantologie_specialty() {
     );
 }
 
+/// #8985 : repro exacte de l'issue — « mal de dent » matchait en sous-chaîne
+/// le motif « malocclusion » de l'acte « Bilan orthodontique » (`ILIKE
+/// '%mal%'`), résolvant à tort la spécialité Orthodontie (qui ne traite pas
+/// la douleur dentaire) avant même d'examiner « dent », le mot qui porte le
+/// sens. Le match doit désormais porter sur le mot entier (frontière `\y`).
+#[tokio::test]
+async fn parse_keywords_mal_de_dent_does_not_resolve_orthodontie() {
+    if !db_available() {
+        return;
+    }
+
+    let response = app(state(app_pool().await))
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/search/parse")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"q":"mal de dent"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+    assert_ne!(
+        v["query"]["specialty"], "d2000000-0000-0000-0000-000000000003",
+        "« mal de dent » ne doit jamais résoudre Orthodontie, obtenu : {}",
+        v["query"]["specialty"]
+    );
+    assert_ne!(v["interpretation"], "Orthodontie");
+}
+
 /// #8666 : repro exacte de l'issue — « dentiste dubois » (profession +
 /// nom de praticien) ne doit pas faire disparaître « dubois » de `q`.
 /// `resolve_specialty` rendait jusqu'ici `clean_q` = seul le mot apparié

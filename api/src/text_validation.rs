@@ -126,6 +126,26 @@ pub fn escape_like_pattern(s: &str) -> String {
         .replace('_', "\\_")
 }
 
+/// Échappe les métacaractères d'expression régulière POSIX (opérateurs
+/// `~`/`~*`) d'un terme de recherche utilisateur avant de l'insérer dans un
+/// motif à frontière de mot `'\y' || … || '\y'` (#8985 : un
+/// `ILIKE '%mal%'` matchait `malocclusion` en simple sous-texte — « mal »
+/// n'y apparaît pas comme mot entier ; `\y` l'exige, mais nécessite
+/// d'échapper les métacaractères regex, pas ceux de `LIKE`).
+pub fn escape_regex_pattern(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(
+            c,
+            '\\' | '.' | '^' | '$' | '*' | '+' | '?' | '(' | ')' | '[' | ']' | '{' | '}' | '|'
+        ) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// `422 validation_error` si une chaîne quelconque du JSON (clé ou valeur,
 /// à toute profondeur) contient un octet NUL, sinon `Ok(())`. Pour les
 /// champs `payload: Value` libres (JSONB) où `reject_nul_byte` seul ne
