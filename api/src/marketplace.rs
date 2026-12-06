@@ -70,6 +70,23 @@ pub struct ListActsQuery {
     /// struct, silencieusement jeté par `Query<…>` (pas de
     /// `deny_unknown_fields`).
     pub limit: Option<i64>,
+    /// Seul moyen d'avancer dans la fenêtre bornée par `limit` (#8963 : avant,
+    /// `limit` bornait déjà le résultat mais rien ne permettait d'atteindre
+    /// les actes au-delà de la première page). Même doctrine `limit`+`offset`
+    /// que `stock_items::list_stock_items` (#8930).
+    pub offset: Option<i64>,
+    /// Capté uniquement pour rejeter explicitement `?page` (#8963).
+    pub page: Option<String>,
+    /// Idem pour `?cursor` (#8963).
+    pub cursor: Option<String>,
+    /// Idem pour `?per_page` (#8963).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#8963).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#8963).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -83,6 +100,10 @@ pub struct ActItem {
 #[derive(Serialize)]
 pub struct ListActsResponse {
     pub data: Vec<ActItem>,
+    /// #8963 : avant, la réponse ne publiait aucun total — un client qui
+    /// recevait une page pleine (`n == limit`) ne pouvait même pas savoir
+    /// s'il restait des actes à aller chercher.
+    pub page: SearchPageInfo,
 }
 
 /// `GET /v1/acts` — actes CCAM filtrables par spécialité (docs/12 §12.1).
@@ -91,12 +112,35 @@ pub struct ListActsResponse {
 /// `q` filtre sur le libellé OU les motifs (#8956) — avant, il était déclaré
 /// nulle part sur `ListActsQuery` et `axum::extract::Query` le jetait sans
 /// bruit (pas de `deny_unknown_fields`) : une recherche absurde rendait le
-/// catalogue entier. `limit` borne le résultat (défaut 100, max 200) — même
-/// oubli, même doctrine que `stock_items::list_stock_items` (#8930).
+/// catalogue entier. `limit` (défaut 100, max 200) et `offset` bornent et
+/// paginent le résultat, `page`/`cursor`/`per_page`/`perPage`/`pageSize` sont
+/// refusés explicitement (`400 unsupported_pagination_param`, #8963 : avant,
+/// `limit` bornait déjà le résultat (#8956) mais rien ne permettait
+/// d'atteindre les actes au-delà de la première page, et ces six paramètres
+/// étaient silencieusement jetés). Même doctrine `limit`+`offset` que
+/// `stock_items::list_stock_items` (#8930).
 pub async fn list_acts(
     State(state): State<AppState>,
     Query(params): Query<ListActsQuery>,
 ) -> Result<Json<ListActsResponse>, AppError> {
+    // #8963 : jetés en silence jusqu'ici par `Query<…>` (pas de
+    // `deny_unknown_fields`) — refusés explicitement plutôt que swallowed.
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "offset"));
+    }
+    if params.cursor.is_some() {
+        return Err(AppError::UnsupportedPageParam("cursor", "offset"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "offset"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "offset"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "offset"));
+    }
+
     if let Some(q) = params.q.as_deref() {
         crate::text_validation::reject_nul_byte(q)?;
     }
@@ -109,6 +153,29 @@ pub async fn list_acts(
         .filter(|s| !s.is_empty())
         .map(|s| crate::text_validation::escape_like_pattern(&s));
     let limit: i64 = params.limit.unwrap_or(100).clamp(1, 200);
+    let offset: i64 = params.offset.unwrap_or(0).max(0);
+
+    // Requête de comptage séparée de la requête paginée (#8963, même classe
+    // que #3840/#3864 sur marketplace::search_providers/reviews::list_reviews) :
+    // un `COUNT(*) OVER()` porté par les lignes retournées retomberait à 0 sur
+    // un `offset` hors plage au lieu du vrai total.
+    let total: i64 = sqlx::query(
+        "SELECT COUNT(*) AS total_count FROM medical_act \
+         WHERE ($1::uuid IS NULL OR specialty_id = $1) \
+         AND ($2::text IS NULL \
+              OR translate(lower(label), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
+                   LIKE '%' || translate($2, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\' \
+              OR EXISTS (SELECT 1 FROM unnest(motifs) AS m \
+                         WHERE translate(lower(m), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
+                                LIKE '%' || translate($2, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\'))",
+    )
+    .bind(params.specialty_id)
+    .bind(q.as_deref())
+    .fetch_one(&state.db)
+    .await
+    .map_err(|_| AppError::Internal)?
+    .try_get("total_count")
+    .map_err(|_| AppError::Internal)?;
 
     let rows = sqlx::query_as!(
         ActItem,
@@ -120,16 +187,24 @@ pub async fn list_acts(
               OR EXISTS (SELECT 1 FROM unnest(motifs) AS m \
                          WHERE translate(lower(m), 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') \
                                 LIKE '%' || translate($2, 'àâäéèêëïîôöùûüçñ', 'aaaeeeeiioouuucn') || '%' ESCAPE '\\')) \
-         ORDER BY label LIMIT $3",
+         ORDER BY label LIMIT $3 OFFSET $4",
         params.specialty_id,
         q,
-        limit
+        limit,
+        offset
     )
     .fetch_all(&state.db)
     .await
     .map_err(|_| AppError::Internal)?;
 
-    Ok(Json(ListActsResponse { data: rows }))
+    Ok(Json(ListActsResponse {
+        data: rows,
+        page: SearchPageInfo {
+            page: offset / limit + 1,
+            per_page: limit,
+            total,
+        },
+    }))
 }
 
 #[derive(Deserialize)]
