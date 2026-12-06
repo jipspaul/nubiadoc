@@ -535,9 +535,9 @@ class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
 }
 
 /// En-tête de jour (maquette design-v2, onglet « À venir », `.day`) :
-/// libellé (`.d`) 12,5px/600, letter-spacing .4px, `n500` + trait fin `n200`
-/// qui remplit la largeur restante. Jour courant (`.day.now`) : libellé
-/// « Aujourd'hui » en `brand700`.
+/// libellé (`.d`) 12,5px/600, letter-spacing .4px, uppercase, `n500` + trait
+/// fin `n200` qui remplit la largeur restante. Jour courant (`.day.now`) :
+/// libellé « Aujourd'hui » en `brand700`.
 class _DayHeader extends StatelessWidget {
   const _DayHeader({required this.date, required this.isToday});
   final DateTime date;
@@ -569,8 +569,9 @@ class _DayHeader extends StatelessWidget {
   ];
 
   String get _label => isToday
-      ? 'Aujourd\'hui'
-      : '${_weekdays[date.weekday - 1]} ${date.day} ${_months[date.month - 1]}';
+      ? 'Aujourd\'hui'.toUpperCase()
+      : '${_weekdays[date.weekday - 1]} ${date.day} ${_months[date.month - 1]}'
+          .toUpperCase();
 
   @override
   Widget build(BuildContext context) {
