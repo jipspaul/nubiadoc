@@ -122,6 +122,10 @@ fn decode_cursor(s: &str) -> Option<(chrono::DateTime<chrono::Utc>, Uuid)> {
 /// RLS scopé via `app.current_cabinet_id`. Cloisonnement R.4127-72 : fiche admin uniquement
 /// (données cliniques chiffrées non exposées ici).
 /// Query : `q` (ILIKE nom/prénom, y compris nom complet "prénom nom" — #6155), `filter=in_treatment|to_review`, `limit`, `cursor`.
+/// Quand `q` est fourni, les résultats sont triés par pertinence (prénom/nom
+/// exact, puis préfixe, puis simple sous-chaîne) avant le tri chronologique
+/// habituel — #9010 : sans ça, « Marc » faisait remonter « Sofia Marchetti »
+/// avant « Marc Dubois ».
 pub async fn list_cabinet_patients(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -152,6 +156,22 @@ pub async fn list_cabinet_patients(
         .q
         .as_deref()
         .map(|q| format!("%{}%", crate::text_validation::escape_like_pattern(q)));
+
+    // #9010 : tri par pertinence quand `q` est fourni — prénom/nom EXACT
+    // d'abord (« Marc » → Marc Dubois), puis préfixe, le reste (sous-chaîne,
+    // ex. « Marchetti ») retombe sur le tri par défaut. `exact_pattern` n'a
+    // pas de joker : `ILIKE` sans `%`/`_` est une égalité insensible à la
+    // casse. Les deux sont `None` quand `q` l'est, pour laisser le `CASE`
+    // de `ORDER BY` retomber sur `created_at DESC` seul (liste par défaut
+    // inchangée).
+    let exact_pattern = params
+        .q
+        .as_deref()
+        .map(crate::text_validation::escape_like_pattern);
+    let prefix_pattern = params
+        .q
+        .as_deref()
+        .map(|q| format!("{}%", crate::text_validation::escape_like_pattern(q)));
 
     // `?filter=` (#8749) : valeur hors des 2 valeurs connues → `400
     // invalid_filter`, même convention que `?type=` (notifications.rs,
@@ -217,10 +237,10 @@ pub async fn list_cabinet_patients(
              WHERE a.patient_id = p.id \
                AND a.deleted_at IS NULL \
                AND a.status <> 'cancelled' \
-               AND ps.secretariat_id = $6 \
+               AND ps.secretariat_id = $8 \
                AND ps.active = true\
            ) \
-           OR p.created_by_secretariat_id = $6\
+           OR p.created_by_secretariat_id = $8\
          )"
     } else {
         ""
@@ -294,7 +314,12 @@ pub async fn list_cabinet_patients(
          AND ($3::timestamptz IS NULL \
               OR p.created_at < $3 \
               OR (p.created_at = $3 AND p.id < $4)) \
-         ORDER BY p.created_at DESC, p.id DESC \
+         ORDER BY (CASE \
+                     WHEN p.first_name ILIKE $6 ESCAPE '\\' OR p.last_name ILIKE $6 ESCAPE '\\' THEN 0 \
+                     WHEN p.first_name ILIKE $7 ESCAPE '\\' OR p.last_name ILIKE $7 ESCAPE '\\' THEN 1 \
+                     ELSE 2 \
+                   END), \
+                  p.created_at DESC, p.id DESC \
          LIMIT $1 OFFSET $5"
     );
 
@@ -314,6 +339,8 @@ pub async fn list_cabinet_patients(
             .bind(cursor_at)
             .bind(cursor_id)
             .bind(offset)
+            .bind(exact_pattern.as_deref())
+            .bind(prefix_pattern.as_deref())
             .bind(claims.secretariat_id)
             .fetch_all(&mut *tx)
             .await
@@ -325,6 +352,8 @@ pub async fn list_cabinet_patients(
             .bind(cursor_at)
             .bind(cursor_id)
             .bind(offset)
+            .bind(exact_pattern.as_deref())
+            .bind(prefix_pattern.as_deref())
             .fetch_all(&mut *tx)
             .await
             .map_err(|_| AppError::Internal)?
