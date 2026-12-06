@@ -415,6 +415,38 @@ void main() {
 
       expect(find.text('Cabinet Dupont'), findsOneWidget);
     });
+
+    // #9029 — à 1024×768 (rail ProShell déduit, #5138), la table tombe sous
+    // sa largeur minimale et défile horizontalement : sans affordance
+    // visible, rien n'indiquait que « Refuser » était hors champ.
+    testWidgets(
+        'défilement horizontal à 1024×768 (#9029) : barre de défilement '
+        'visible et « Refuser » reste atteignable', (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final bloc = MockStockBloc();
+      when(() => bloc.state)
+          .thenReturn(StockLoaded([stockRequest(StockRequestStatus.sent)]));
+
+      await tester.pumpApp(
+        BlocProvider<StockBloc>.value(
+            value: bloc, child: const Scaffold(body: StockView())),
+      );
+
+      final scrollbar = tester.widget<Scrollbar>(find.byType(Scrollbar));
+      expect(scrollbar.thumbVisibility, isTrue);
+
+      final rejectButton = find.byKey(const Key('stock_reject_s1'));
+      await tester.ensureVisible(rejectButton);
+      await tester.pumpAndSettle();
+      expect(rejectButton, findsOneWidget);
+
+      await tester.tap(rejectButton);
+      await tester.pump();
+    });
   });
 
   group('PharmacyDevisBloc', () {
@@ -921,6 +953,35 @@ void main() {
       expect(find.byType(NubiaErrorWidget), findsNothing);
       expect(find.text('Jean D.'), findsOneWidget);
       expect(find.byKey(const Key('quote_remind_q1')), findsOneWidget);
+    });
+
+    // #9029 — à 1024×768 (rail ProShell déduit, #5138), la table tombe sous
+    // sa largeur minimale et défile horizontalement : sans affordance
+    // visible, rien n'indiquait que « Préparer » était hors champ.
+    testWidgets(
+        'défilement horizontal à 1024×768 (#9029) : barre de défilement '
+        'visible et « Préparer » reste atteignable', (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final bloc = MockPharmacyDevisBloc();
+      when(() => bloc.state).thenReturn(PharmacyDevisLoaded(
+          [quote(PharmacyQuoteStatus.accepted, orderId: 'o1')]));
+
+      await tester.pumpApp(
+        BlocProvider<PharmacyDevisBloc>.value(
+            value: bloc, child: const Scaffold(body: PharmacyDevisView())),
+      );
+
+      final scrollbar = tester.widget<Scrollbar>(find.byType(Scrollbar));
+      expect(scrollbar.thumbVisibility, isTrue);
+
+      final prepareButton = find.byKey(const Key('quote_prepare_q1'));
+      await tester.ensureVisible(prepareButton);
+      await tester.pumpAndSettle();
+      expect(prepareButton, findsOneWidget);
     });
   });
 

@@ -89,7 +89,16 @@ class StockTableHeader extends StatelessWidget {
 /// de [DevisTable] (devis_table.dart) sur la même maquette : même défilement
 /// horizontal en dessous de [_StockColumns.minTotalWidth] plutôt que
 /// d'écraser la colonne Cabinet.
-class StockTable extends StatelessWidget {
+///
+/// #9029 — en dessous de `_StockColumns.minTotalWidth` (ex. viewport
+/// tablette 1024×768, rail `ProShell` déduit), la table défile
+/// horizontalement : sans affordance visible, rien n'indique que l'action
+/// « Refuser » est hors champ — même schéma que `_StockTable`
+/// (`app_secretariat/stock_page.dart`, #8178) et `pro_shell.dart` (#7706).
+/// Contrôleur explicite (plutôt que l'auto-détection de `Scrollbar`) pour
+/// cibler sans ambiguïté ce défilement horizontal, et non le
+/// `ListView.builder` vertical imbriqué.
+class StockTable extends StatefulWidget {
   const StockTable({
     super.key,
     required this.requests,
@@ -108,43 +117,67 @@ class StockTable extends StatelessWidget {
   final String? respondingId;
 
   @override
+  State<StockTable> createState() => _StockTableState();
+}
+
+class _StockTableState extends State<StockTable> {
+  final ScrollController _horizontalController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth < _StockColumns.minTotalWidth
             ? _StockColumns.minTotalWidth
             : constraints.maxWidth;
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: width,
-            height: constraints.maxHeight,
-            child: Column(
-              children: [
-                const StockTableHeader(),
-                Expanded(
-                  child: requests.isEmpty
-                      ? const NubiaEmptyState(
-                          icon: Icons.search_off,
-                          title: 'Aucun résultat',
-                          subtitle:
-                              'Aucune demande de stock ne correspond à ce filtre.',
-                        )
-                      : ListView.builder(
-                          key: const Key('stock_request_list'),
-                          padding: EdgeInsets.zero,
-                          itemCount: requests.length,
-                          itemBuilder: (ctx, i) => StockTableRow(
-                            request: requests[i],
-                            onTap: () => onRequestTap(requests[i].id),
-                            active: selectedRequestId == requests[i].id,
-                            responding: respondingId == requests[i].id,
-                            onAccept: () => onAccept(requests[i].id),
-                            onReject: () => onReject(requests[i].id),
+        return Scrollbar(
+          controller: _horizontalController,
+          thumbVisibility: true,
+          notificationPredicate: (notification) => notification.depth == 0,
+          child: SingleChildScrollView(
+            controller: _horizontalController,
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: width,
+              height: constraints.maxHeight,
+              child: Column(
+                children: [
+                  const StockTableHeader(),
+                  Expanded(
+                    child: widget.requests.isEmpty
+                        ? const NubiaEmptyState(
+                            icon: Icons.search_off,
+                            title: 'Aucun résultat',
+                            subtitle:
+                                'Aucune demande de stock ne correspond à ce filtre.',
+                          )
+                        : ListView.builder(
+                            key: const Key('stock_request_list'),
+                            padding: EdgeInsets.zero,
+                            itemCount: widget.requests.length,
+                            itemBuilder: (ctx, i) => StockTableRow(
+                              request: widget.requests[i],
+                              onTap: () =>
+                                  widget.onRequestTap(widget.requests[i].id),
+                              active: widget.selectedRequestId ==
+                                  widget.requests[i].id,
+                              responding: widget.respondingId ==
+                                  widget.requests[i].id,
+                              onAccept: () =>
+                                  widget.onAccept(widget.requests[i].id),
+                              onReject: () =>
+                                  widget.onReject(widget.requests[i].id),
+                            ),
                           ),
-                        ),
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         );

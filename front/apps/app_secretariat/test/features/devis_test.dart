@@ -979,6 +979,45 @@ void main() {
         NubiaColors.brand700,
       );
     });
+
+    // #9029 — à 1024×768 (rail ProShell déduit, #5138), la table tombe sous
+    // sa largeur minimale et défile horizontalement : sans affordance
+    // visible, rien n'indiquait que « Relancer »/« Envoyer »/« PDF » étaient
+    // hors champ.
+    testWidgets(
+        'défilement horizontal à 1024×768 (#9029) : barre de défilement '
+        'visible et « Relancer » reste atteignable', (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      when(() => bloc.state).thenReturn(
+        DevisLoaded([
+          CabinetQuote(
+            id: 'DEV-2041',
+            quoteRef: 'DEV-2041',
+            cabinetId: 'c1',
+            patientId: 'p1',
+            patientName: 'Julie Martin',
+            totalCents: 43592,
+            patientShareCents: 14850,
+            status: CabinetQuoteStatus.sent,
+            createdAt: DateTime(2026, 8, 4),
+          ),
+        ]),
+      );
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      final scrollbar = tester.widget<Scrollbar>(find.byType(Scrollbar));
+      expect(scrollbar.thumbVisibility, isTrue);
+
+      final remindButton = find.text('Relancer');
+      await tester.ensureVisible(remindButton);
+      await tester.pumpAndSettle();
+      expect(remindButton, findsOneWidget);
+    });
   });
 
   // --- Colonne Échéance (design-v2, #5084) --------------------------------------

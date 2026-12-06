@@ -102,7 +102,16 @@ class DevisTableHeader extends StatelessWidget {
 /// seul bloc (même [SingleChildScrollView] horizontal) pour rester alignés
 /// pendant le défilement ; la [ListView] interne garde son propre
 /// défilement vertical, sur l'axe orthogonal.
-class DevisTable extends StatelessWidget {
+///
+/// #9029 — en dessous de [_DevisColumns.minTotalWidth] (ex. viewport
+/// tablette 1024×768, rail `ProShell` déduit), la table défile
+/// horizontalement : sans affordance visible, rien n'indique que les actions
+/// « Relancer »/« Envoyer »/« PDF » sont hors champ — même schéma que
+/// `_StockTable` (`app_secretariat/stock_page.dart`, #8178) et
+/// `pro_shell.dart` (#7706). Contrôleur explicite (plutôt que
+/// l'auto-détection de `Scrollbar`) pour cibler sans ambiguïté ce défilement
+/// horizontal, et non le `ListView.builder` vertical imbriqué.
+class DevisTable extends StatefulWidget {
   const DevisTable({
     super.key,
     required this.quotes,
@@ -127,41 +136,65 @@ class DevisTable extends StatelessWidget {
   final String? downloadingQuoteId;
 
   @override
+  State<DevisTable> createState() => _DevisTableState();
+}
+
+class _DevisTableState extends State<DevisTable> {
+  final ScrollController _horizontalController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth < _DevisColumns.minTotalWidth
             ? _DevisColumns.minTotalWidth
             : constraints.maxWidth;
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: width,
-            height: constraints.maxHeight,
-            child: Column(
-              children: [
-                const DevisTableHeader(),
-                Expanded(
-                  child: quotes.isEmpty
-                      ? const NubiaEmptyState(
-                          icon: Icons.search_off,
-                          title: 'Aucun résultat',
-                          subtitle:
-                              'Aucun devis ne correspond à ce filtre.',
-                        )
-                      : ListView.builder(
-                          itemCount: quotes.length,
-                          itemBuilder: (ctx, i) => DevisTableRow(
-                            quote: quotes[i],
-                            onTap: () => onQuoteTap(quotes[i].id),
-                            active: selectedQuoteId == quotes[i].id,
-                            actionLoading: sendingQuoteId == quotes[i].id ||
-                                remindingQuoteId == quotes[i].id ||
-                                downloadingQuoteId == quotes[i].id,
+        return Scrollbar(
+          controller: _horizontalController,
+          thumbVisibility: true,
+          notificationPredicate: (notification) => notification.depth == 0,
+          child: SingleChildScrollView(
+            controller: _horizontalController,
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: width,
+              height: constraints.maxHeight,
+              child: Column(
+                children: [
+                  const DevisTableHeader(),
+                  Expanded(
+                    child: widget.quotes.isEmpty
+                        ? const NubiaEmptyState(
+                            icon: Icons.search_off,
+                            title: 'Aucun résultat',
+                            subtitle:
+                                'Aucun devis ne correspond à ce filtre.',
+                          )
+                        : ListView.builder(
+                            itemCount: widget.quotes.length,
+                            itemBuilder: (ctx, i) => DevisTableRow(
+                              quote: widget.quotes[i],
+                              onTap: () =>
+                                  widget.onQuoteTap(widget.quotes[i].id),
+                              active: widget.selectedQuoteId ==
+                                  widget.quotes[i].id,
+                              actionLoading: widget.sendingQuoteId ==
+                                      widget.quotes[i].id ||
+                                  widget.remindingQuoteId ==
+                                      widget.quotes[i].id ||
+                                  widget.downloadingQuoteId ==
+                                      widget.quotes[i].id,
+                            ),
                           ),
-                        ),
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
