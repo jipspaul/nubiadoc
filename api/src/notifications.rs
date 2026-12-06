@@ -34,6 +34,23 @@ pub struct ListNotificationsQuery {
     /// pas sur `ListNotificationsQuery` et toute valeur passait inaperçue,
     /// sans jamais filtrer `data`.
     pub status: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?offset` (#9003 : cet
+    /// endpoint pagine par curseur (`?cursor=`), pas par `limit`/`offset` —
+    /// à la différence de `/v1/cabinet/appointments` et `/v1/cabinet/stock-items`
+    /// dans la même API. Sans cette garde, `offset` était jeté en silence et
+    /// toute requête retombait sur la page 1, bouclant indéfiniment pour un
+    /// appelant qui réutilise la convention `limit`/`offset`).
+    pub offset: Option<String>,
+    /// Idem pour `?page` (#9003).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#9003).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#9003).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#9003).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
 }
 
 /// Vocabulaire fermé de `?status=` (#8884) — mêmes deux états que la puce
@@ -310,11 +327,33 @@ fn decode_cursor(s: &str) -> Option<(chrono::DateTime<chrono::Utc>, Uuid)> {
 /// Opt-out `user_notification_preference` (#6278) : les notifications dont le
 /// `kind` relève d'une catégorie pro opt-out (`PREFERENCE_FILTER_SQL`) sont
 /// exclues de `data` et de `page.unread_count`.
+/// `?offset`/`?page`/`?per_page`/`?perPage`/`?pageSize` sont refusés
+/// explicitement (`400 unsupported_pagination_param`, #9003 : cet endpoint
+/// pagine par curseur, pas par `limit`/`offset` — avant ce fix, ces cinq noms
+/// étaient jetés en silence et toute requête retombait sur la page 1).
 pub async fn list_notifications(
     State(state): State<AppState>,
     claims: MeClaims,
     Query(params): Query<ListNotificationsQuery>,
 ) -> Result<Json<NotificationsResponse>, AppError> {
+    // #9003 : symétrique à billing::list_quotes (#8882) — cet endpoint
+    // pagine par `limit`/`cursor`, pas par `offset`/`page`/`per_page`/
+    // `perPage`/`pageSize`, qui étaient jetés en silence.
+    if params.offset.is_some() {
+        return Err(AppError::UnsupportedPageParam("offset", "cursor"));
+    }
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "cursor"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "cursor"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "cursor"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "cursor"));
+    }
     let limit: i64 = params.limit.unwrap_or(20).clamp(1, 100);
     // `cursor` absent → pas de pagination (None). `cursor` présent mais
     // indécodable → 422, pas silencieusement ignoré (#3874) : avant ce fix,

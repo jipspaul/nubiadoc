@@ -595,6 +595,52 @@ async fn pharmacy_and_patient_see_the_order_other_pharmacy_does_not() {
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
 
+// ── Test (#9003) : `offset`/`page`/`per_page`/`perPage`/`pageSize` refusés ──
+//
+// `GET /v1/account/orders` pagine par curseur (`?cursor=`) ; ces cinq noms
+// étaient avalés en silence par `axum::extract::Query`, renvoyant toujours
+// la page par défaut — même symptôme que #8977 (`/v1/cabinet/appointments`
+// avalait `cursor`), dans l'autre sens : `offset` est honoré par
+// `/v1/cabinet/appointments` et `/v1/cabinet/stock-items` dans la même API.
+
+#[tokio::test]
+async fn account_orders_unsupported_pagination_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let patient_token = patient_jwt(Uuid::new_v4(), Uuid::new_v4());
+
+    for (query, expected_param) in [
+        ("offset=3", "offset"),
+        ("page=2", "page"),
+        ("per_page=3", "per_page"),
+        ("perPage=3", "perPage"),
+        ("pageSize=3", "pageSize"),
+    ] {
+        let (status, body) = request(
+            "GET",
+            &format!("/v1/account/orders?{query}"),
+            &patient_token,
+            None,
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::BAD_REQUEST, "query: {query}");
+        assert_eq!(
+            body["code"], "unsupported_pagination_param",
+            "query: {query}"
+        );
+        assert!(
+            body["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            body["message"]
+        );
+    }
+}
+
 /// #7555 : `GET /v1/pharmacy/orders` plafonnait à 200 lignes triées
 /// `received_at DESC` sans curseur — une commande `ready` ancienne pouvait
 /// se faire évincer de la page par des commandes terminales plus récentes,

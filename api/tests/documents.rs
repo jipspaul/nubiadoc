@@ -1086,6 +1086,70 @@ async fn documents_unknown_category_returns_400() {
     assert_eq!(v["code"], "invalid_category_filter");
 }
 
+// ── Test (#9003) : `offset`/`page`/`per_page`/`perPage`/`pageSize` refusés ──
+//
+// Cet endpoint pagine par curseur (`?cursor=`) ; ces cinq noms étaient avalés
+// en silence par `axum::extract::Query`, renvoyant toujours la page par
+// défaut — même symptôme que #8977 (`/v1/cabinet/appointments` avalait
+// `cursor`), dans l'autre sens.
+
+#[tokio::test]
+async fn documents_unsupported_pagination_param_returns_400() {
+    // Retour immédiat sans requête DB — pas besoin de DB disponible.
+    let db = PgPool::connect_lazy(
+        &std::env::var("APP_DATABASE_URL")
+            .unwrap_or_else(|_| "postgres://nubia_app@localhost:5432/nubia".into()),
+    )
+    .unwrap();
+
+    for (query, expected_param) in [
+        ("offset=3", "offset"),
+        ("page=2", "page"),
+        ("per_page=3", "per_page"),
+        ("perPage=3", "perPage"),
+        ("pageSize=3", "pageSize"),
+    ] {
+        let state = AppState {
+            db: db.clone(),
+            jwt_secret: JWT_SECRET.to_string(),
+            mailer: Arc::new(StubMailer),
+        };
+
+        let response = app(state)
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(format!("/v1/documents?{query}"))
+                    .header(
+                        "Authorization",
+                        format!(
+                            "Bearer {}",
+                            make_patient_jwt(Uuid::new_v4(), Uuid::new_v4())
+                        ),
+                    )
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "query: {query}");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["code"], "unsupported_pagination_param", "query: {query}");
+        assert!(
+            v["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            v["message"]
+        );
+    }
+}
+
 // ── Test : pagination cursor-based — 2 documents, limit=1 ───────────────────
 
 #[tokio::test]

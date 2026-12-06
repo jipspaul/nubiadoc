@@ -791,6 +791,82 @@ async fn notifications_malformed_cursor_returns_422() {
         .ok();
 }
 
+// ── Test (#9003) : `offset`/`page`/`per_page`/`perPage`/`pageSize` refusés ──
+//
+// Cet endpoint pagine par curseur (`?cursor=`) ; ces cinq noms étaient avalés
+// en silence par `axum::extract::Query`, renvoyant toujours la page par
+// défaut — même symptôme que #8977 (`/v1/cabinet/appointments` avalait
+// `cursor`), dans l'autre sens : `offset` est honoré par `/v1/cabinet/
+// appointments` et `/v1/cabinet/stock-items` dans la même API.
+
+#[tokio::test]
+async fn notifications_unsupported_pagination_param_returns_400() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let app_db = app_pool().await;
+    let user_id = Uuid::new_v4();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'patient')",
+    )
+    .bind(user_id)
+    .bind(format!("notif-badpagination+{}@nubia.test", user_id))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    insert_notification(&app_db, user_id, "rdv", "Votre RDV", false).await;
+
+    let state = AppState {
+        db: app_db,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    for (query, expected_param) in [
+        ("offset=3", "offset"),
+        ("page=2", "page"),
+        ("per_page=3", "per_page"),
+        ("perPage=3", "perPage"),
+        ("pageSize=3", "pageSize"),
+    ] {
+        let response = app(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(format!("/v1/notifications?{query}"))
+                    .header("Authorization", format!("Bearer {}", make_jwt(user_id)))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "query: {query}");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["code"], "unsupported_pagination_param", "query: {query}");
+        assert!(
+            v["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{expected_param}`")),
+            "query: {query}, message: {}",
+            v["message"]
+        );
+    }
+
+    sqlx::query("DELETE FROM app_user WHERE id = $1")
+        .bind(user_id)
+        .execute(&db)
+        .await
+        .ok();
+}
+
 // ── Test 6 : data/deep_link restitués (#3863) ─────────────────────────────────
 
 #[tokio::test]

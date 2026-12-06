@@ -242,6 +242,23 @@ pub struct ListAccountOrdersQuery {
     pub limit: Option<i64>,
     pub cursor: Option<String>,
     pub status: Option<String>,
+    /// Capté uniquement pour rejeter explicitement `?offset` (#9003 : cet
+    /// endpoint pagine par curseur (`?cursor=`), pas par `limit`/`offset` —
+    /// à la différence de `/v1/cabinet/appointments` et `/v1/cabinet/stock-items`
+    /// dans la même API. Sans cette garde, `offset` était jeté en silence et
+    /// toute requête retombait sur la page 1, bouclant indéfiniment pour un
+    /// appelant qui réutilise la convention `limit`/`offset`).
+    pub offset: Option<String>,
+    /// Idem pour `?page` (#9003).
+    pub page: Option<String>,
+    /// Idem pour `?per_page` (#9003).
+    pub per_page: Option<String>,
+    /// Idem pour `?perPage` (#9003).
+    #[serde(rename = "perPage")]
+    pub per_page_camel: Option<String>,
+    /// Idem pour `?pageSize` (#9003).
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<String>,
 }
 
 /// Métadonnées de pagination.
@@ -992,11 +1009,33 @@ pub async fn create_account_order(
 /// défaut 20, max 100) : les comptes à historique long (suivi long terme)
 /// ne peuvent plus perdre silencieusement leurs commandes au-delà d'une
 /// page — auparavant `LIMIT 100` codé en dur sans paramètre accepté (#5507).
+/// `?offset`/`?page`/`?per_page`/`?perPage`/`?pageSize` sont refusés
+/// explicitement (`400 unsupported_pagination_param`, #9003 : cet endpoint
+/// pagine par curseur, pas par `limit`/`offset` — avant ce fix, ces cinq noms
+/// étaient jetés en silence et toute requête retombait sur la page 1).
 pub async fn list_account_orders(
     State(state): State<AppState>,
     claims: PatientAccountClaims,
     Query(params): Query<ListAccountOrdersQuery>,
 ) -> Result<Json<AccountOrdersResponse>, AppError> {
+    // #9003 : symétrique à billing::list_quotes (#8882) — cet endpoint
+    // pagine par `limit`/`cursor`, pas par `offset`/`page`/`per_page`/
+    // `perPage`/`pageSize`, qui étaient jetés en silence.
+    if params.offset.is_some() {
+        return Err(AppError::UnsupportedPageParam("offset", "cursor"));
+    }
+    if params.page.is_some() {
+        return Err(AppError::UnsupportedPageParam("page", "cursor"));
+    }
+    if params.per_page.is_some() {
+        return Err(AppError::UnsupportedPageParam("per_page", "cursor"));
+    }
+    if params.per_page_camel.is_some() {
+        return Err(AppError::UnsupportedPageParam("perPage", "cursor"));
+    }
+    if params.page_size.is_some() {
+        return Err(AppError::UnsupportedPageParam("pageSize", "cursor"));
+    }
     let limit: i64 = params.limit.unwrap_or(20).clamp(1, 100);
     let cursor = match params.cursor.as_deref() {
         Some(s) => Some(decode_order_cursor(s).ok_or(AppError::ValidationError)?),
