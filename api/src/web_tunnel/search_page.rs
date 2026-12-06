@@ -670,11 +670,54 @@ pub async fn search_page(
         (false, false) => "",
     };
 
+    // #8981 : un résultat vide peut venir d'une facette active plutôt que
+    // d'une ville réellement vide — les deux cas demandent un conseil
+    // différent (retirer le filtre VS élargir la zone), à ne pas confondre
+    // sous peine d'affirmer une contre-vérité (la ville n'est pas vide).
+    let active_facet_labels: Vec<&str> = {
+        let mut labels = Vec::new();
+        if filters.sector.as_deref() == Some("1") {
+            labels.push("Secteur 1");
+        }
+        if filters.sector.as_deref() == Some("2") {
+            labels.push("Secteur 2");
+        }
+        if filters.tiers_payant == Some(true) {
+            labels.push("Tiers payant");
+        }
+        if filters.accepts_new_patients == Some(true) {
+            labels.push("Nouveaux patients");
+        }
+        if filters.pmr == Some(true) {
+            labels.push("Accès PMR");
+        }
+        if let Some(available) = filters.available.as_deref() {
+            labels.push(match available {
+                "48h" => "Sous 48 h",
+                "week" => "Cette semaine",
+                "saturday" => "Samedi",
+                other => other,
+            });
+        }
+        labels
+    };
+
     let seo_paragraph = if total > 0 {
         format!(
             "{total} praticien{s} accepte{ntpl} des rendez-vous en ligne à {loc_label}, dont {within_48h} avec une disponibilité sous 48 heures.{majority_sentence}",
             s = if total > 1 { "s" } else { "" },
             ntpl = if total > 1 { "nt" } else { "" },
+        )
+    } else if !active_facet_labels.is_empty() {
+        let (determiner, imperative) = if active_facet_labels.len() > 1 {
+            ("ces filtres", "Retirez-les")
+        } else {
+            ("ce filtre", "Retirez-le")
+        };
+        format!(
+            "Aucun praticien « {q} » à {loc_label} ne correspond à {determiner} ({labels}). {imperative} pour voir les praticiens référencés dans la ville.",
+            q = escape(&query_terms),
+            labels = escape(&active_facet_labels.join(", ")),
         )
     } else {
         format!(
