@@ -64,6 +64,28 @@ fn page_subject_label(query_slug: &str) -> String {
     }
 }
 
+/// Sujet de page en forme singulière minuscule, pour les phrases qui
+/// l'introduisent par un article indéfini (« chez un {…} », « Aucun
+/// praticien « {…} » … », #9007) — `page_subject_label` ne convient pas ici
+/// car il pluralise les spécialités pour le H1 (« Chirurgiens-dentistes »),
+/// ce qui donnerait « chez un chirurgiens-dentistes ». Réutilise volontairement
+/// la même dérivation `urgence-`/`implant-` que `page_subject_label`
+/// (cohérence H1 ↔ texte de contexte) ; pour une spécialité, `query_slug`
+/// EST déjà la forme singulière attendue (`dentiste`, `orthodontiste`), sauf
+/// `detartrage` dont l'accent doit être restauré comme pour le H1.
+fn page_subject_phrase(query_slug: &str) -> String {
+    if let Some(base) = query_slug.strip_prefix("urgence-") {
+        return format!("urgence {}", urgency_noun(base));
+    }
+    if let Some(base) = query_slug.strip_prefix("implant-") {
+        return format!("implant {}", implant_noun(base));
+    }
+    match query_slug {
+        "detartrage" => "détartrage".to_string(),
+        _ => query_slug.to_string(),
+    }
+}
+
 /// Rayon (km) appliqué autour du centre d'un arrondissement quand la page
 /// cible en cite un (#7049) — volontairement serré (par contraste avec les
 /// 20 km de `GEO_DEFAULT_RADIUS_KM` pour une recherche ville) : une page
@@ -550,6 +572,7 @@ pub async fn search_page(
 
     let loc_label = locality_label(&loc);
     let query_terms = query_slug.replace('-', " ");
+    let subject_phrase = page_subject_phrase(&query_slug);
 
     let (near, place, radius_km) = geo_params_for(&loc);
 
@@ -679,7 +702,7 @@ pub async fn search_page(
     } else {
         format!(
             "Aucun praticien « {q} » n'est actuellement référencé à {loc_label}. Élargissez la recherche aux environs.",
-            q = escape(&query_terms),
+            q = escape(&subject_phrase),
         )
     };
 
@@ -737,7 +760,7 @@ pub async fn search_page(
         header = site_header(),
         h1 = escape(&h1),
         s = if total > 1 { "s" } else { "" },
-        q = escape(&query_terms),
+        q = escape(&subject_phrase),
     );
 
     let mut meta = PageMeta::new(seo_paragraph, format!("/{query_slug}/{locality_slug}"));
@@ -1569,6 +1592,29 @@ mod tests {
             "Implant orthodontique"
         );
         assert_eq!(page_subject_label("implant-dentiste"), "Implant dentaire");
+    }
+
+    /// #9007 : le H2/texte de contexte consommait `query_slug` brut
+    /// (`replace('-', " ")`) au lieu de `page_subject_label`, produisant
+    /// « chez un implant dentiste » / « chez un detartrage » (accent perdu)
+    /// alors que le H1 de la même page était déjà correct.
+    /// `page_subject_phrase` doit s'accorder avec `page_subject_label`, en
+    /// forme singulière minuscule adaptée à « chez un {…} ».
+    #[test]
+    fn page_subject_phrase_agrees_with_page_subject_label() {
+        assert_eq!(page_subject_phrase("dentiste"), "dentiste");
+        assert_eq!(page_subject_phrase("orthodontiste"), "orthodontiste");
+        assert_eq!(page_subject_phrase("detartrage"), "détartrage");
+        assert_eq!(page_subject_phrase("urgence-dentiste"), "urgence dentaire");
+        assert_eq!(page_subject_phrase("implant-dentiste"), "implant dentaire");
+        assert_eq!(
+            page_subject_phrase("urgence-orthodontiste"),
+            "urgence médicale"
+        );
+        assert_eq!(
+            page_subject_phrase("implant-orthodontiste"),
+            "implant orthodontique"
+        );
     }
 
     #[test]
