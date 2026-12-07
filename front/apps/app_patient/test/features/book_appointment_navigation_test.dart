@@ -40,7 +40,7 @@ void main() {
           builder: (context, __) => Scaffold(
             floatingActionButton: FloatingActionButton.extended(
               key: const Key('book_rdv_fab'),
-              onPressed: () => context.go('/book'),
+              onPressed: () => context.push('/book'),
               icon: const Icon(Icons.add),
               label: const Text('Prendre un rendez-vous'),
             ),
@@ -64,5 +64,13 @@ void main() {
 
     expect(find.byKey(const Key('book_appointment_scaffold')), findsOneWidget);
     expect(find.byKey(const Key('search_field')), findsOneWidget);
+
+    // #6744 : `context.push` (au lieu de `context.go`) empile `/book` sur
+    // `/mes-rdv` au lieu de le remplacer — la pile doit donc rester
+    // dépilable, pour que l'AppBar de `BookAppointmentPage` affiche un
+    // chevron de retour au lieu d'être un cul-de-sac.
+    final bookContext =
+        tester.element(find.byKey(const Key('book_appointment_scaffold')));
+    expect(Navigator.canPop(bookContext), isTrue);
   });
 }
