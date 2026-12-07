@@ -14,10 +14,15 @@
 //! cf. `cabinet_stats.rs` sur la même prudence pour les KPI non spécifiés) :
 //! - `collected_today_*` : paiements `status='paid'` du jour (même filtre
 //!   que `cabinet_cash_register::close_cash_register`).
-//! - `unpaid_*` : impayé courant du cabinet, même formule que
-//!   `outstanding_cents` de `GET /v1/cabinet/stats/billing` (par devis
-//!   signé, part patient nette clampée à `>= 0` avant somme, #4425/#5487),
-//!   avec en plus le nombre de patients distincts concernés.
+//! - `unpaid_*` : impayé courant du cabinet, même définition que
+//!   `unpaid_invoice` de `GET /v1/cabinet/opportunities`
+//!   (`cabinet_opportunities.rs`, #9048) — devis `signed` de plus de
+//!   `OVERDUE_INVOICE_DELAY_DAYS` jours, part patient nette (AMO/AMC
+//!   déduits, sans repli sur `total_amount` si le devis n'a aucune ligne)
+//!   clampée à `>= 0` avant somme — avec en plus le nombre de patients
+//!   distincts concernés. Les deux routes sont affichées côte à côte sur le
+//!   dashboard secrétariat : elles DOIVENT rester alignées (cf. #9048 pour
+//!   l'historique du désaccord entre les deux chiffres).
 //! - `remaining_today_*` : sous-ensemble de l'impayé ci-dessus restreint
 //!   aux patients ayant un rendez-vous aujourd'hui (hors
 //!   `cancelled`/`no_show`) — l'argent que la secrétaire peut encore
@@ -36,6 +41,7 @@ use sqlx::Row;
 
 use crate::{
     auth::{AppError, ProSecretaryPlusClaims},
+    cabinet_opportunities::OVERDUE_INVOICE_DELAY_DAYS,
     AppState,
 };
 
@@ -95,7 +101,12 @@ pub async fn get_cash_collection_today(
     // Impayé courant (même formule que `outstanding_cents`,
     // `cabinet_stats.rs`) + sous-ensemble restreint aux patients attendus
     // aujourd'hui (`remaining_today_*`).
-    let due_row = sqlx::query(
+    // Même définition que `unpaid_invoice` de `GET /v1/cabinet/opportunities`
+    // (`cabinet_opportunities.rs`, #9048) : devis `signed` de plus de
+    // `OVERDUE_INVOICE_DELAY_DAYS` jours, part patient nette sans repli sur
+    // `total_amount` (un devis sans ligne `quote_item` contribue 0, pas son
+    // total brut).
+    let due_row = sqlx::query(&format!(
         "WITH today_patients AS ( \
            SELECT DISTINCT patient_id FROM appointment \
            WHERE cabinet_id = $1 AND starts_at::date = $2 \
@@ -103,7 +114,7 @@ pub async fn get_cash_collection_today(
          ), \
          quote_due AS ( \
            SELECT q.patient_id, \
-                  GREATEST(0, COALESCE(patient_share.share, q.total_amount) \
+                  GREATEST(0, COALESCE(patient_share.share, 0) \
                     - COALESCE(pay.paid_sum, 0)) AS due_amount \
            FROM quote q \
            LEFT JOIN ( \
@@ -118,6 +129,7 @@ pub async fn get_cash_collection_today(
              GROUP BY quote_id \
            ) pay ON pay.quote_id = q.id \
            WHERE q.cabinet_id = $1 AND q.status = 'signed' AND q.deleted_at IS NULL \
+             AND q.signed_at < now() - interval '{OVERDUE_INVOICE_DELAY_DAYS} days' \
          ) \
          SELECT \
            (COALESCE(SUM(due_amount), 0) * 100)::bigint AS unpaid_cents, \
@@ -130,8 +142,8 @@ pub async fn get_cash_collection_today(
              WHERE due_amount > 0 \
                AND patient_id IN (SELECT patient_id FROM today_patients) \
            )::bigint AS remaining_today_patient_count \
-         FROM quote_due",
-    )
+         FROM quote_due"
+    ))
     .bind(claims.cabinet_id)
     .bind(today)
     .fetch_one(&mut *tx)

@@ -23,8 +23,12 @@ use crate::{
 const QUOTE_NO_RESPONSE_DELAY_DAYS: i64 = 7;
 
 /// Devis `signed` considéré impayé après N jours sans solde couvert — même
-/// seuil que `patient_alerts::OVERDUE_INVOICE_DELAY_DAYS`.
-const OVERDUE_INVOICE_DELAY_DAYS: i64 = 30;
+/// seuil que `patient_alerts::OVERDUE_INVOICE_DELAY_DAYS`. `pub(crate)` car
+/// réutilisé par `cabinet_cash_collection` (#9048) : les deux routes
+/// affichent un total d'impayés du cabinet sur le même écran et doivent
+/// partager la même définition, sous peine de désaccord entre les deux
+/// chiffres.
+pub(crate) const OVERDUE_INVOICE_DELAY_DAYS: i64 = 30;
 
 /// Fenêtre « vu récemment » pour la catégorie patients sans prochain RDV —
 /// aucun délai déjà configuré ailleurs pour ce sens (inverse de
