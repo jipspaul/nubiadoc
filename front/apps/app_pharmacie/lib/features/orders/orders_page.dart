@@ -145,10 +145,22 @@ class OrdersScreen extends StatelessWidget {
             ? (constraints.maxWidth - OrdersTable.minTotalWidth)
                 .clamp(0.0, 320.0)
             : 480.0;
+        // #9043 — entre `_asideBreakpoint` (1029) et `_wideDetailBreakpoint`
+        // (1189), le volet de détail ci-dessus garde ses 480 px pleins et ne
+        // cède donc jamais la différence comme le fait le volet « À
+        // traiter » juste au-dessus : la file ne reçoit alors ici que
+        // 549 à 709 px, toujours sous `OrdersTable.minTotalWidth` (816). Le
+        // tableau débordait en défilement horizontal sans barre visible,
+        // posant son bouton d'action sous le volet (#9028, #9043). Même
+        // garde que #9002 (ligne 115 ci-dessus) : sous le minimum, la file
+        // bascule en cartes compactes plutôt que de laisser le tableau
+        // déborder.
+        final needsCompactQueue = orderId != null &&
+            constraints.maxWidth - asideWidth < OrdersTable.minTotalWidth;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Expanded(child: OrdersView()),
+            Expanded(child: OrdersView(compact: needsCompactQueue)),
             SizedBox(
               width: asideWidth,
               child: orderId == null
