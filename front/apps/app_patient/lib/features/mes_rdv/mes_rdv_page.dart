@@ -8,7 +8,6 @@ import 'package:nubia_design_system/nubia_design_system.dart';
 import 'package:nubia_domain/nubia_domain.dart';
 import 'package:share_plus/share_plus.dart';
 
-import 'appointment_formatting.dart';
 import 'mes_rdv_bloc.dart';
 import 'mes_rdv_event.dart';
 import 'mes_rdv_state.dart';
@@ -791,18 +790,8 @@ class _AppointmentCard extends StatelessWidget {
                 _StatusPill(status: appointment.status),
               ],
             ),
-            const SizedBox(height: 12),
-            _IconRow(
-              icon: Icons.calendar_today_outlined,
-              label: formatAppointmentDateTime(appointment.startsAt),
-              // #5268 : rail neutralisé (teinte stone `n500`) sur une carte
-              // passée — plus aucun brand une fois le RDV dans l'historique.
-              color: isHistory
-                  ? NubiaColors.n500
-                  : Theme.of(context).colorScheme.primary,
-            ),
             if (appointment.cabinetAddress != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
               _IconRow(
                 icon: Icons.location_on_outlined,
                 label: appointment.cabinetAddress!,
@@ -888,8 +877,7 @@ class _DateRail extends StatelessWidget {
     final number = local.day.toString().padLeft(2, '0');
     final hour = local.hour.toString().padLeft(2, '0');
     final minute = local.minute.toString().padLeft(2, '0');
-    final backgroundColor =
-        isPast ? NubiaColors.n100 : NubiaColors.brand50;
+    final backgroundColor = isPast ? NubiaColors.n100 : NubiaColors.brand50;
     final borderColor = isPast ? NubiaColors.n200 : NubiaColors.brand100;
     final textColor = isPast ? NubiaColors.n500 : NubiaColors.brand700;
     return Container(
