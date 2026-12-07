@@ -493,9 +493,13 @@ class _LockedConsentsSection extends StatelessWidget {
           Row(
             children: [
               Text(
-                'Nécessaire au service',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                'Nécessaire au service'.toUpperCase(),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                  color: NubiaColors.n400,
+                ),
               ),
               const SizedBox(width: 8),
               Container(
@@ -670,9 +674,13 @@ class _ConsentSection extends StatelessWidget {
           Row(
             children: [
               Text(
-                title,
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                title.toUpperCase(),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                  color: NubiaColors.n400,
+                ),
               ),
               if (badge case final badgeLabel?) ...[
                 const SizedBox(width: 8),
@@ -1317,8 +1325,13 @@ class _ConsentImpactSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          title,
-          style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          title.toUpperCase(),
+          style: textTheme.labelSmall?.copyWith(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.4,
+            color: NubiaColors.n400,
+          ),
         ),
         const SizedBox(height: 8),
         for (final item in items) ...[

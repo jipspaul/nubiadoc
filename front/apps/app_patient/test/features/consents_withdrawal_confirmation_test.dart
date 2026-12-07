@@ -58,8 +58,8 @@ void main() {
       await tester.pumpAndSettle();
 
       verifyNever(() => cubit.toggle(any(), any()));
-      expect(find.text('Ce qui change'), findsOneWidget);
-      expect(find.text('Ce qui ne change pas'), findsOneWidget);
+      expect(find.text('CE QUI CHANGE'), findsOneWidget);
+      expect(find.text('CE QUI NE CHANGE PAS'), findsOneWidget);
       expect(
         find.byKey(const Key('pharmacy_withdrawal_confirm_button')),
         findsOneWidget,

@@ -116,8 +116,8 @@ void main() {
 
     verifyNever(() => cubit.toggle(any(), any()));
     final sheet = find.byKey(const Key('pharmacy_withdrawal_sheet'));
-    expect(find.text('Ce qui change'), findsOneWidget);
-    expect(find.text('Ce qui ne change pas'), findsOneWidget);
+    expect(find.text('CE QUI CHANGE'), findsOneWidget);
+    expect(find.text('CE QUI NE CHANGE PAS'), findsOneWidget);
     // Scopés à la feuille : la carte de consentement en arrière-plan porte
     // aussi une icône `cancel`/`check_circle` (ligne méta statut, #5210).
     expect(

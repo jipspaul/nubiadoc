@@ -56,7 +56,7 @@ void main() {
     await pumpConsentsPage(tester);
 
     expect(find.byKey(const Key('consents_locked_section')), findsOneWidget);
-    expect(find.text('Nécessaire au service'), findsOneWidget);
+    expect(find.text('NÉCESSAIRE AU SERVICE'), findsOneWidget);
     expect(find.text('Non modifiable'), findsOneWidget);
 
     expect(find.text('Requis pour être soigné'), findsOneWidget);
