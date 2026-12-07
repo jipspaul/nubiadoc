@@ -5,6 +5,7 @@ import 'package:get_it/get_it.dart';
 import 'package:nubia_design_system/nubia_design_system.dart';
 import 'package:nubia_domain/nubia_domain.dart';
 
+import '../audit_log/audit_log_access_cubit.dart';
 import 'conges_bloc.dart';
 import 'conges_event.dart';
 import 'conges_state.dart';
@@ -12,9 +13,15 @@ import 'widgets/leave_request_row.dart';
 
 /// Écran « Congés » (#7143/#7144) : validation manager des demandes de
 /// congé du cabinet — file d'attente par défaut, historique consultable.
-/// `Approuver`/`Refuser` sont réservés admin/manager côté back ; un 403
-/// (secrétaire simple) s'affiche en snackbar plutôt que de masquer l'écran,
-/// qui reste consultable par tout rôle pro (#7143).
+/// `Approuver`/`Refuser` sont réservés admin/manager côté back
+/// (`ProAdminOrManagerClaims`, même claims que `GET /v1/cabinet/audit-log`).
+/// Avant #9053, les deux boutons restaient pleinement actifs pour un rôle
+/// non habilité : chaque clic partait en 403, la raison n'arrivant qu'après
+/// le geste. On réutilise désormais [AuditLogAccessCubit] — déjà sondé une
+/// fois par `SecretariatShell` sur un endpoint aux mêmes claims — pour
+/// griser les boutons avec la raison en tooltip *avant* le geste, au lieu
+/// d'une sonde dédiée redondante. Le 403 (si la sonde se trompe pendant son
+/// état `unknown`) reste affiché en snackbar en filet de sécurité (#7143).
 class CongesPage extends StatelessWidget {
   const CongesPage({super.key});
 
@@ -63,6 +70,7 @@ class _CongesBodyState extends State<_CongesBody> {
 
   @override
   Widget build(BuildContext context) {
+    final canDecide = context.watch<AuditLogAccessCubit>().canViewAuditLog;
     return BlocListener<CongesBloc, CongesState>(
       listenWhen: (_, current) =>
           current is CongesLoaded && current.actionError != null,
@@ -134,6 +142,7 @@ class _CongesBodyState extends State<_CongesBody> {
                         return LeaveRequestRow(
                           leaveRequest: request,
                           requesterName: _memberNames[request.userId],
+                          canDecide: canDecide,
                           onApprove: () => context.read<CongesBloc>().add(
                               CongesDecideRequested(
                                   leaveRequestId: request.id, approve: true)),
