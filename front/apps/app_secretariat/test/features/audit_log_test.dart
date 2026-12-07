@@ -89,7 +89,7 @@ void main() {
   });
 
   testWidgets(
-      '#6561 : accès refusé → « Filtrer »/« Réinitialiser » désactivés',
+      '#6561/#9052 : accès refusé → toute la barre de filtres est neutralisée',
       (tester) async {
     final bloc = MockAuditLogBloc();
     when(() => bloc.state)
@@ -102,8 +102,20 @@ void main() {
     final resetButton = tester.widget<TextButton>(
       find.byKey(const Key('audit_log_reset_filters')),
     );
+    final fromButton = tester.widget<OutlinedButton>(
+      find.byKey(const Key('audit_log_from_filter')),
+    );
+    final toButton = tester.widget<OutlinedButton>(
+      find.byKey(const Key('audit_log_to_filter')),
+    );
+    final entityField = tester.widget<NubiaTextField>(
+      find.byKey(const Key('audit_log_entity_filter')),
+    );
     expect(applyButton.onPressed, isNull);
     expect(resetButton.onPressed, isNull);
+    expect(fromButton.onPressed, isNull);
+    expect(toButton.onPressed, isNull);
+    expect(entityField.enabled, isFalse);
   });
 
   testWidgets('état Loaded : « Filtrer »/« Réinitialiser » restent actifs',
@@ -118,7 +130,11 @@ void main() {
     final resetButton = tester.widget<TextButton>(
       find.byKey(const Key('audit_log_reset_filters')),
     );
+    final entityField = tester.widget<NubiaTextField>(
+      find.byKey(const Key('audit_log_entity_filter')),
+    );
     expect(applyButton.onPressed, isNotNull);
     expect(resetButton.onPressed, isNotNull);
+    expect(entityField.enabled, isTrue);
   });
 }

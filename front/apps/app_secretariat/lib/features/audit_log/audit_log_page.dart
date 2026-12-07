@@ -102,8 +102,9 @@ class _AuditLogBodyState extends State<AuditLogBody> {
           from: _from,
           to: _to,
           entityController: _entityController,
-          onPickFrom: () => _pickDate(isFrom: true),
-          onPickTo: () => _pickDate(isFrom: false),
+          entityEnabled: !isForbidden,
+          onPickFrom: isForbidden ? null : () => _pickDate(isFrom: true),
+          onPickTo: isForbidden ? null : () => _pickDate(isFrom: false),
           onApply: isForbidden ? null : _applyFilters,
           onReset: isForbidden ? null : _resetFilters,
         ),
@@ -148,6 +149,7 @@ class _AuditLogFilterBar extends StatelessWidget {
     required this.from,
     required this.to,
     required this.entityController,
+    required this.entityEnabled,
     required this.onPickFrom,
     required this.onPickTo,
     required this.onApply,
@@ -157,8 +159,9 @@ class _AuditLogFilterBar extends StatelessWidget {
   final DateTime? from;
   final DateTime? to;
   final TextEditingController entityController;
-  final VoidCallback onPickFrom;
-  final VoidCallback onPickTo;
+  final bool entityEnabled;
+  final VoidCallback? onPickFrom;
+  final VoidCallback? onPickTo;
   final VoidCallback? onApply;
   final VoidCallback? onReset;
 
@@ -191,6 +194,7 @@ class _AuditLogFilterBar extends StatelessWidget {
                 child: NubiaTextField(
                   key: const Key('audit_log_entity_filter'),
                   controller: entityController,
+                  enabled: entityEnabled,
                   label: 'Entité',
                   hint: 'ex. patient, quote…',
                 ),
