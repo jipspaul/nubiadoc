@@ -814,6 +814,27 @@ void main() {
       });
 
       testWidgets(
+          '#9061 : à 1280px, une fois le volet ouvert, le défilement '
+          'horizontal de la table expose une barre de défilement visible',
+          (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        when(() => bloc.state).thenReturn(PatientsLoaded([alice, bob]));
+        await tester.pumpWidget(buildPage());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('patient_row_p1')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('patient_sheet_p1')), findsOneWidget);
+        final scrollbar = tester.widget<Scrollbar>(find.byType(Scrollbar));
+        expect(scrollbar.thumbVisibility, isTrue);
+      });
+
+      testWidgets(
           'sélectionner un autre patient met à jour le volet sans le fermer',
           (tester) async {
         tester.view.physicalSize = const Size(1360, 900);
