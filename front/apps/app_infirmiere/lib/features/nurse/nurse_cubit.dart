@@ -163,6 +163,15 @@ class NurseCubit extends Cubit<NurseState> {
   final ApiClient _api;
   Dio get _dio => _api.dio;
 
+  /// Fenêtre de garde après le lancement d'une [transition] : un second
+  /// appel reçu dans cet intervalle est ignoré, même si le premier a déjà
+  /// répondu et fait avancer [NurseState.activeVisit] vers l'étape suivante
+  /// — sans ça, un double-tap physique (bouton « Je suis arrivé·e » /
+  /// « Visite terminée » au même endroit) peut faire suivre un `arrived`
+  /// par un `done` non voulu et irréversible (#9067).
+  static const _transitionGuard = Duration(milliseconds: 600);
+  DateTime? _lastTransitionAt;
+
   /// Charge l'état réel de disponibilité depuis le serveur (`GET
   /// /nurse/profile`). À appeler au montage de l'écran : `online` reste
   /// `null` (inconnu) dans [NurseState] tant que ce chargement n'a pas
@@ -392,6 +401,12 @@ class NurseCubit extends Cubit<NurseState> {
   Future<void> transition(String action) async {
     final visit = state.activeVisit;
     if (visit == null) return;
+    final now = DateTime.now();
+    if (_lastTransitionAt != null &&
+        now.difference(_lastTransitionAt!) < _transitionGuard) {
+      return;
+    }
+    _lastTransitionAt = now;
     emit(state.copyWith(loading: true, clearError: true));
     try {
       final res = await _dio
