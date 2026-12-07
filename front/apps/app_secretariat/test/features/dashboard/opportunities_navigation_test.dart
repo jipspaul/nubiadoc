@@ -189,8 +189,11 @@ void main() {
       await tester.pumpWidget(wrap(makeRouter()));
       await tester.pumpAndSettle();
 
-      await tester
-          .tap(find.byKey(const Key('opportunity_row_quote_sent_no_response')));
+      final row =
+          find.byKey(const Key('opportunity_row_quote_sent_no_response'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
       await tester.pumpAndSettle();
 
       expect(find.text('devis extra=quote-9'), findsOneWidget);
@@ -224,9 +227,12 @@ void main() {
       await tester.pumpWidget(wrap(makeRouter()));
       await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.byKey(const Key('opportunity_row_patient_no_next_appointment')),
+      final row = find.byKey(
+        const Key('opportunity_row_patient_no_next_appointment'),
       );
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
       await tester.pumpAndSettle();
 
       expect(find.text('patients extra=pat-5'), findsOneWidget);

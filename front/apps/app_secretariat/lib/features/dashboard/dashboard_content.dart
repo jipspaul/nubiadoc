@@ -207,27 +207,23 @@ class _DashboardLoadedView extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final twoColumns = constraints.maxWidth >= 720;
-                  final leftColumn = TodayFlowCard(entries: todayFlow);
                   final opportunitiesState =
                       context.watch<OpportunitiesCubit>().state;
-                  final rightColumn = [
+                  // Maquette design-v2 : colonne gauche = file de travail du
+                  // jour + flux du jour, colonne droite (étroite) = salle
+                  // d'attente / encaissements / occupation / praticiens —
+                  // toutes bornées par la donnée du jour, donc de hauteur
+                  // comparable.
+                  final leftColumn = [
                     WorkQueueCard(
                       waitingCount: waitingCount,
                       oldestWaitingRequestAge: oldestWaitingRequestAge,
                       pendingAppointmentsToday: pendingAppointmentsToday,
                     ),
-                    BlocProvider(
-                      create: (_) => GetIt.instance<TasksBloc>()
-                        ..add(const TasksLoadRequested(status: 'open')),
-                      child: const TasksCard(),
-                    ),
-                    if (opportunitiesState is OpportunitiesLoaded)
-                      OpportunitiesCard(
-                        categories: opportunitiesState.categories,
-                        onCategoryTap: _openOpportunity,
-                      ),
+                    TodayFlowCard(entries: todayFlow),
+                  ];
+                  final rightColumn = [
                     const WaitingRoomCard(),
-                    const ComplianceAlertsCard(),
                     const CashCollectionCard(),
                     WeekOccupancyCard(
                       dailyOccupancyRates: dailyOccupancyRates,
@@ -239,33 +235,76 @@ class _DashboardLoadedView extends StatelessWidget {
                       practitioners: practitionersToday,
                     ),
                   ];
+                  // Hors maquette deux-colonnes d'origine (#7210, #7213,
+                  // #7169) : leur hauteur varie sans borne avec la donnée
+                  // (ex. liste de tâches) — confinées dans la colonne
+                  // étroite, elles la font largement dépasser l'autre, qui
+                  // s'arrête alors que le `SingleChildScrollView` parent
+                  // continue de défiler sur du vide (même défaut que #9021
+                  // sur le jumeau praticien). Elles passent donc en pleine
+                  // largeur sous la Row.
+                  final bottomWidgets = [
+                    BlocProvider(
+                      create: (_) => GetIt.instance<TasksBloc>()
+                        ..add(const TasksLoadRequested(status: 'open')),
+                      child: const TasksCard(),
+                    ),
+                    if (opportunitiesState is OpportunitiesLoaded)
+                      OpportunitiesCard(
+                        categories: opportunitiesState.categories,
+                        onCategoryTap: _openOpportunity,
+                      ),
+                    const ComplianceAlertsCard(),
+                  ];
                   if (!twoColumns) {
+                    final allWidgets = [
+                      ...leftColumn,
+                      ...rightColumn,
+                      ...bottomWidgets,
+                    ];
                     return Column(
                       children: [
-                        leftColumn,
-                        for (final c in rightColumn) ...[
-                          const SizedBox(height: 16),
+                        for (final c in allWidgets) ...[
                           c,
+                          if (c != allWidgets.last) const SizedBox(height: 16),
                         ],
                       ],
                     );
                   }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  return Column(
                     children: [
-                      Expanded(child: leftColumn),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            for (final c in rightColumn) ...[
-                              c,
-                              if (c != rightColumn.last)
-                                const SizedBox(height: 16),
-                            ],
-                          ],
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              children: [
+                                for (final c in leftColumn) ...[
+                                  c,
+                                  if (c != leftColumn.last)
+                                    const SizedBox(height: 16),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                for (final c in rightColumn) ...[
+                                  c,
+                                  if (c != rightColumn.last)
+                                    const SizedBox(height: 16),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
+                      for (final widget in bottomWidgets) ...[
+                        const SizedBox(height: 16),
+                        widget,
+                      ],
                     ],
                   );
                 },
