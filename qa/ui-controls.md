@@ -1,4 +1,4 @@
-## Ronde R212 — 2026-12-07 (00:00–02:10 UTC) — **54 audits d'écran sur 52 écrans distincts, 1821 contrôles inventoriés, 1006 activés et jugés** (938 OK · **67 « morts » et 1 « cassé » BRUTS, dépouillés un par un → 2 défauts RÉELS seulement, les 65 autres sont des faux positifs de harnais** · 7 désactivés, légitimité prouvée) ; **5/5 apps parcourues**, viewports 390×844 (patient, infirmière), 1280×800 (3 apps pro), plus 1440×900, 1366×768, 1024×768 et 768×1024 en passes de débordement
+## Ronde R212 — 2026-12-07 (00:00–02:50 UTC) — **61 audits d'écran sur 59 écrans distincts, 2076 contrôles inventoriés, 1221 activés et jugés** (1128 OK · **91 « morts » et 1 « cassé » BRUTS, dépouillés un par un → **3 défauts RÉELS** (#9041, #9052, #9053), les autres sont des faux positifs de harnais** · 10 désactivés, légitimité prouvée) ; **5/5 apps parcourues**, viewports 390×844 (patient, infirmière), 1280×800 (3 apps pro), plus 1440×900, 1366×768, 1024×768 et 768×1024 en passes de débordement
 
 > **Méthode.** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`), activation par
 > clic aux coordonnées du rect, restauration par rechargement de la route entre deux activations **avec
@@ -121,9 +121,36 @@
 | secretariat | `/patients/new` (volet) | 1280×800 | 6 | 5 | 5 | 0 | 0 | 2026-12-07T02:05Z |
 | secretariat | `/reprise-donnees` | 1280×800 | 27 | 23 | 20 | 3 | 0 | 2026-12-07T01:17Z |
 | secretariat | `/salle-attente` | 1280×800 | 32 | 21 | 21 | 0 | 0 | 2026-12-07T00:52Z |
-| secretariat | `/stock` | 1280×800 | 130 | 43 | 39 | 4 | 0 | 2026-12-07T00:41Z |
+| secretariat | `/stock` | 1280×800 | 130 | 43 | 39 | 4 | 0 | 2026-12-07T00:41Z || praticien | `/patients/:id` (fiche, onglet Journal) | 1280×800 | 49 | 38 | 33 | 5 | 0 | 2026-12-07T02:30Z |
+| praticien | `/patients/:id/dental-chart` | 1280×800 | 57 | 53 | 52 | 1 | 0 | 2026-12-07T02:44Z |
+| secretariat | `/audit-log` | 1280×800 | 28 | 23 | 22 | **1** | 0 | 2026-12-07T02:23Z |
+| secretariat | `/conges` | 1280×800 | 43 | 34 | 20 | **14** | 0 | 2026-12-07T02:33Z |
+| secretariat | `/team-messages` | 1280×800 | 32 | 26 | 23 | 3 | 0 | 2026-12-07T02:40Z |
+| secretariat | `/admin-secretariats` | 1280×800 | 22 | 20 | 20 | 0 | 0 | 2026-12-07T02:45Z |
+| secretariat | `/cabinet-stats` | 1280×800 | 24 | 21 | 20 | 1 | 0 | 2026-12-07T02:48Z |
 
-**TOTAL R212** : **54 audits / 52 écrans distincts / 1821 contrôles inventoriés / 1006 activés / 938 OK / 2 morts réels (#9041) / 0 cassé réel / 7 désactivés légitimes**. Écrans jamais audités couverts cette ronde : praticien `/act-categories`, `/consent-templates`, `/questionnaire-templates`, `/lab-stats`, `/tasks`, `/mes-conges`, `/opportunites`, `/stock-inventory` ; secrétariat `/conformite`, `/reprise-donnees`, `/cabinet-brief`, `/maintenance`, `/appointment-motifs`, `/patients/new` ; patient `/oubliettes`, `/reviews`, `/implant-passport`, `/pharmacy`, `/profile/dependents` ; infirmière `/` et `/notification-preferences` **au viewport 1280×800** (jamais testés hors mobile).
+**Complément de clôture (7 écrans de plus, jamais audités avant cette ronde)** — ils portent **2 des
+findings de la ronde**, et ce sont les deux seuls verdicts négatifs de la ronde, hors #9041, à avoir
+survécu au dépouillement :
+- `secretariat /conges` : **14 MORT-4XX sur 34 activés** — les 12 boutons « Approuver »/« Refuser »
+  partent tous en `403 POST /v1/cabinet/staff/leave-requests/<id>/decide` pour un rôle `secretary`,
+  la raison n'arrivant qu'après coup en snackbar. → **#9053**
+- `secretariat /audit-log` : **1 MORT** — le champ « Entité » accepte la saisie, et « Depuis » /
+  « Jusqu'au » ouvrent leur sélecteur de date, alors que l'écran affiche « Accès réservé aux
+  administrateurs » et que « Filtrer » ne s'activera jamais. → **#9052**
+- `praticien /patients/:id` : 1 MORT-4XX sur « Démarrer une consultation » (`403 …/start` sur un RDV
+  d'un confrère) — **mais le retour existe** (« Impossible de démarrer la séance. ») : **#8905 re-prouvé
+  corrigé**, non refilé. Les 4 autres MORT de l'écran sont l'onglet `Journal` déjà actif, le `tabpanel`
+  conteneur, la facette `Tout` déjà sélectionnée et « Exporter » (téléchargement hors page).
+- `praticien /patients/:id/dental-chart` : **53 activés, 52 OK** — les 32 dents, les facettes et les
+  actions répondent ; le seul MORT est l'onglet déjà actif.
+- `secretariat /admin-secretariats` (20/20 OK), `/cabinet-stats` (20/21), `/team-messages` (23/26, les 3
+  MORT étant la destination de nav active et le couple champ+Envoyer de la même passe de frappe) :
+  **aucun défaut**.
+
+
+
+**TOTAL R212** : **61 audits / 59 écrans distincts / 2076 contrôles inventoriés / 1221 activés / 1128 OK / 2 morts réels + 13 contrôles refusés-en-403-sans-prévenir (#9041, #9052, #9053) / 0 cassé réel / 10 désactivés légitimes**. Écrans jamais audités couverts cette ronde : praticien `/act-categories`, `/consent-templates`, `/questionnaire-templates`, `/lab-stats`, `/tasks`, `/mes-conges`, `/opportunites`, `/stock-inventory` ; secrétariat `/conformite`, `/reprise-donnees`, `/cabinet-brief`, `/maintenance`, `/appointment-motifs`, `/patients/new` ; patient `/oubliettes`, `/reviews`, `/implant-passport`, `/pharmacy`, `/profile/dependents` ; infirmière `/` et `/notification-preferences` **au viewport 1280×800** (jamais testés hors mobile).
 
 ---
 
