@@ -13,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nubia_domain/nubia_domain.dart';
 import 'package:nubia_test_harness/nubia_test_harness.dart';
 
+import 'package:app_secretariat/features/audit_log/audit_log_access_cubit.dart';
 import 'package:app_secretariat/features/conges/conges_bloc.dart';
 import 'package:app_secretariat/features/conges/conges_event.dart';
 import 'package:app_secretariat/features/conges/conges_page.dart';
@@ -33,6 +34,9 @@ class MockListMembersUseCase extends Mock implements ListMembersUseCase {}
 class MockCongesBloc extends MockBloc<CongesEvent, CongesState>
     implements CongesBloc {}
 
+class _MockAuditLogAccessCubit extends MockCubit<AuditLogAccess>
+    implements AuditLogAccessCubit {}
+
 const _pendingRequest = LeaveRequest(
   id: 'leave-1',
   userId: 'user-1',
@@ -43,6 +47,11 @@ const _pendingRequest = LeaveRequest(
 );
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(
+        const CongesDecideRequested(leaveRequestId: '', approve: true));
+  });
+
   group('CongesBloc', () {
     blocTest<CongesBloc, CongesState>(
       'CongesLoadRequested réussi émet Loading puis Loaded',
@@ -162,22 +171,36 @@ void main() {
   });
 
   group('CongesPage (widget)', () {
+    late _MockAuditLogAccessCubit auditLogAccessCubit;
+
     setUp(() {
       final listMembers = MockListMembersUseCase();
       when(() => listMembers()).thenAnswer((_) async => const Right([]));
       GetIt.instance
           .registerFactory<ListMembersUseCase>(() => listMembers);
+      // Accès accordé par défaut (admin/manager) : les autres tests du
+      // groupe ne portent pas sur le role-gate #9053, couvert séparément.
+      auditLogAccessCubit = _MockAuditLogAccessCubit();
+      when(() => auditLogAccessCubit.state).thenReturn(AuditLogAccess.granted);
+      when(() => auditLogAccessCubit.canViewAuditLog).thenReturn(true);
     });
 
     tearDown(() => GetIt.instance.reset());
+
+    Widget buildPage(CongesBloc bloc) => MultiBlocProvider(
+          providers: [
+            BlocProvider<CongesBloc>.value(value: bloc),
+            BlocProvider<AuditLogAccessCubit>.value(
+                value: auditLogAccessCubit),
+          ],
+          child: const CongesPage(),
+        );
 
     testWidgets('affiche la file de demandes en attente', (tester) async {
       final bloc = MockCongesBloc();
       when(() => bloc.state).thenReturn(
           const CongesLoaded(requests: [_pendingRequest], status: 'pending'));
-      await tester.pumpApp(
-        BlocProvider<CongesBloc>.value(value: bloc, child: const CongesPage()),
-      );
+      await tester.pumpApp(buildPage(bloc));
       await tester.pump();
 
       expect(
@@ -192,9 +215,7 @@ void main() {
       final bloc = MockCongesBloc();
       when(() => bloc.state)
           .thenReturn(const CongesLoaded(requests: [], status: 'pending'));
-      await tester.pumpApp(
-        BlocProvider<CongesBloc>.value(value: bloc, child: const CongesPage()),
-      );
+      await tester.pumpApp(buildPage(bloc));
       await tester.pump();
 
       expect(find.byKey(const Key('conges_empty')), findsOneWidget);
@@ -205,9 +226,7 @@ void main() {
       final bloc = MockCongesBloc();
       when(() => bloc.state).thenReturn(
           const CongesLoaded(requests: [_pendingRequest], status: 'pending'));
-      await tester.pumpApp(
-        BlocProvider<CongesBloc>.value(value: bloc, child: const CongesPage()),
-      );
+      await tester.pumpApp(buildPage(bloc));
       await tester.pump();
 
       await tester
@@ -216,6 +235,37 @@ void main() {
 
       verify(() => bloc.add(const CongesDecideRequested(
           leaveRequestId: 'leave-1', approve: true))).called(1);
+    });
+
+    testWidgets(
+        '#9053 : role non habilité (sonde AuditLogAccessCubit refusée) → '
+        'boutons grisés avec la raison, pas de dispatch au tap',
+        (tester) async {
+      when(() => auditLogAccessCubit.state)
+          .thenReturn(AuditLogAccess.denied);
+      when(() => auditLogAccessCubit.canViewAuditLog).thenReturn(false);
+      final bloc = MockCongesBloc();
+      when(() => bloc.state).thenReturn(
+          const CongesLoaded(requests: [_pendingRequest], status: 'pending'));
+      await tester.pumpApp(buildPage(bloc));
+      await tester.pump();
+
+      final approveButton = tester.widget<IconButton>(
+          find.byKey(const Key('leave_request_approve_leave-1')));
+      final rejectButton = tester.widget<IconButton>(
+          find.byKey(const Key('leave_request_reject_leave-1')));
+      expect(approveButton.onPressed, isNull);
+      expect(rejectButton.onPressed, isNull);
+      expect(approveButton.tooltip,
+          'Validation réservée aux administrateurs/managers.');
+      expect(rejectButton.tooltip,
+          'Validation réservée aux administrateurs/managers.');
+
+      await tester.tap(find.byKey(const Key('leave_request_approve_leave-1')),
+          warnIfMissed: false);
+      await tester.pump();
+
+      verifyNever(() => bloc.add(any()));
     });
   });
 }

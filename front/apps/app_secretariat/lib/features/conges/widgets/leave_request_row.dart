@@ -64,6 +64,7 @@ class LeaveRequestRow extends StatelessWidget {
     this.requesterName,
     this.onApprove,
     this.onReject,
+    this.canDecide = true,
     this.showDivider = true,
   });
 
@@ -71,6 +72,12 @@ class LeaveRequestRow extends StatelessWidget {
   final String? requesterName;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
+
+  /// `false` quand la sonde de rôle (#9053, même mécanique que
+  /// `AuditLogAccessCubit`) a confirmé que ce rôle n'est ni admin ni
+  /// manager : les boutons restent affichés mais grisés avec la raison en
+  /// tooltip, au lieu d'un aller-retour 403 après le geste.
+  final bool canDecide;
   final bool showDivider;
 
   @override
@@ -93,16 +100,20 @@ class LeaveRequestRow extends StatelessWidget {
             IconButton(
               key: Key('leave_request_approve_${leaveRequest.id}'),
               icon: const Icon(Icons.check_circle_outline),
-              tooltip: 'Approuver',
+              tooltip: canDecide
+                  ? 'Approuver'
+                  : 'Validation réservée aux administrateurs/managers.',
               color: Colors.green,
-              onPressed: onApprove,
+              onPressed: canDecide ? onApprove : null,
             ),
             IconButton(
               key: Key('leave_request_reject_${leaveRequest.id}'),
               icon: const Icon(Icons.cancel_outlined),
-              tooltip: 'Refuser',
+              tooltip: canDecide
+                  ? 'Refuser'
+                  : 'Validation réservée aux administrateurs/managers.',
               color: Colors.red,
-              onPressed: onReject,
+              onPressed: canDecide ? onReject : null,
             ),
           ],
         ],
