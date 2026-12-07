@@ -9,13 +9,15 @@
 --   MP4. waiting_list_entry : le doublon actif (même provider) du patient
 --        source est annulé, pas réattribué en double actif.
 --   MP5. Cabinets différents refusés (pas de fusion cross-tenant).
+--   MP6. sterilized_pouch.patient_id (0269, #9064) : le sachet utilisé sur
+--        le patient source apparaît sous le patient cible.
 -- Exécuté par pg_prove sous nubia_app (NOSUPERUSER, NOBYPASSRLS) —
 -- merge_patient est SECURITY DEFINER, donc exécutable malgré la RLS.
 -- Fixtures auto-contenues (BEGIN…ROLLBACK). Préfixe UUID 41010000.
 -- Issue : #4101
 
 BEGIN;
-SELECT plan(6);
+SELECT plan(7);
 
 -- ===========================================================================
 -- Fixtures : cabinet, praticien, patient source + patient cible (doublons),
@@ -62,6 +64,15 @@ INSERT INTO waiting_list_entry (id, cabinet_id, patient_id, provider_id, status)
 INSERT INTO waiting_list_entry (id, cabinet_id, patient_id, provider_id, status) VALUES
   ('41010000-0000-0000-0000-000000000041', '41010000-0000-0000-0000-000000000001',
    '41010000-0000-0000-0000-000000000011', '41010000-0000-0000-0000-000000000f01', 'active');
+
+-- sterilized_pouch utilisé sur le patient source (conflit MP6, #9064).
+INSERT INTO sterilization_cycle (id, cabinet_id, autoclave_ref, cycle_number, test_kind, test_result, status) VALUES
+  ('41010000-0000-0000-0000-000000000050', '41010000-0000-0000-0000-000000000001',
+   'AUTOCLAVE-1', 1, 'bowie_dick', 'ok', 'conforme');
+INSERT INTO sterilized_pouch (id, cabinet_id, cycle_id, code, patient_id, used_at, used_by) VALUES
+  ('41010000-0000-0000-0000-000000000051', '41010000-0000-0000-0000-000000000001',
+   '41010000-0000-0000-0000-000000000050', 'MP6-POUCH-1',
+   '41010000-0000-0000-0000-000000000010', now(), '41010000-0000-0000-0000-0000000000a1');
 
 RESET app.current_cabinet_id;
 
@@ -111,6 +122,15 @@ SELECT is(
   (SELECT status FROM waiting_list_entry WHERE id = '41010000-0000-0000-0000-000000000040'),
   'cancelled',
   'MP4 waiting_list_entry : le doublon actif du patient source est annulé (pas de double actif)');
+
+-- ===========================================================================
+-- MP6. sterilized_pouch : le sachet utilisé sur le patient source apparaît
+-- sous le patient cible (#9064).
+-- ===========================================================================
+SELECT is(
+  (SELECT patient_id FROM sterilized_pouch WHERE id = '41010000-0000-0000-0000-000000000051'),
+  '41010000-0000-0000-0000-000000000011'::uuid,
+  '⭐ MP6 merge_patient : le sachet stérilisé du patient source apparaît sous le patient cible');
 
 RESET app.current_cabinet_id;
 
