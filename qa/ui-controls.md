@@ -150,7 +150,12 @@ survécu au dépouillement :
 
 
 
-**TOTAL R212** : **61 audits / 59 écrans distincts / 2076 contrôles inventoriés / 1221 activés / 1128 OK / 2 morts réels + 13 contrôles refusés-en-403-sans-prévenir (#9041, #9052, #9053) / 0 cassé réel / 10 désactivés légitimes**. Écrans jamais audités couverts cette ronde : praticien `/act-categories`, `/consent-templates`, `/questionnaire-templates`, `/lab-stats`, `/tasks`, `/mes-conges`, `/opportunites`, `/stock-inventory` ; secrétariat `/conformite`, `/reprise-donnees`, `/cabinet-brief`, `/maintenance`, `/appointment-motifs`, `/patients/new` ; patient `/oubliettes`, `/reviews`, `/implant-passport`, `/pharmacy`, `/profile/dependents` ; infirmière `/` et `/notification-preferences` **au viewport 1280×800** (jamais testés hors mobile).
+**TOTAL R212** : **61 audits / 59 écrans distincts / 2076 contrôles inventoriés / 1221 activés / 1128 OK / 10 désactivés légitimes**.
+Verdicts négatifs **réels**, au sens strict des définitions de la mission :
+**2 MORT** (aucun effet observable) — les 2 droits RGPD de `/profile/consents`, **#9041** ;
+**12 CASSÉ** (4xx déclenché par le clic) — les 12 « Approuver »/« Refuser » de `secretariat /conges`, chacun en `403`, **#9053** ;
+**+ 1 contrôle sans issue** — le champ « Entité » de `secretariat /audit-log`, qui accepte la saisie devant un « Filtrer » que rien n'activera, **#9052**.
+Les **77 autres** verdicts négatifs bruts sont des faux positifs de harnais, dépouillés famille par famille ci-dessus.. Écrans jamais audités couverts cette ronde : praticien `/act-categories`, `/consent-templates`, `/questionnaire-templates`, `/lab-stats`, `/tasks`, `/mes-conges`, `/opportunites`, `/stock-inventory` ; secrétariat `/conformite`, `/reprise-donnees`, `/cabinet-brief`, `/maintenance`, `/appointment-motifs`, `/patients/new` ; patient `/oubliettes`, `/reviews`, `/implant-passport`, `/pharmacy`, `/profile/dependents` ; infirmière `/` et `/notification-preferences` **au viewport 1280×800** (jamais testés hors mobile).
 
 ---
 
