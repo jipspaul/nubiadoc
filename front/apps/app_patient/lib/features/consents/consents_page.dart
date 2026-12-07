@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:nubia_core/nubia_core.dart';
@@ -30,6 +31,29 @@ String _consentsSubtitle(List<Consent> consents) {
 // cabinet fictif de démonstration de la maquette (#8999).
 const _kDataControllerName = 'Nubia';
 const _kDpoEmail = 'dpo@nubia.fr';
+
+/// Lance le client mail du système sur [_kDpoEmail] et, si `sendEmail`
+/// renvoie `false` (aucun gestionnaire `mailto:` enregistré — cas par défaut
+/// d'un Chrome/Chromium desktop ou d'un poste kiosque, #9041), retombe sur un
+/// snackbar donnant l'adresse à recopier : un appui sur un droit RGPD
+/// opposable (art. 15/17) doit toujours produire un retour observable,
+/// jamais rien du tout.
+Future<void> _sendEmailOrFallback(
+  BuildContext context, {
+  String? subject,
+  String? body,
+}) async {
+  final sent = await sendEmail(_kDpoEmail, subject: subject, body: body);
+  if (!context.mounted || sent) return;
+  NubiaSnackbar.show(
+    context: context,
+    message: 'Aucun client mail détecté sur cet appareil. '
+        'Écrivez-nous à $_kDpoEmail.',
+    variant: NubiaSnackbarVariant.error,
+    actionLabel: "Copier l'adresse",
+    onAction: () => Clipboard.setData(const ClipboardData(text: _kDpoEmail)),
+  );
+}
 
 /// Libellés lisibles des finalités RGPD connues (fallback = purpose brut).
 // Doit couvrir exactement les finalités émises par l'API (api/src/auth/mod.rs,
@@ -957,7 +981,7 @@ class _ConsentDetailsSheet extends StatelessWidget {
                   style:
                       const TextStyle(decoration: TextDecoration.underline),
                   recognizer: TapGestureRecognizer()
-                    ..onTap = () => sendEmail(_kDpoEmail),
+                    ..onTap = () => _sendEmailOrFallback(context),
                 ),
                 const TextSpan(text: '.'),
               ],
@@ -1075,7 +1099,7 @@ class _ConsentsFooter extends StatelessWidget {
                         decoration: TextDecoration.underline,
                       ),
                       recognizer: TapGestureRecognizer()
-                        ..onTap = () => sendEmail(_kDpoEmail),
+                        ..onTap = () => _sendEmailOrFallback(context),
                     ),
                     const TextSpan(text: '.'),
                   ],
@@ -1103,10 +1127,6 @@ class _ConsentsFooter extends StatelessWidget {
 /// maquette v2 promet une navigation in-app que ces 3 lignes n'offrent pas.
 class _RightsSection extends StatelessWidget {
   const _RightsSection();
-
-  void _requestByEmail({required String subject, required String body}) {
-    sendEmail(_kDpoEmail, subject: subject, body: body);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1136,7 +1156,8 @@ class _RightsSection extends StatelessWidget {
                   leading: const Icon(Icons.download),
                   title: 'Exporter mes données',
                   subtitle: 'Copie complète, format lisible · sous 30 jours',
-                  onTap: () => _requestByEmail(
+                  onTap: () => _sendEmailOrFallback(
+                    context,
                     subject: 'Demande d\'export de mes données personnelles',
                     body: 'Bonjour,\n\nJe souhaite exercer mon droit '
                         'd\'accès et recevoir une copie complète de mes '
@@ -1153,7 +1174,8 @@ class _RightsSection extends StatelessWidget {
                   // Seul `GET /v1/cabinet/audit-log` (côté pro) existe
                   // aujourd'hui : aucune API front patient ne l'expose,
                   // donc masqué plutôt qu'une valeur inventée.
-                  onTap: () => _requestByEmail(
+                  onTap: () => _sendEmailOrFallback(
+                    context,
                     subject: 'Demande d\'historique de mes choix de '
                         'consentement',
                     body: 'Bonjour,\n\nJe souhaite obtenir l\'historique '
@@ -1167,7 +1189,8 @@ class _RightsSection extends StatelessWidget {
                   title: 'Supprimer mon compte',
                   subtitle: 'Sous réserve des durées légales de conservation',
                   showDivider: false,
-                  onTap: () => _requestByEmail(
+                  onTap: () => _sendEmailOrFallback(
+                    context,
                     subject: 'Demande de suppression de mon compte',
                     body: 'Bonjour,\n\nJe souhaite exercer mon droit à '
                         'l\'effacement et demander la suppression de mon '
