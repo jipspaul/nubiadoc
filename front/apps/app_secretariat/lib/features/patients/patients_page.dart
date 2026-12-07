@@ -65,6 +65,17 @@ class _PatientsPageState extends State<PatientsPage> {
   final FocusNode _focusNode = FocusNode(debugLabel: 'patients_list');
   final FocusNode _searchFocusNode = FocusNode(debugLabel: 'patients_search');
 
+  /// #9061 — le volet latéral (396px, [_PatientSheet]) peut laisser moins
+  /// que `minTotalWidth` à la table à 1280/1440px : le défilement horizontal
+  /// de repli existait déjà (#7513) mais sans affordance visible, donc rien
+  /// n'indiquait que « Solde »/« Alertes & étiquettes » restaient
+  /// atteignables hors cadre. Contrôleur explicite (plutôt que
+  /// l'auto-détection de `Scrollbar`) pour cibler sans ambiguïté ce
+  /// défilement horizontal, et non le `ListView.builder` vertical imbriqué —
+  /// même schéma que `_StockTableState` (`stock_page.dart`, #8178) et
+  /// `_railScrollController` (`pro_shell.dart`, #7706/#6642).
+  final ScrollController _horizontalController = ScrollController();
+
   void _selectPatient(String patientId) {
     setState(() => _selectedPatientId = patientId);
   }
@@ -125,6 +136,7 @@ class _PatientsPageState extends State<PatientsPage> {
     _debounce?.cancel();
     _focusNode.dispose();
     _searchFocusNode.dispose();
+    _horizontalController.dispose();
     super.dispose();
   }
 
@@ -378,32 +390,40 @@ class _PatientsPageState extends State<PatientsPage> {
                               constraints.maxWidth < _PatientColumns.minTotalWidth
                                   ? _PatientColumns.minTotalWidth
                                   : constraints.maxWidth;
-                          return SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: SizedBox(
-                              width: width,
-                              height: constraints.maxHeight,
-                              child: Column(
-                                children: [
-                                  const PatientsTableHeader(),
-                                  Expanded(
-                                    child: ListView.builder(
-                                      padding:
-                                          const EdgeInsets.only(bottom: 16),
-                                      itemCount: filteredPatients.length,
-                                      itemBuilder: (_, i) {
-                                        final rowPatient = filteredPatients[i];
-                                        return PatientTableRow(
-                                          patient: rowPatient,
-                                          selected: rowPatient.id ==
-                                              _selectedPatientId,
-                                          onTap: () =>
-                                              _selectPatient(rowPatient.id),
-                                        );
-                                      },
+                          return Scrollbar(
+                            controller: _horizontalController,
+                            thumbVisibility: true,
+                            notificationPredicate: (notification) =>
+                                notification.depth == 0,
+                            child: SingleChildScrollView(
+                              controller: _horizontalController,
+                              scrollDirection: Axis.horizontal,
+                              child: SizedBox(
+                                width: width,
+                                height: constraints.maxHeight,
+                                child: Column(
+                                  children: [
+                                    const PatientsTableHeader(),
+                                    Expanded(
+                                      child: ListView.builder(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 16),
+                                        itemCount: filteredPatients.length,
+                                        itemBuilder: (_, i) {
+                                          final rowPatient =
+                                              filteredPatients[i];
+                                          return PatientTableRow(
+                                            patient: rowPatient,
+                                            selected: rowPatient.id ==
+                                                _selectedPatientId,
+                                            onTap: () =>
+                                                _selectPatient(rowPatient.id),
+                                          );
+                                        },
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           );
