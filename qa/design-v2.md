@@ -52,6 +52,18 @@
 | pharmacie | `/orders/:id` + `/orders/:id/pickup` (Délivrance) | 1440×900 | `Pharmacie Delivrance v2.html` | **conforme — mécanique exécutée** | **Les lignes de l'ordonnance sont visibles** et actionnables : `[checkbox] « Préparée — QA R212 Amoxicilline 500mg »`, désactivée tant que la commande n'est pas en préparation puis cochable (`POST /v1/pharmacy/orders/<id>/items/<item>/prepared`). **Le scan compare bien la commande d'origine au token** : l'écran porte « RETRAIT ATTENDU POUR / Marc D. / Commande CMD-0854 · 1 ligne », la caméra absente donne un **repli digne** (« Caméra indisponible — utilisez la saisie manuelle ci-dessous. »), un **code inconnu** rend « Code inconnu / Revérifiez le code sur l'ordonnance et réessayez. » + « Réessayer », et le **token d'une autre commande** est refusé côté serveur par **409 `pickup_order_mismatch`** (garde #6349) sans aucune écriture. | 2026-12-07T01:36Z |
 | infirmière | `/` (Disponibilité) | 390×844 et 1280×800 | _(aucune — tokens + patterns `Patient Accueil v2.html`)_ | **conforme aux tokens** | Shell 3 onglets (`Disponibilité` / `Offres` / `Ma visite`), carte de disponibilité avec bascule « En ligne » (`aria-checked`), curseur « Rayon d'intervention · 20 km », bascule « Référencement dans l'annuaire — Visible par les patients cherchant une infirmière. ». Aucun écart de token relevé (cartes `NubiaCard`, typo et espacements alignés sur les patterns mobile patient). **Mécanique X11 exécutée** (cf. `x11-…` dans explored-paths). | 2026-12-07T01:41Z |
 
+> **Clôture — les 3 divergences design-v2 de cette ronde ont été corrigées, déployées et re-prouvées AVANT
+> la fin de la ronde**, sur le live, dans la même session :
+> - **#9042** `a519fe586` → `NÉCESSAIRE AU SERVICE` / `PARTAGES` en **capitales**, petite taille, gris
+>   (classe `.gh`). Capture : `qa/screenshots/patient/R212_blank_check__profile_consents.png`.
+> - **#9046** `a6f74cd82` → la ligne calendrier a disparu ; le libellé de carte relu est
+>   `LUN ⏎ 07 ⏎ 07:17 ⏎ Dr Hugo Marin ⏎ e2e-a1-mx8fezgn · Implantologie ⏎ Confirmé ⏎ 12 rue de la Republique,
+>   69002 Lyon` — **une seule** mention de la date, portée par le rail.
+> - **#9045** `ba1824f49` → near-white de la colonne gauche `0,8393 / 0,8548 / 0,8655 / 0,9191 / 0,9220 ×3`,
+>   **plus jamais 1,0000**.
+>
+> **#9043 (P1, pharmacie à 1280×800) reste ouvert à la clôture.**
+
 **TOTAL R212** : **15 lignes de ledger / 12 écrans design-v2 distincts** (quota ≥ 5 : ✔ ×2,4), **11 conformes, 4 divergents**, **0 écran sur l'ancienne charte**, **6 mécaniques prescrites exécutées et prouvées** (feuille de retrait de consentement, 3 jours de créneaux → réservation, acte au fauteuil → total de séance, volet de détail + volet de création stock, timeline de commande, scan de retrait).
 
 ---
