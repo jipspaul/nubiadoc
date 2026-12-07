@@ -1,3 +1,67 @@
+## Ronde R213 — 2026-12-07 (06:00–09:00 UTC) — **20 audits d'écran, 514 contrôles inventoriés par le harnais et 322 activés** (314 OK · **5 « morts » et 3 « cassés » BRUTS, dépouillés un par un → 0 défaut réel**) **+ ~140 activations pilotées à la main** sur 14 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient, infirmière) et 1280×800 (3 apps pro), plus 1440/1680/1920 en passes de mesure
+
+> **Méthode inchangée** (inventaire issu du rendu `flt-semantics[role]` + `<input>`/`<textarea>`, activation
+> au rect, restauration de la route entre deux activations, contrôles destructifs notés et passés).
+>
+> **Correctif de harnais de cette ronde — deux faux négatifs identifiés et corrigés dans la lecture :**
+> 1. **Les nœuds de texte sans `role` ni `aria-label` portent quand même leur contenu.** L'inventaire les
+>    filtre (à raison : ce ne sont pas des contrôles), mais il ne faut **pas** en conclure « aucun retour
+>    utilisateur ». C'est ce qui a failli faire filer un faux P1 sur `pharmacie` hors réseau : l'inventaire
+>    rendait `nouveaux: []` à +0,5/1/…/8 s alors que le snackbar « Impossible de marquer la commande
+>    prête. » était **bien là**, visible à la capture **et** présent dans l'arbre
+>    (`<flt-semantics role=null aria-label=null> txt="Impossible de marquer la commande prête."`).
+>    **Règle retenue : tout verdict négatif se confirme à la capture avant d'être rapporté.**
+> 2. **`H.inventory` rend `role = tagName` pour les champs** (`input`, `textarea`), pas `textbox` : un
+>    sélecteur `role === 'textbox'` rate tous les champs de saisie et fait croire à un formulaire
+>    non remplissable. Rencontré sur `patient /home-care/new`.
+>
+> **Les 8 verdicts négatifs bruts, dépouillés — 0 réel.**
+> - **5 « MORT »**, tous des `[group]` de `/notification-preferences` (pharmacie ×3, secrétariat ×1,
+>   infirmière ×1) : ce sont les **cartes de section** qui enveloppent un titre et deux interrupteurs.
+>   Cliquer le corps de la carte ne fait rien **par conception** ; les interrupteurs, eux, répondent.
+> - **3 « CASSÉ »**, tous le bouton « Retour » de `secretariat` : la navigation vers l'accueil déclenche la
+>   sonde `GET /v1/cabinet/audit-log` de `AuditLogAccessCubit`, qui rend **403** pour un rôle `secretary`
+>   — c'est exactement ce que #9052/#9053 exploitent pour griser les commandes. Famille déjà connue
+>   (R211), re-confirmée, non rapportée.
+
+| app | écran/route | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|
+| patient | `/appointments/provider` · `/home-care` · `/appointments/slots` · `/prescriptions` · `/profile/notifications` (390) | 84 | 74 | 74 | 0 | 0 | 2026-12-07T06:15Z |
+| praticien | `/messages` · `/stock` · `/cabinet-brief` · `/tasks` · `/mes-conges` (1280) | 80 | 59 | 59 | 0 | 0 | 2026-12-07T06:14Z |
+| secretariat | `/tasks` · `/admin-membres` · `/bookable-slots` · `/correspondents` · `/notification-preferences` (1280) | 130 | 69 | 66 | 1 | 2 | 2026-12-07T06:20Z |
+| secretariat | `/reprise-donnees` · `/conformite` · `/maintenance` (1280) | 55 | 35 | 34 | 0 | 1 | 2026-12-07T07:45Z |
+| pharmacie | `/` · `/devis` · `/stock` · `/messages` · `/notification-preferences` (1280) | 150 | 73 | 70 | 3 | 0 | 2026-12-07T06:34Z |
+| infirmiere | `/` · `/notification-preferences` (390) | 15 | 12 | 11 | 1 | 0 | 2026-12-07T06:38Z |
+
+### Écrans pilotés à la main (hors harnais) — parcours métier complets, ~140 activations
+
+| app | écran/route | ce qui a été activé et jugé | last_check ISO |
+|---|---|---|---|
+| secretariat | `/audit-log` | 5 contrôles de la barre de filtres, **tous `aria-disabled` à raison** (#9052 re-prouvé) + message « Accès réservé aux administrateurs » | 2026-12-07T06:08Z |
+| secretariat | `/conges` | 2 facettes OK + **12 boutons Approuver/Refuser grisés avec la raison** (#9053 re-prouvé) | 2026-12-07T06:08Z |
+| secretariat | `/patients` + volet de fiche (1280/1440/1680/1920) | facette « Alertes », ouverture d'une fiche, 3 actions du volet, « Ajouter une étiquette », « Fermer » → **2 divergences design** (#9060, #9061) | 2026-12-07T07:29Z |
+| secretariat | `/patients/new` | 4 champs + « Créer le dossier » : requis vides → désactivé ; **double-clic 90 ms → 1 seul POST** ; 250 car. + `abcd` → 422 avec message générique (#9063) | 2026-12-07T06:50Z |
+| patient | `/profile/consents` (bas de page) | 3 droits RGPD × 2 passages (avant/après correctif) + 4 interrupteurs + 4 « Détails » → **#9058** | 2026-12-07T08:10Z |
+| patient | `/mes-rdv` | FAB « Prendre un rendez-vous » + retour navigateur (#9057 re-prouvé) | 2026-12-07T06:12Z |
+| patient | `/book` → `/appointments/slots` | praticien, créneau, « Continuer », retour navigateur, forward + back ×2 — **aucun état incohérent** | 2026-12-07T06:45Z |
+| patient | `/pharmacy` → `/pharmacy/send` | « Envoyer une ordonnance », 1 radio parmi **76**, « Transmettre à la pharmacie » (double-clic → 1 POST) → **#9066** | 2026-12-07T07:08Z |
+| patient | `/home-care/new` | 6 cases de soin, 4 champs, « Obtenir un devis », « Confirmer la demande » (désactivé tant qu'il n'y a pas d'estimation) | 2026-12-07T07:11Z |
+| patient | `/pharmacy/orders/:id` | suivi de commande : QR, code court, « Itinéraire », « Appeler », timeline | 2026-12-07T07:06Z |
+| praticien | `/patients/:id` → « Nouvelle ordonnance » | « Utiliser un modèle » (21 modèles), recherche DCI, Dose/Fréquence/Durée (**4 durées × calcul de quantité**), « Créer l'ordonnance » (double-clic → 1 POST), « Signer l'ordonnance » | 2026-12-07T07:06Z |
+| praticien | `/lab-work-orders` (1280→1920) | 4 KPI, colonnes kanban, « Relancer le labo », « Stats labos », « Nouveau bon » | 2026-12-07T07:40Z |
+| pharmacie | `/messages` + fil ouvert | conversation, « Ouvrir la commande », 3 réponses rapides, « Envoyer » | 2026-12-07T07:00Z |
+| pharmacie | `/orders/:id` (×2 commandes) | « Commencer la préparation », case « Préparée — … », « Marquer prête », « Scanner le retrait », + **coupure réseau** | 2026-12-07T08:02Z |
+| infirmiere | 3 onglets `Disponibilité` / `Offres` / `Ma visite` | interrupteurs « En ligne » et « Référencement », curseur de rayon, « Accepter », « Je pars », « Je suis arrivé·e », « Visite terminée » → **#9067 P0** | 2026-12-07T07:14Z |
+
+> **Ce que l'audit de commandes a trouvé cette ronde, et qu'aucun verdict automatique n'aurait vu.**
+> Les 322 activations du harnais ont rendu **0 défaut réel**. Les **5 findings UI** de la ronde viennent
+> tous d'un **parcours métier conduit à la main** : enchaîner deux appuis sur le même bouton (#9067),
+> comparer un libellé rendu à sa maquette à 4 largeurs (#9060), ouvrir un volet pour voir ce qu'il coupe
+> (#9061), remplir un formulaire avec des valeurs hors bornes (#9063), compter les lignes avant d'atteindre
+> le bouton de validation (#9066). **Un bouton qui « répond » n'est pas un bouton qui fait ce qu'il faut.**
+
+---
+
 ## Ronde R212 — 2026-12-07 (00:00–02:50 UTC) — **61 audits d'écran sur 59 écrans distincts, 2076 contrôles inventoriés, 1221 activés et jugés** (1128 OK · **91 « morts » et 1 « cassé » BRUTS, dépouillés un par un → **3 défauts RÉELS** (#9041, #9052, #9053), les autres sont des faux positifs de harnais** · 10 désactivés, légitimité prouvée) ; **5/5 apps parcourues**, viewports 390×844 (patient, infirmière), 1280×800 (3 apps pro), plus 1440×900, 1366×768, 1024×768 et 768×1024 en passes de débordement
 
 > **Méthode.** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`), activation par
