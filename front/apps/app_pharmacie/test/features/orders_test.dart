@@ -21,6 +21,7 @@ import 'package:app_pharmacie/features/orders/orders_event.dart';
 import 'package:app_pharmacie/features/orders/orders_page.dart';
 import 'package:app_pharmacie/features/orders/orders_state.dart';
 import 'package:app_pharmacie/features/orders/widgets/order_status_pill.dart';
+import 'package:app_pharmacie/features/orders/widgets/orders_compact_list.dart';
 import 'package:app_pharmacie/features/orders/widgets/orders_table.dart';
 import 'package:app_pharmacie/features/orders/widgets/orders_kpis.dart';
 import 'package:app_pharmacie/features/orders/widgets/pickup_order_picker_sheet.dart';
@@ -1492,6 +1493,54 @@ void main() {
       expect(find.byKey(const Key('order_detail_back')), findsOneWidget);
       expect(find.byKey(const Key('order_action_scan')), findsNothing);
       expect(find.byType(ManualCodeField), findsOneWidget);
+    });
+
+    testWidgets(
+        '#9043 — à 1280 px de fenêtre (1029 px de corps disponible, sous '
+        '`_wideDetailBreakpoint`), le volet de détail garde ses 480 px pleins : '
+        'la file bascule en cartes compactes plutôt que de laisser le '
+        'tableau (816 px mini) déborder sous le volet',
+        (tester) async {
+      final ordersBloc = MockOrdersBloc();
+      when(() => ordersBloc.state).thenReturn(
+        OrdersLoaded(orders: [order('o1', PharmacyOrderStatus.ready)]),
+      );
+
+      final detailBloc = MockOrderDetailBloc();
+      when(() => detailBloc.state).thenReturn(
+        OrderDetailLoaded(order('o1', PharmacyOrderStatus.ready)),
+      );
+      GetIt.instance.registerFactory<OrderDetailBloc>(() => detailBloc);
+      addTearDown(() => GetIt.instance.unregister<OrderDetailBloc>());
+      GetIt.instance.registerFactory<PickupScanCubit>(
+        () => PickupScanCubit(
+          confirmPickup: ConfirmPharmacyPickupUseCase(repo),
+          getOrder: GetPharmacyOrderUseCase(repo),
+        ),
+      );
+      addTearDown(() => GetIt.instance.unregister<PickupScanCubit>());
+
+      // 1029 px de corps disponible = 1280 px de fenêtre − 251 de chrome
+      // fixe ProShell (même calcul que les tests ci-dessus, #7579).
+      tester.view.physicalSize = const Size(1029, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpApp(
+        BlocProvider<OrdersBloc>.value(
+          value: ordersBloc,
+          child: const OrdersScreen(selectedOrderId: 'o1'),
+        ),
+      );
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+
+      // La file est bien présente (carte compacte, pas le tableau complet) …
+      expect(find.byKey(const Key('order_row_o1')), findsOneWidget);
+      expect(find.byType(OrdersCompactList), findsOneWidget);
+      expect(find.byType(OrdersTable), findsNothing);
+      // … et le détail reste à côté, pleinement visible.
+      expect(find.byKey(const Key('order_detail_back')), findsOneWidget);
     });
   });
 
