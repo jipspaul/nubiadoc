@@ -1,3 +1,132 @@
+## Ronde R212 — 2026-12-07 (00:00–02:10 UTC) — **54 audits d'écran sur 52 écrans distincts, 1821 contrôles inventoriés, 1006 activés et jugés** (938 OK · **67 « morts » et 1 « cassé » BRUTS, dépouillés un par un → 2 défauts RÉELS seulement, les 65 autres sont des faux positifs de harnais** · 7 désactivés, légitimité prouvée) ; **5/5 apps parcourues**, viewports 390×844 (patient, infirmière), 1280×800 (3 apps pro), plus 1440×900, 1366×768, 1024×768 et 768×1024 en passes de débordement
+
+> **Méthode.** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`), activation par
+> clic aux coordonnées du rect, restauration par rechargement de la route entre deux activations **avec
+> ré-application de l'offset de défilement** (correctif de harnais de cette ronde : sans lui, tout contrôle
+> découvert après un `wheel` était cliqué à des coordonnées périmées et comptait « mort » à tort — c'est ce
+> qui gonflait les verdicts négatifs des rondes précédentes). Contrôles destructifs (`Se déconnecter`,
+> `Supprimer mon compte`) **non activés**, notés et passés.
+>
+> **Les 68 verdicts négatifs bruts, dépouillés — 2 sont réels, 66 ne le sont pas.**
+>
+> **RÉELS (2) :**
+> 1. **MORT — patient `/profile/consents` « Exporter mes données » et « Historique de mes choix ».**
+>    Instrumentation de `window.open` posée **avant le chargement de Flutter** (`context.addInitScript`) :
+>    le clic appelle bien `window.open('mailto:dpo@nubia.fr?subject=…')`, mais le navigateur l'absorbe
+>    (aucun gestionnaire `mailto:`) → `paintChanged=false`, `newTabs=0`, 0 requête, 0 console. Le
+>    `Future<bool>` de `sendEmail` est **jeté** (`consents_page.dart:1099-1101`), donc aucune branche
+>    d'échec. Le 3ᵉ droit (« Supprimer mon compte ») n'est pas activé (règle destructive) mais partage la
+>    ligne. → **#9041**. *(Deux passes indépendantes, résultat identique.)*
+>
+> **FAUX POSITIFS, par famille (66) :**
+> 2. **Destination de navigation déjà active (18).** « Tableau de bord » sur `/`, « Agenda » sur `/agenda`,
+>    « Stock » sur `/stock`, l'onglet `Accueil` sur `/`, `Mes RDV` sur `/mes-rdv`, l'onglet `Disponibilité`
+>    sur l'accueil infirmière… Un no-op légitime.
+> 3. **Facette/onglet déjà sélectionné, ou dont le résultat est identique (9).** `Tous 288` et
+>    `Acceptés 206` sur pharmacie `/devis` : re-testés un par un, **les 5 facettes filtrent réellement**
+>    (`Brouillons` → `DEV-P-0036 [Brouillon]…`, `Envoyés` → `DEV-P-0242 [Envoyé]…`,
+>    `Refusés / expirés` → `DEV-P-0306 [Refusé]…`, `aria-checked` suit) ; « Acceptés » rend les mêmes
+>    premières lignes que « Tous » parce que les 288 devis les plus récents **sont** acceptés.
+>    `Toutes 1`/`Non lues 1`/`Urgentes 1` sur pharmacie `/messages` : l'officine n'a **qu'une**
+>    conversation, et elle est bien `unread_count:15` **et** `triage_flag:"urgent"` — les 3 compteurs sont
+>    exacts et les 3 filtres rendent la même unique ligne.
+> 4. **Effet hors page : lancement de plateforme (6).** patient `/pharmacy` « Itinéraire » →
+>    `window.open('https://www.google.com/maps/search/?api=1&query=12+quai+du+Rh%C3%B4ne…')`, **nouvel
+>    onglet ouvert** ; « Appeler » → `window.open('tel:+33478000084')`. Rien ne repeint *dans* la page.
+> 5. **Effet hors page : téléchargement (3).** secrétariat `/devis` « PDF » →
+>    `GET /v1/cabinet/patients/d1/documents/<id>/download` + événement `download` ; « Exporter (CSV) » →
+>    événement `download`, 0 requête (génération locale).
+> 6. **Effet réseau sans repeinture immédiate (4).** secrétariat `/devis` « Relancer » →
+>    `POST /v1/cabinet/quotes/<id>/remind` (200) ; « Envoyer » → `POST …/send` **puis rechargement**
+>    `GET /v1/cabinet/quotes?limit=500&offset=0|500` (celui-là repeint bien, il n'est mort que lorsqu'il
+>    est hors viewport).
+> 7. **Rect périmé ou clippé (21).** Lignes de tableau relevées à `1029x2`, `1029x5`, `1029x10`,
+>    `1029x14` — hauteur résiduelle d'une ligne à moitié sortie du viewport ; cliquées à leur vraie
+>    position elles ouvrent toutes leur volet de détail (re-testé sur secrétariat `/stock` → « Demande du
+>    06/12 · 20:25 … Relancer la pharmacie / Annuler la demande », et sur praticien `/devis` → volet devis
+>    + `GET …/attestation`).
+> 8. **Sélection peinte mais hors Semantics (3).** secrétariat `/reprise-donnees` « Rendez-vous » : le
+>    `paintChanged` est faux car rien ne bouge dans l'arbre Semantics, **mais la capture montre la
+>    sélection passée à droite** ; « Choisir un fichier » ouvre bien le **sélecteur natif**
+>    (`page.on('filechooser')` → `true`).
+> 9. **Ordre de frappe du harnais (2).** praticien `/team-messages` : le champ « Écrire à l'équipe… » et
+>    « Envoyer » jugés morts/désactivés dans la même passe. Re-testé proprement : la saisie **active**
+>    « Envoyer », et le double-clic n'émet qu'**un seul** `POST /v1/cabinet/messages`.
+> 10. **CASSÉ unique — praticien `/devis`, carte DEV-4340.** `CORS … No 'Access-Control-Allow-Origin'` +
+>    `net::ERR_FAILED` sur `GET /v1/cabinet/quotes/4038aa31-…`. **Non reproductible** : 30 `OPTIONS` + 30
+>    `GET` en rafale sur la même URL depuis la même `Origin` → **60/60 en 200 avec
+>    `access-control-allow-origin: *`** ; les 3 cartes voisines rouvrent leur volet sans erreur. Incident
+>    réseau transitoire, pas un défaut applicatif — noté, non filé.
+>
+> **Les 7 contrôles désactivés, légitimité prouvée** : patient `/profile/consents` bascules
+> « Traitement de mes données de santé » et « Soins » (prouvé côté serveur :
+> `PUT /v1/account/consents/data_processing {"granted":false}` → **409 `invalid_status`**) ; praticien
+> `/waiting-room` « Appeler suivant » (`GET /v1/cabinet/waiting-room` → `{"data":[]}`) ; secrétariat
+> `/cabinet-payouts` « Exporter (CSV) » (`payouts.isEmpty`) et « Connecter Stripe » (#6702, raison en
+> tooltip) ; secrétariat `/patients/new` « Créer le dossier » à champs vides ; secrétariat agenda
+> « Marquer arrivé » hors fenêtre de check-in.
+
+| app | écran / route | viewport | inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` (Disponibilité) | 390×844 | 13 | 9 | 8 | 1 | 0 | 2026-12-07T00:33Z |
+| infirmiere | `/` (Disponibilité) | 1280×800 | 13 | 9 | 8 | 1 | 0 | 2026-12-07T01:02Z |
+| infirmiere | `/notification-preferences` | 390×844 | 5 | 3 | 3 | 0 | 0 | 2026-12-07T00:33Z |
+| infirmiere | `/notification-preferences` | 1280×800 | 5 | 3 | 3 | 0 | 0 | 2026-12-07T01:02Z |
+| patient | `/` (Accueil) | 390×844 | 25 | 19 | 18 | 1 | 0 | 2026-12-07T00:32Z |
+| patient | `/` (Accueil) | 1280×800 | 25 | 19 | 18 | 1 | 0 | 2026-12-07T01:04Z |
+| patient | `/documents` | 1280×800 | 88 | 30 | 26 | 4 | 0 | 2026-12-07T01:06Z |
+| patient | `/financial` | 1280×800 | 40 | 27 | 27 | 0 | 0 | 2026-12-07T01:05Z |
+| patient | `/implant-passport` | 390×844 | 36 | 23 | 23 | 0 | 0 | 2026-12-07T01:18Z |
+| patient | `/mes-rdv` | 390×844 | 38 | 14 | 12 | 2 | 0 | 2026-12-07T00:47Z |
+| patient | `/messaging` | 390×844 | 16 | 14 | 13 | 1 | 0 | 2026-12-07T00:52Z |
+| patient | `/notifications` | 390×844 | 38 | 26 | 26 | 0 | 0 | 2026-12-07T00:49Z |
+| patient | `/oubliettes` | 390×844 | 12 | 11 | 11 | 0 | 0 | 2026-12-07T01:16Z |
+| patient | `/pharmacy` | 390×844 | 8 | 7 | 5 | 2 | 0 | 2026-12-07T01:19Z |
+| patient | `/profile/consents` | 390×844 | 22 | 9 | 7 | **2** | 0 | 2026-12-07T00:35Z |
+| patient | `/profile/dependents` | 390×844 | 25 | 12 | 12 | 0 | 0 | 2026-12-07T01:20Z |
+| patient | `/reviews` | 390×844 | 1 | 1 | 1 | 0 | 0 | 2026-12-07T01:17Z |
+| patient | `/treatment-plans` | 390×844 | 28 | 21 | 21 | 0 | 0 | 2026-12-07T00:50Z |
+| pharmacie | `/` (File des commandes) | 1280×800 | 123 | 37 | 37 | 0 | 0 | 2026-12-07T00:34Z |
+| pharmacie | `/devis` | 1280×800 | 118 | 27 | 20 | 7 | 0 | 2026-12-07T00:40Z |
+| pharmacie | `/messages` | 1280×800 | 14 | 11 | 7 | 4 | 0 | 2026-12-07T00:42Z |
+| pharmacie | `/stock` | 1280×800 | 59 | 29 | 26 | 3 | 0 | 2026-12-07T00:37Z |
+| praticien | `/` (Tableau de bord) | 1280×800 | 32 | 29 | 27 | 2 | 0 | 2026-12-07T00:31Z |
+| praticien | `/act-categories` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 2026-12-07T01:21Z |
+| praticien | `/agenda` | 1280×800 | 41 | 27 | 25 | 2 | 0 | 2026-12-07T00:34Z |
+| praticien | `/consent-templates` | 1280×800 | 52 | 19 | 19 | 0 | 0 | 2026-12-07T01:22Z |
+| praticien | `/consultation` (séance en cours) | 1280×800 | 46 | 6 | 6 | 0 | 0 | 2026-12-07T01:08Z |
+| praticien | `/devis` | 1280×800 | 42 | 34 | 29 | 4 | **1** | 2026-12-07T01:01Z |
+| praticien | `/lab-stats` | 1280×800 | 5 | 4 | 4 | 0 | 0 | 2026-12-07T01:22Z |
+| praticien | `/lab-work-orders` | 1280×800 | 34 | 23 | 22 | 1 | 0 | 2026-12-07T00:59Z |
+| praticien | `/mes-conges` | 1280×800 | 23 | 20 | 19 | 1 | 0 | 2026-12-07T01:21Z |
+| praticien | `/notification-preferences` | 1280×800 | 20 | 14 | 14 | 0 | 0 | 2026-12-07T01:00Z |
+| praticien | `/opportunites` | 1280×800 | 32 | 29 | 27 | 2 | 0 | 2026-12-07T01:23Z |
+| praticien | `/ordonnances` | 1280×800 | 21 | 19 | 18 | 1 | 0 | 2026-12-07T00:38Z |
+| praticien | `/patients` | 1280×800 | 98 | 77 | 76 | 1 | 0 | 2026-12-07T00:57Z |
+| praticien | `/patients/:id/treatment-plans` | 1280×800 | 20 | 4 | 4 | 0 | 0 | 2026-12-07T01:29Z |
+| praticien | `/questionnaire-templates` | 1280×800 | 5 | 3 | 3 | 0 | 0 | 2026-12-07T01:23Z |
+| praticien | `/stock-inventory` | 1280×800 | 87 | 29 | 28 | 1 | 0 | 2026-12-07T01:20Z |
+| praticien | `/tasks` | 1280×800 | 5 | 5 | 5 | 0 | 0 | 2026-12-07T01:22Z |
+| praticien | `/team-messages` | 1280×800 | 33 | 26 | 23 | 3 | 0 | 2026-12-07T01:00Z |
+| praticien | `/waiting-room` | 1280×800 | 22 | 19 | 18 | 1 | 0 | 2026-12-07T00:36Z |
+| secretariat | `/` (Tableau de bord) | 1280×800 | 42 | 35 | 34 | 1 | 0 | 2026-12-07T00:36Z |
+| secretariat | `/appointment-motifs` | 1280×800 | 24 | 21 | 21 | 0 | 0 | 2026-12-07T01:19Z |
+| secretariat | `/cabinet-brief` | 1280×800 | 7 | 6 | 6 | 0 | 0 | 2026-12-07T01:18Z |
+| secretariat | `/cabinet-payouts` | 1280×800 | 28 | 24 | 22 | 2 | 0 | 2026-12-07T00:39Z |
+| secretariat | `/conformite` | 1280×800 | 4 | 4 | 3 | 1 | 0 | 2026-12-07T01:15Z |
+| secretariat | `/correspondants` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 2026-12-07T01:00Z |
+| secretariat | `/devis` | 1280×800 | 127 | 38 | 28 | 10 | 0 | 2026-12-07T00:58Z |
+| secretariat | `/liste-attente` | 1280×800 | 23 | 21 | 20 | 1 | 0 | 2026-12-07T00:55Z |
+| secretariat | `/maintenance` | 1280×800 | 51 | 42 | 42 | 0 | 0 | 2026-12-07T01:19Z |
+| secretariat | `/patients/new` (volet) | 1280×800 | 6 | 5 | 5 | 0 | 0 | 2026-12-07T02:05Z |
+| secretariat | `/reprise-donnees` | 1280×800 | 27 | 23 | 20 | 3 | 0 | 2026-12-07T01:17Z |
+| secretariat | `/salle-attente` | 1280×800 | 32 | 21 | 21 | 0 | 0 | 2026-12-07T00:52Z |
+| secretariat | `/stock` | 1280×800 | 130 | 43 | 39 | 4 | 0 | 2026-12-07T00:41Z |
+
+**TOTAL R212** : **54 audits / 52 écrans distincts / 1821 contrôles inventoriés / 1006 activés / 938 OK / 2 morts réels (#9041) / 0 cassé réel / 7 désactivés légitimes**. Écrans jamais audités couverts cette ronde : praticien `/act-categories`, `/consent-templates`, `/questionnaire-templates`, `/lab-stats`, `/tasks`, `/mes-conges`, `/opportunites`, `/stock-inventory` ; secrétariat `/conformite`, `/reprise-donnees`, `/cabinet-brief`, `/maintenance`, `/appointment-motifs`, `/patients/new` ; patient `/oubliettes`, `/reviews`, `/implant-passport`, `/pharmacy`, `/profile/dependents` ; infirmière `/` et `/notification-preferences` **au viewport 1280×800** (jamais testés hors mobile).
+
+---
+
 ## Ronde R210 — 2026-12-06 (12:00–15:40 UTC) — **93 audits d'écran sur 84 écrans distincts, 1830 contrôles inventoriés, 808 activés et jugés** (791 OK · **2 « morts » et 15 « cassés » bruts, TOUS dépouillés en faux positifs — 0 défaut réel de contrôle** · 6 désactivés, légitimité prouvée) ; **5/5 apps parcourues** + tunnel SSR, viewports 390×844 (patient, infirmière) et 1280×800 / 1440×900 (praticien, secrétariat, pharmacie)
 
 > **Méthode (inchangée depuis R208/R209).** Inventaire issu du **rendu** (`flt-semantics[role]` + `<input>`/`<textarea>`),
