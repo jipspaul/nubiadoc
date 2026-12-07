@@ -163,6 +163,81 @@ void main() {
     expect(patch.data, containsPair('is_listed', false));
     expect(cubit.state.isListed, isFalse);
   });
+
+  test(
+      'un second transition() reçu dans les 600 ms qui suivent le premier '
+      'est ignoré, même si le premier a déjà fait avancer la visite — '
+      'repro double-tap "Je suis arrivé·e" -> "Visite terminée" (#9067)',
+      () async {
+    final api = ApiClient(AuthInterceptor(FakeTokenStorage()))
+      ..dio.httpClientAdapter = _TransitionAdapter();
+    final c = NurseCubit(api);
+    addTearDown(c.close);
+
+    await c.loadActiveVisit();
+    expect(c.state.activeVisit?.status, 'en_route');
+
+    // Deux appels à 150 ms d'écart, comme les deux clics du double-tap du
+    // repro — le premier fait passer la visite à `arrived`, le second ne
+    // doit PAS déclencher le `done` qu'affiche désormais le même bouton.
+    await c.transition('arrived');
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    await c.transition('done');
+
+    expect(c.state.activeVisit?.status, 'arrived');
+  });
+}
+
+/// Scripte `GET /nurse/visits` (visite `en_route`) puis les transitions
+/// `arrived`/`done`, pour le repro double-tap (#9067).
+class _TransitionAdapter implements HttpClientAdapter {
+  static const _visit = {
+    'id': 'v1',
+    'requested_acts': <String>[],
+    'patient_display_name': 'Mme Test',
+    'address': <String, dynamic>{},
+    'estimated_price_cents': 4500,
+    'notes': null,
+  };
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    String status;
+    if (options.path == '/nurse/visits') {
+      status = 'en_route';
+    } else if (options.path.endsWith('/arrived')) {
+      status = 'arrived';
+    } else {
+      status = 'done';
+    }
+    return ResponseBody.fromString(
+      _bodyFor(status),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  String _bodyFor(String status) {
+    final j = {..._visit, 'status': status};
+    return '{'
+        '"id":"${j['id']}",'
+        '"requested_acts":[],'
+        '"patient_display_name":"${j['patient_display_name']}",'
+        '"address":{},'
+        '"status":"${j['status']}",'
+        '"estimated_price_cents":${j['estimated_price_cents']},'
+        '"notes":null'
+        '}';
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 /// Scripte `GET /nurse/profile` avec un rayon et un référencement non
