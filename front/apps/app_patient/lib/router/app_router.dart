@@ -432,7 +432,7 @@ class AppRouter {
                       width: double.infinity,
                       child: FilledButton.icon(
                         key: const Key('book_rdv_fab'),
-                        onPressed: () => context.go(AppRouter.book),
+                        onPressed: () => context.push(AppRouter.book),
                         icon: const Icon(Icons.event_available_outlined),
                         // #6737 : libellé métier, pas l'anglicisme « Booker »
                         // — même formulation que le bouton de l'accueil
