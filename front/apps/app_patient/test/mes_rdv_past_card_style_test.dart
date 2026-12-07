@@ -72,18 +72,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-      'une carte à venir garde le fond blanc et un rail brand',
+  testWidgets('une carte à venir garde le fond blanc et un rail brand',
       (tester) async {
     await pump(tester);
 
     final card = tester.widget<NubiaCard>(find.byType(NubiaCard).first);
     expect(card.backgroundColor, isNull);
 
-    final dateRow = tester.widget<Icon>(
-      find.byIcon(Icons.calendar_today_outlined).first,
+    final dayNumber = tester.widget<Text>(
+      find.text(upcomingAppt.startsAt.toLocal().day.toString().padLeft(2, '0')),
     );
-    expect(dateRow.color, NubiaTheme.light.colorScheme.primary);
+    expect(dayNumber.style?.color, NubiaTheme.light.colorScheme.primary);
   });
 
   testWidgets(
@@ -97,9 +96,9 @@ void main() {
     final card = tester.widget<NubiaCard>(find.byType(NubiaCard).first);
     expect(card.backgroundColor, const Color(0xFFFCFCFB));
 
-    final dateRow = tester.widget<Icon>(
-      find.byIcon(Icons.calendar_today_outlined).first,
+    final dayNumber = tester.widget<Text>(
+      find.text(pastAppt.startsAt.toLocal().day.toString().padLeft(2, '0')),
     );
-    expect(dateRow.color, NubiaColors.n500);
+    expect(dayNumber.style?.color, NubiaColors.n500);
   });
 }
