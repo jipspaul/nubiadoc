@@ -1,3 +1,89 @@
+## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **43 audits d'écran, 915 contrôles inventoriés, 893 activés et jugés** (882 OK · **0 mort** · 3 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 8 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, patient audité aux DEUX viewports (390×844 et 1280×800)
+
+> **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 893 activations.**
+
+> **Les 3 « cassés » bruts, dépouillés :**
+> - `patient /financial` ×2 — le clic sur un devis SIGNÉ déclenche `GET /v1/quotes/:id/attestation → 404`.
+>   Ce 404 est le contrat documenté du handler (`api/src/quote_attestation.rs:30-33` : « aucune attestation
+>   déposée → 404 ») ; l'écran rend le devis complet et correct (450 € − 70 AMO − 120 AMC = 260 € de reste
+>   à charge, vérifié). **Faux positif de ma sonde console.**
+> - `secretariat /devis` ×1 — échec de handshake `wss://api.doc.nubia-link.com/v1/ws`. Re-test avec un
+>   token FRAIS : `WebSocket → OPEN` ; avec un token bidon : `ERROR`. Le token de la session d'audit avait
+>   expiré (900 s) après ~15 min de parcours. **Artefact de harnais, pas un défaut produit.**
+
+> **Les 8 contrôles désactivés, prouvés un par un (exigence Étape 2c) :**
+> - `patient /profile/consents` ×2 — « Traitement de mes données de santé » et « Soins » : `Switch(value: true,
+>   onChanged: null)` (`consents_page.dart:627-630`) sous le badge « Non modifiable ». **Conforme à la maquette**
+>   `Patient Consentements v2.html` (§3 « Tout n'est pas un consentement ») qui les rend exactement ainsi.
+> - `patient /profile/notifications` ×3 — badges explicites « Toujours activé » (`_LockedPrefRow`,
+>   `notification_prefs_page.dart:559`) et « Bientôt disponible » (`_PendingApiPrefRow`, `:616`). L'état est
+>   **énoncé à l'écran**, pas subi.
+> - `secretariat /salle-attente` ×1 et `praticien /waiting-room` ×1 — « Appeler suivant » grisé **file vide**
+>   (`GET /v1/cabinet/waiting-room → n=0` au même instant). **Contre-épreuve faite** : après check-in d'un
+>   patient, le bouton redevient actif et se nomme « Appeler Marc Dubois » dans les DEUX apps.
+> - `patient /profile` ×1 — idem famille préférences.
+
+
+| app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | désactivés | non activés (destructif) | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/#Disponibilité` | 390 | 11 | 10 | 10 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| infirmiere | `/#Offres` | 390 | 7 | 6 | 6 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| infirmiere | `/#Ma visite` | 390 | 7 | 6 | 6 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| infirmiere | `/notification-preferences` | 390 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/profile` | 1280 | 17 | 17 | 16 | 0 | 0 | 1 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/documents` | 1280 | 32 | 32 | 32 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/treatment-plans` | 1280 | 8 | 8 | 8 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/profile/dependents` | 1280 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/profile/referring-doctor` | 1280 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/profile/notifications` | 1280 | 13 | 13 | 10 | 0 | 0 | 3 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/book` | 1280 | 23 | 23 | 23 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/appointments` | 1280 | 23 | 23 | 23 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/home-care` | 1280 | 17 | 17 | 17 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/prescriptions` | 1280 | 15 | 15 | 15 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/` | 390 | 19 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/mes-rdv` | 390 | 17 | 17 | 17 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/notifications` | 390 | 21 | 21 | 21 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/financial` | 390 | 8 | 8 | 6 | 0 | 2 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/profile/consents` | 390 | 9 | 9 | 7 | 0 | 0 | 2 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/pharmacy/orders` | 390 | 17 | 17 | 17 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/pharmacy/quotes` | 390 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| patient | `/implant-passport` | 390 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| pharmacie | `/` | 1280 | 27 | 26 | 26 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| pharmacie | `/devis` | 1280 | 26 | 25 | 25 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| pharmacie | `/stock` | 1280 | 38 | 37 | 37 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| pharmacie | `/messages` | 1280 | 12 | 11 | 11 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| pharmacie | `/notification-preferences` | 1280 | 9 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| praticien | `/` | 1280 | 30 | 29 | 29 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| praticien | `/agenda` | 1280 | 27 | 26 | 26 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| praticien | `/waiting-room` | 1280 | 21 | 20 | 19 | 0 | 0 | 1 | 1 | 2026-12-09T21:00:00Z |
+| praticien | `/ordonnances` | 1280 | 20 | 19 | 19 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| praticien | `/patients` | 1280 | 35 | 34 | 34 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| praticien | `/consultation` | 1280 | 35 | 34 | 34 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| praticien | `/devis` | 1280 | 26 | 25 | 25 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| praticien | `/tasks` | 1280 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 2026-12-09T21:00:00Z |
+| praticien | `/stock` | 1280 | 21 | 20 | 20 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| praticien | `/lab-work-orders` | 1280 | 24 | 23 | 23 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| secretariat | `/` | 1280 | 31 | 30 | 30 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| secretariat | `/agenda` | 1280 | 96 | 95 | 95 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| secretariat | `/salle-attente` | 1280 | 23 | 22 | 21 | 0 | 0 | 1 | 1 | 2026-12-09T21:00:00Z |
+| secretariat | `/patients` | 1280 | 39 | 38 | 38 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| secretariat | `/devis` | 1280 | 41 | 40 | 39 | 0 | 1 | 0 | 1 | 2026-12-09T21:00:00Z |
+| secretariat | `/stock` | 1280 | 41 | 40 | 40 | 0 | 0 | 0 | 1 | 2026-12-09T21:00:00Z |
+| **TOTAL R216** | **43 audits d'écran** | 390 + 1280 | **915** | **893** | **882** | **0** | **0 réel** (3 bruts) | **8** | **22** | 2026-12-09T21:00:00Z |
+
+> **Cas adversariaux joués (Étape 2f)** — app patient :
+> - **Double-clic** sur « Retirer ce consentement » : **une seule** écriture émise (`PUT /v1/account/consents/marketing`),
+>   aucun doublon, aucun crash. ✅
+> - **BACK navigateur** au milieu d'un flux (`/profile/consents` → `/pharmacy/send` → retour) : état cohérent,
+>   écran complet re-rendu, compteur à jour (« 5 accordés · 1 refusé »). ✅
+> - **Coupure réseau** (`route.abort` sur `**/v1/**`) pendant un retrait de consentement : la feuille
+>   s'ouvre bien hors ligne, mais l'échec du `PUT` est **totalement silencieux** → **finding #9120 (P1)**. ❌
+> - **Saisie invalide** via l'UI (tunnel SSR, e-mail malformé + champs vides) : page d'erreur digne
+>   (« Certaines informations sont manquantes ou invalides… Revenir au formulaire »), aucun 500. ✅
+
+
+---
+
 ## Ronde R215 — 2026-12-09 (12:00–15:45 UTC) — **76 audits d'écran, 1 805 contrôles inventoriés, 1 373 activés et jugés** (1 247 OK · 83 « morts » et 43 « cassés » BRUTS — **dépouillés un par un → 0 défaut réel**) ; **5/5 apps parcourues + le tunnel SSR**, aux DEUX viewports (390×844 et 1280×800) pour patient, pharmacie et infirmière
 
 > **Le résultat de la ronde sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 373 activations.**

@@ -1,3 +1,33 @@
+## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **8 écrans comparés à LEUR maquette**, **13 mécaniques prescrites exécutées en direct**, **7 conformes · 1 divergent (mécanique)**, **0 écran sur l'ancienne charte**, 1 issue design-v2 ouverte (#9120 P1)
+
+> **Sélection.** Étape 1bis d'abord : les 4 merges `ab4f7d18..b2ceb979` touchent `consents_page.dart`,
+> `implant_passport_page.dart`, `modify_rdv_{bloc,page,state}.dart` et les deux `*_launcher_web.dart` de
+> `nubia_core` → maquettes **`Patient Consentements v2.html`** et **`Patient Passeport implantaire v2.html`**
+> en priorité absolue, puis rotation sur les écrans les plus anciens du ledger.
+
+> **Le point de cette ronde : la MÉCANIQUE, pas seulement le rendu.** 13 comportements prescrits par les
+> maquettes ont été exécutés pour de vrai (pas lus) — 12 fonctionnent, 1 est mort (le chemin d'échec du
+> retrait de consentement, #9120).
+
+| app | écran/route | maquette | verdict | divergences / mécaniques exécutées | last_check ISO |
+|---|---|---|---|---|---|
+| patient | `/implant-passport` (390) | `Patient Passeport implantaire v2.html` | conforme | Carte implant conforme (badge FDI + nom anatomique + marque·modèle + « Posé le » + « Voir la fiche complète ») ; les 3 champs optionnels absents ne s'affichent pas, comme prescrit. **Mécanique** : « Exporter en PDF » épinglé par #9101 → **cliqué, 2 requêtes émises, export déclenché** ✅. Les 7 contrôles de l'écran activés, 7 OK. | 2026-12-09T18:20:00Z |
+| patient | `/profile/consents` (390) | `Patient Consentements v2.html` | **divergent (mécanique)** | **Rendu conforme** : bascules verrouillées grises `value:true/onChanged:null` exactement comme la maquette (§3), badge « Non modifiable », compteur d'état « 6 accordés · 0 refusé » (§8), date sur chaque choix (§4), bloc responsable de traitement + DPO (§7). **Mécanique §2** : le retrait ouvre bien la feuille « CE QUI CHANGE / CE QUI NE CHANGE PAS » + « Retirer ce consentement »/« Annuler », et « Annuler » ne touche pas au serveur ✅. **MAIS** le chemin d'ÉCHEC est muet → **#9120 (P1)**. | 2026-12-09T19:10:00Z |
+| patient | `/mes-rdv` (390) | `Patient Mes RDV v2.html` | conforme | Rail de date (§1) + en-têtes de jour collants en capitales, une action primaire + menu `···` (§2), puce de tri énonçant l'ordre « Plus proche d'abord » (§4), CTA « Prendre un rendez-vous » épinglé (§6), onglets À venir/Historique. Heures en **local Paris** (§#4620) vérifiées. | 2026-12-09T19:05:00Z |
+| patient | tunnel SSR `/dentiste/lyon` (390) | `Patient Web Tunnel reservation.html` | conforme | **Mécanique « 3 jours de créneaux »** : Dr Claire Lefèvre → `Jeu. 10 / Ven. 11 / Lun. 14 déc`, **3 jours**, puces **cliquables** menant à `/reservation/confirmer?providerId=&slotId=` ✅ ; formulaire de confirmation complet (prenom/nom/naissance/telephone/email/motif/consentement) ; **saisie invalide → page d'erreur digne, 0 × 500** ✅. Facettes avec compteurs, tri, bloc SEO. | 2026-12-09T19:35:00Z |
+| secretariat | `/agenda` (1280) | `Secretariat Agenda v2.html` | conforme | **Grille SEMAINE** avec dates portées par les colonnes (§1), 3 compteurs nommés « 36 RDV · 24 à confirmer · 52 créneaux libres » (§7), puces praticien à bascule avec compteur (§3), mention de cloisonnement (§8), barre de raccourcis (§6). **5 mécaniques exécutées** : clic RDV → **volet** droit avec Confirmer/Marquer arrivé/Déplacer/Annuler/Appeler (§5) ✅ ; clic créneau libre → dialogue **pré-rempli « Ven 11 déc. – 09:00 »** (§4) ✅ ; `←`/`→` changent de semaine ✅ ; `T` = aujourd'hui ✅ ; `/` focalise la recherche ✅ ; `⌘N` ouvre « Nouveau RDV » ✅. | 2026-12-09T18:55:00Z |
+| secretariat | `/salle-attente` (1280, file NON vide) | `Secretariat Salle d'attente v2.html` | conforme | Ligne complète : rang `1`, avatar `MD`, motif + heure de RDV, praticien, attente « 0 min / arrivé à 20:39 », pastille « En attente », action « Appeler » + `···`. CTA d'en-tête « **Appeler Marc Dubois** ⌘⏎ » (nommé, pas générique), compteurs 1/0 min/0, badge de nav « Salle d'attente 1 », « Actualisé il y a 4 s », légende de couleurs + raccourcis en pied. **Cloisonnement vérifié : AUCUNE alerte clinique** sur cet écran. | 2026-12-09T19:40:00Z |
+| praticien | `/waiting-room` (1280, file NON vide) | `Praticien Salle d'attente v2.html` | conforme | Carte héros « PROCHAIN PATIENT À APPELER » avec attente, **chip d'alerte clinique « Allergie pénicilline »**, « Arrivée à 20:39 », « Dernière visite 09/12 », « Appeler » + « Ouvrir le dossier » ; panneaux « Rythme de la salle », « Mes patients dans la file », « Praticiens présents » ; mention explicite de la règle de cloisonnement. **Le contraste avec l'écran secrétariat ci-dessus prouve la règle appliquée.** | 2026-12-09T19:41:00Z |
+| pharmacie | `/` file des commandes (1280) | `Pharmacie File des commandes v2.html` | conforme | Temps d'attente en 1re colonne avec escalade rouge (§1), puces de filtre **avec compteurs** (§2 — En cours 186 / Reçues 2 / En préparation 35 / Prêtes 149 / Retirées 263 / Refusées 37 / Annulées 21, somme cohérente), une ligne = une action contextuelle au statut (§3), colonne prescripteur + cabinet (§4), « Mise à jour il y a 3 s » (§5), 4 compteurs + colonne latérale (§6), flux horaire (§7), recherche (§8), pied « 186 affichées sur 186 ». Le bloc « Lignes en rupture » absent est le manque **assumé par la maquette elle-même** (« Ce que la refonte suppose »), non rapporté. | 2026-12-09T18:50:00Z |
+
+> **Infirmière (pas de maquette v2 dédiée — évaluée contre les tokens).** Les 3 onglets (Disponibilité /
+> Offres / Ma visite) + `/notification-preferences` audités à 390 : 25 contrôles activés, 25 OK. Palette
+> `nubia_colors` respectée (vert de marque sur l'onglet actif, gris neutres), état vide « Aucune offre /
+> Les demandes de visite proches apparaîtront ici » conforme au pattern `NubiaEmptyState`. **Aucun écart
+> de token relevé.**
+
+---
+
 ## Ronde R215 — 2026-12-09 (12:00–15:45 UTC) — **12 écrans comparés à LEUR maquette, 10 mécaniques prescrites exécutées en direct**, **9 conformes · 3 divergents**, **0 écran sur l'ancienne charte**, 2 issues design-v2 ouvertes (#9101 P2, #9103 P2)
 
 > **Sélection.** Étape 1bis d'abord — les 5 merges `c0d110e8..e25826dc` touchent `dependents_page.dart`,
