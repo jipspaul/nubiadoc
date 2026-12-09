@@ -56,7 +56,14 @@ class ModifyRdvBloc extends Bloc<ModifyRdvEvent, ModifyRdvState>
       // joignable en URL directe sans passer par ce menu (#6842) — sans ce
       // garde-fou ici, on proposerait un cul-de-sac garanti.
       if (!appointment.canModify) {
-        safeEmit(ModifyRdvTooLate(appointment));
+        // #9090 : `canModify` confond trois causes derrière un seul booléen
+        // — on les redistingue ici pour que l'écran affiche le bon motif.
+        final reason = !appointment.canModifyStatus
+            ? ModifyRdvBlockReason.cancelled
+            : appointment.startsAt.isBefore(DateTime.now())
+                ? ModifyRdvBlockReason.past
+                : ModifyRdvBlockReason.within24h;
+        safeEmit(ModifyRdvTooLate(appointment, reason));
         return;
       }
       final slotsResult = await _searchSlots(

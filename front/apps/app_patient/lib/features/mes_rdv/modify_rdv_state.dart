@@ -54,16 +54,24 @@ class ModifyRdvLoaded extends ModifyRdvState {
   ];
 }
 
-/// RDV source à moins de 24 h du moment présent : toute reprogrammation est
-/// refusée par le back (préavis source, `appointments_actions.rs:161`) quel
-/// que soit le créneau de destination choisi — aucun créneau n'a de sens à
-/// proposer (#6842).
+/// #9090 : les trois causes de blocage de `Appointment.canModify` sont
+/// structurellement distinctes (statut non requested/confirmed, RDV déjà
+/// passé, préavis de 24h) et appellent chacune un message différent — les
+/// confondre fait annoncer « a lieu dans moins de 24h » à un RDV annulé il y
+/// a six ans.
+enum ModifyRdvBlockReason { past, cancelled, within24h }
+
+/// RDV source non reprogrammable : toute reprogrammation est refusée par le
+/// back (préavis source, `appointments_actions.rs:161`) quel que soit le
+/// créneau de destination choisi — aucun créneau n'a de sens à proposer
+/// (#6842).
 class ModifyRdvTooLate extends ModifyRdvState {
   final Appointment appointment;
-  const ModifyRdvTooLate(this.appointment);
+  final ModifyRdvBlockReason reason;
+  const ModifyRdvTooLate(this.appointment, this.reason);
 
   @override
-  List<Object?> get props => [appointment];
+  List<Object?> get props => [appointment, reason];
 }
 
 class ModifyRdvSuccess extends ModifyRdvState {
