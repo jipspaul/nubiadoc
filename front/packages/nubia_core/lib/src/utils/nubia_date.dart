@@ -124,6 +124,19 @@ class NubiaDate {
     return '${_weekdaysFull[dt.weekday - 1]} ${dt.day} ${_months[dt.month - 1]}';
   }
 
+  /// Formate une échéance ISO `yyyy-MM-dd` (ou [DateTime]) en date courte
+  /// française, ex. `2027-01-15` → `15/01/2027`. Retourne `null` si [input]
+  /// est absent, non parsable, ou que l'année sort de l'intervalle de format
+  /// accepté côté serveur (`validate_due_date`, 1900-9999) : une échéance
+  /// héritée aberrante (ex. `-0001-01-01`) doit être traitée comme absente,
+  /// jamais recopiée verbatim à l'écran (#9081).
+  static String? dueDateShort(Object? input) {
+    final date = _parse(input)?.toLocal();
+    if (date == null) return null;
+    if (date.year < 1900 || date.year > 9999) return null;
+    return '${_pad2(date.day)}/${_pad2(date.month)}/${date.year}';
+  }
+
   /// Nombre de mois pleins écoulés entre une date ISO et [now] (heure locale,
   /// défaut `DateTime.now()`), ex. posé le `2026-03-12`, le `2026-08-17` →
   /// `5`. [now] est surtout utile pour des tests déterministes.

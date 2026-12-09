@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nubia_core/nubia_core.dart';
 import 'package:nubia_design_system/nubia_design_system.dart';
 import 'package:nubia_domain/nubia_domain.dart';
 
@@ -38,10 +39,11 @@ class ComplianceItemRow extends StatelessWidget {
   final bool showDivider;
 
   String get _subtitle {
+    final dueDateLabel = NubiaDate.dueDateShort(item.dueDate);
     final parts = <String>[
       complianceKindLabel(item.kind),
       if (item.equipmentLabel != null) item.equipmentLabel!,
-      'Échéance ${item.dueDate}',
+      if (dueDateLabel != null) 'Échéance $dueDateLabel',
       if (item.recurrenceMonths != null)
         'Récurrent (${item.recurrenceMonths} mois)',
     ];
