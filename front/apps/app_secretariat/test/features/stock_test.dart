@@ -510,8 +510,7 @@ void main() {
 
     // #5182 — délai d'attente affiché pour les demandes `sent`.
     group('délai d\'attente d\'une demande sent (#5182)', () {
-      testWidgets(
-          'affiche « En attente » et l\'ancienneté en minutes sous 1 h',
+      testWidgets('affiche « En attente » et l\'ancienneté en minutes sous 1 h',
           (tester) async {
         final waitingMinutes = StockRequest(
           id: 'req-waiting-minutes',
@@ -529,8 +528,7 @@ void main() {
         expect(find.text('depuis 2 min'), findsOneWidget);
       });
 
-      testWidgets(
-          'affiche « En attente » et l\'ancienneté en heures sous 24 h',
+      testWidgets('affiche « En attente » et l\'ancienneté en heures sous 24 h',
           (tester) async {
         final waitingHours = StockRequest(
           id: 'req-waiting-hours',
@@ -547,8 +545,8 @@ void main() {
         expect(find.text('depuis 2 h'), findsOneWidget);
       });
 
-      testWidgets(
-          'affiche l\'ancienneté en jours à partir de 24 h', (tester) async {
+      testWidgets('affiche l\'ancienneté en jours à partir de 24 h',
+          (tester) async {
         final waitingDays = StockRequest(
           id: 'req-waiting-days',
           pharmacyId: 'pharma-1',
@@ -628,7 +626,8 @@ void main() {
         );
       });
 
-      testWidgets('cliquer Relancer sur la ligne déclenche StockResendRequested',
+      testWidgets(
+          'cliquer Relancer sur la ligne déclenche StockResendRequested',
           (tester) async {
         when(() => bloc.state).thenReturn(StockLoaded([sentRequest]));
         await tester.pumpWidget(buildPage());
@@ -638,6 +637,28 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(() => bloc.add(const StockResendRequested('req-1'))).called(1);
+      });
+
+      testWidgets(
+          'un actionResult de succès affiche un snackbar de confirmation — '
+          'sans lui, une relance réussie (#9086) n\'a aucune traduction '
+          'visible à l\'écran', (tester) async {
+        final initial = StockLoaded([sentRequest]);
+        whenListen(
+          bloc,
+          Stream.value(
+            StockLoaded(
+              [sentRequest],
+              actionResult: StockActionResult.success('Pharmacie relancée.'),
+            ),
+          ),
+          initialState: initial,
+        );
+
+        await tester.pumpWidget(buildPage());
+        await tester.pump();
+
+        expect(find.text('Pharmacie relancée.'), findsOneWidget);
       });
 
       testWidgets(
@@ -748,8 +769,7 @@ void main() {
     group('défilement horizontal de la table sous le volet (#8178)', () {
       testWidgets(
           'affiche une barre de défilement visible et garde l\'action de '
-          'la 1re ligne atteignable quand le volet est ouvert',
-          (tester) async {
+          'la 1re ligne atteignable quand le volet est ouvert', (tester) async {
         tester.view.physicalSize = const Size(1280, 800);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -763,7 +783,8 @@ void main() {
         await tester.tap(find.byKey(const Key('stock_request_req-1')));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('stock_detail_panel_req-1')), findsOneWidget);
+        expect(
+            find.byKey(const Key('stock_detail_panel_req-1')), findsOneWidget);
 
         final scrollbar = tester.widget<Scrollbar>(find.byType(Scrollbar));
         expect(scrollbar.thumbVisibility, isTrue);
