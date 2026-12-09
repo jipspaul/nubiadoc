@@ -1,12 +1,12 @@
-## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **11 écrans comparés à LEUR maquette**, **15 mécaniques prescrites exécutées en direct**, **10 conformes · 1 divergent (mécanique)**, **0 écran sur l'ancienne charte**, 1 issue design-v2 ouverte (#9120 P1)
+## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **12 écrans comparés à LEUR maquette**, **16 mécaniques prescrites exécutées en direct**, **11 conformes · 1 divergent (mécanique)**, **0 écran sur l'ancienne charte**, 1 issue design-v2 ouverte (#9120 P1)
 
 > **Sélection.** Étape 1bis d'abord : les 4 merges `ab4f7d18..b2ceb979` touchent `consents_page.dart`,
 > `implant_passport_page.dart`, `modify_rdv_{bloc,page,state}.dart` et les deux `*_launcher_web.dart` de
 > `nubia_core` → maquettes **`Patient Consentements v2.html`** et **`Patient Passeport implantaire v2.html`**
 > en priorité absolue, puis rotation sur les écrans les plus anciens du ledger.
 
-> **Le point de cette ronde : la MÉCANIQUE, pas seulement le rendu.** 13 comportements prescrits par les
-> maquettes ont été exécutés pour de vrai (pas lus) — 12 fonctionnent, 1 est mort (le chemin d'échec du
+> **Le point de cette ronde : la MÉCANIQUE, pas seulement le rendu.** 16 comportements prescrits par les
+> maquettes ont été exécutés pour de vrai (pas lus) — 15 fonctionnent, 1 est mort (le chemin d'échec du
 > retrait de consentement, #9120).
 
 | app | écran/route | maquette | verdict | divergences / mécaniques exécutées | last_check ISO |
@@ -22,6 +22,7 @@
 | patient | `/pharmacy/orders/:id` suivi (390) | `Patient Suivi de commande v2.html` | conforme | **Mécanique « la timeline avance aux transitions pharmacie » exécutée de bout en bout** : les 4 jalons se sont cochés dans l'ordre au fur et à mesure des appels pharmacie — « Commande reçue 19:51 » → « En cours de préparation 20:02 · 1 médicament » → « Prête à être retirée 20:03 · vous avez reçu une notification » → « Retirée 20:03 » ✅. Bloc « Votre ordonnance — 1 ligne » avec posologie. Horaires en **local Paris** (18:51 UTC → 19:51), carte officine avec « Ouvre demain à 09h00 · Fermé » cohérente avec les horaires seed. | 2026-12-09T20:05:00Z |
 | pharmacie | `/orders/:id` délivrance + `/orders/:id/pickup` (1280) | `Pharmacie Delivrance v2.html` | conforme | **Mécanique « les LIGNES de l'ordonnance sont visibles »** : stepper 4 étapes (Reçue/Préparation/Prête/Retirée), en-tête prescripteur + RPPS + « Prescrite le » + « Valable jusqu'au », **« Ordonnance — 2 lignes »** avec posologie, durée, puce « Substituable » et case à cocher par ligne, compteur « 0 sur 2 préparées », « Voir l'original », « Créer un devis » ✅. Écran de retrait : « Code de retrait » + « Valider le code » — **le serveur compare bien la commande affichée au token** (`expected_order_id` → `409 pickup_order_mismatch` sans écriture, prouvé en API). | 2026-12-09T20:12:00Z |
 | patient | `/` Accueil (390) | `Patient Accueil v2.html` | conforme | **§1 le prochain RDV est le héros** : carte pleine largeur `brand/700`, puce « Demain », date en clair, praticien · motif, adresse, 2 actions tactiles (Itinéraire / Préparer) ✅. **§2 « À faire » porte les MONTANTS** : « Devis à signer » (badge 273) et « Reste à charge » en rouge `danger/fg`, « Message du cabinet » avec compteur ✅. **§3 accès rapide** : grille 2×3 avec sous-titre d'état (« 577 actives », « 1085 fichiers », « 82 comptes liés ») ✅. **§4 « Mon suivi »** : barre de progression du plan de traitement + « Prochaine étape · … » ✅. **§5 Accueil est bien l'onglet 0** et l'avatar a quitté l'en-tête (recherche derrière la loupe) ✅. Typo display (Fraunces) sur « Bonjour Marc Dubois ». | 2026-12-09T21:48:00Z |
+| praticien | `/` Tableau de bord (1280) | `Praticien Tableau de bord v2.html` | conforme | **§1 « Le patient suivant devient le héros » — mécanique exécutée et PROUVÉE sous les deux conditions.** File VIDE : pas de carte héros (comportement correct, pas une régression — c'est ce que montrait ma 1re capture). File NON VIDE (patient enregistré pour l'occasion) : la carte `brand/700` apparaît avec « Patient suivant · en salle d'attente depuis 1 min », avatar MD, nom, motif, **heure + durée prévue**, puce clinique rouge **« Allergie pénicilline »**, « Plan en cours · 450,00 € », « Dernière visite 09/12 », et les deux actions **« Démarrer la consultation » / « Ouvrir le dossier »** ✅. **§4 « À traiter »** présent (Confirmations en attente, Messages non lus, avec compteurs et routes). Journée en clair avec statuts et « 5 RDV · 1 restant » (§2). Bloc « Prothèses du jour » + état vide. | 2026-12-09T21:55:00Z |
 
 > **Infirmière (pas de maquette v2 dédiée — évaluée contre les tokens).** Les 3 onglets (Disponibilité /
 > Offres / Ma visite) + `/notification-preferences` audités à 390 : 25 contrôles activés, 25 OK. Palette
