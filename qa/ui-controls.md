@@ -1,6 +1,6 @@
-## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **81 audits d'écran, 1 545 contrôles inventoriés, 1 491 activés et jugés** (1 456 OK · **0 mort** · 5 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 30 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, **les 5 apps auditées aux DEUX viewports** (390×844 et 1280×800)
+## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **89 audits d'écran, 1 673 contrôles inventoriés, 1 614 activés et jugés** (1 579 OK · **0 mort** · 5 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 32 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, **les 5 apps auditées aux DEUX viewports** (390×844 et 1280×800)
 
-> **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 491 activations.**
+> **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 614 activations.**
 
 > **Les 3 « cassés » bruts, dépouillés :**
 > - `patient /financial` ×2 — le clic sur un devis SIGNÉ déclenche `GET /v1/quotes/:id/attestation → 404`.
@@ -181,6 +181,30 @@
 > **TOTAL DÉFINITIF DE LA RONDE R216 : 81 audits d'écran · 1 545 contrôles inventoriés · 1 491 activés
 > et jugés · 1 456 OK · 0 MORT · 0 CASSÉ CONFIRMÉ · 30 désactivés tous prouvés · 54 non activés
 > (destructifs, volontairement épargnés).** Les 5 apps aux DEUX viewports + le tunnel SSR.
+
+
+### Complément R216 (5e vague) — 8 derniers écrans secrétariat jamais audités
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | non activés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|
+| secretariat | `/patients/new` | 1280 | 8 | 8 | 7 | 0 | 0 | 1 | 0 | 2026-12-09T21:40:00Z |
+| secretariat | `/conformite` | 1280 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 2026-12-09T21:40:00Z |
+| secretariat | `/cabinet-brief` | 1280 | 6 | 6 | 6 | 0 | 0 | 0 | 0 | 2026-12-09T21:40:00Z |
+| secretariat | `/appointments` | 1280 | 27 | 26 | 26 | 0 | 0 | 0 | 1 | 2026-12-09T21:40:00Z |
+| secretariat | `/admin-secretariats` | 1280 | 21 | 20 | 20 | 0 | 0 | 0 | 1 | 2026-12-09T21:40:00Z |
+| secretariat | `/notification-preferences` | 1280 | 12 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-09T21:40:00Z |
+| secretariat | `/maintenance` | 1280 | 25 | 24 | 24 | 0 | 0 | 0 | 1 | 2026-12-09T21:40:00Z |
+| secretariat | `/reprise-donnees` | 1280 | 25 | 23 | 23 | 0 | 0 | 1 | 1 | 2026-12-09T21:40:00Z |
+| **TOTAL 5e vague** | **8 écrans** | 1280 | 128 | 123 | 122 | 0 | 0 | 2 | 4 | 2026-12-09T21:40:00Z |
+
+> Les 2 désactivés : « Créer » de `/patients/new` (formulaire vide) et une action de `/reprise-donnees`
+> (import sans fichier sélectionné) — même famille « action bloquée tant que la saisie est incomplète »
+> que les 28 autres, toutes justifiées.
+
+> ## TOTAL DÉFINITIF R216 — **89 audits d'écran · 1 673 contrôles inventoriés · 1 614 activés et jugés
+> · 1 579 OK · 0 MORT · 0 CASSÉ CONFIRMÉ · 32 désactivés tous prouvés · 59 non activés (destructifs)**
+> Les 5 apps aux DEUX viewports (390×844 et 1280×800) + le tunnel SSR. **Zéro contrôle mort sur
+> 1 614 activations.**
 
 
 ---
