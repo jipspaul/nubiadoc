@@ -51,8 +51,9 @@ class DependentsPage extends StatelessWidget {
 }
 
 /// Ouvre le formulaire d'ajout d'un proche — partagé par [_AddDependentRow]
-/// (rangée dans le flux) et le bouton de l'état vide, désormais que l'action
-/// n'est plus un `FloatingActionButton` posé au-dessus du corps (#6652).
+/// (pied épinglé hors de la zone défilable, #9083) et le bouton de l'état
+/// vide, désormais que l'action n'est plus un `FloatingActionButton` posé
+/// au-dessus du corps (#6652).
 Future<void> _openAddDependentSheet(BuildContext context) async {
   final cubit = context.read<DependentsCubit>();
   await showModalBottomSheet<void>(
@@ -126,62 +127,79 @@ class _DependentsBody extends StatelessWidget {
               ),
             );
           }
-          return ListView(
+          return Column(
             children: [
-              if (state.account != null)
-                _SelfAccountCard(account: state.account!),
-              if (state.dependents.isNotEmpty) ...[
-                const _SectionHeader('COMPTES QUE VOUS GÉREZ'),
-                Column(
-                  key: const Key('dependents_list'),
+              Expanded(
+                child: ListView(
                   children: [
-                    for (final dependent in state.dependents) ...[
-                      _DependentTile(
-                        dependent: dependent,
-                        disabled: state.mutating,
-                        nextAppointmentAt:
-                            state.nextAppointmentByDependentId[dependent.id],
-                      ),
-                      const Divider(height: 1),
+                    if (state.account != null)
+                      _SelfAccountCard(account: state.account!),
+                    if (state.dependents.isNotEmpty) ...[
+                      const _SectionHeader('COMPTES QUE VOUS GÉREZ'),
+                      // #9083 : les tuiles sont des enfants directs de la
+                      // `ListView` (plus de `Column` intermédiaire) pour que
+                      // la virtualisation s'applique — même motif que
+                      // `send_prescription_page.dart` (#9066).
+                      for (final dependent in state.dependents) ...[
+                        _DependentTile(
+                          dependent: dependent,
+                          disabled: state.mutating,
+                          nextAppointmentAt: state
+                              .nextAppointmentByDependentId[dependent.id],
+                        ),
+                        const Divider(height: 1),
+                      ],
+                      if (state.dependents.any((d) =>
+                          d.relationship == DependentRelationship.enfant))
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+                          child: _MajorityNotice(),
+                        ),
+                    ],
+                    if (state.receivedAccessRequests.isNotEmpty) ...[
+                      const _SectionHeader('DEMANDES REÇUES'),
+                      for (final request in state.receivedAccessRequests)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: _ReceivedRequestTile(
+                            request: request,
+                            disabled: state.mutating,
+                          ),
+                        ),
+                    ],
+                    if (state.sentAccessRequests.isNotEmpty) ...[
+                      const _SectionHeader('DEMANDES ENVOYÉES'),
+                      for (final request in state.sentAccessRequests)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: _SentRequestTile(
+                            request: request,
+                            disabled: state.mutating,
+                          ),
+                        ),
+                      if (state.hasPendingAccessRequest)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: _ExpiryNotice(),
+                        ),
                     ],
                   ],
                 ),
-                const _AddDependentRow(key: Key('add_dependent_fab')),
-                if (state.dependents
-                    .any((d) => d.relationship == DependentRelationship.enfant))
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    child: _MajorityNotice(),
-                  ),
-              ] else
-                const _AddDependentRow(key: Key('add_dependent_fab')),
-              if (state.receivedAccessRequests.isNotEmpty) ...[
-                const _SectionHeader('DEMANDES REÇUES'),
-                for (final request in state.receivedAccessRequests)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: _ReceivedRequestTile(
-                      request: request,
-                      disabled: state.mutating,
-                    ),
-                  ),
-              ],
-              if (state.sentAccessRequests.isNotEmpty) ...[
-                const _SectionHeader('DEMANDES ENVOYÉES'),
-                for (final request in state.sentAccessRequests)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: _SentRequestTile(
-                      request: request,
-                      disabled: state.mutating,
-                    ),
-                  ),
-                if (state.hasPendingAccessRequest)
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: _ExpiryNotice(),
-                  ),
-              ],
+              ),
+              // #9083 : la seule affordance d'ajout était posée APRÈS la
+              // colonne de tous les comptes gérés — à 81 proches, ~13 500 px
+              // de défilement avant qu'elle n'existe dans l'arbre. Épinglée
+              // hors de la zone défilable (même motif que le pied « Ajouter
+              // un document » de `DocumentsPage`, #8806, et le CTA de
+              // `send_prescription_page.dart`, #9066), elle reste
+              // atteignable quel que soit le nombre de proches gérés.
+              SafeArea(
+                top: false,
+                child: const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: _AddDependentRow(key: Key('add_dependent_fab')),
+                ),
+              ),
             ],
           );
         }
@@ -346,10 +364,13 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// Rangée « Ajouter un proche », dans le flux de la liste (maquette
-/// design-v2, `Patient Documents et Proches v2.html`, écran 2, classe
-/// `.addb`) — remplace l'ancien `FloatingActionButton` qui recouvrait la
-/// mention légale de majorité en bas de liste (#6652).
+/// Rangée « Ajouter un proche » (maquette design-v2, `Patient Documents et
+/// Proches v2.html`, écran 2, classe `.addb`) — remplace l'ancien
+/// `FloatingActionButton` qui recouvrait la mention légale de majorité en
+/// bas de liste (#6652). Épinglée en pied d'écran, hors de la zone
+/// défilable (#9083) : posée dans le flux de la `ListView`, elle n'était
+/// atteignable qu'après ~16 écrans de défilement sur une liste de 81
+/// proches.
 class _AddDependentRow extends StatelessWidget {
   const _AddDependentRow({super.key});
 

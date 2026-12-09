@@ -1214,4 +1214,34 @@ void main() {
         find.byKey(const Key('revoke_access_request_ar-11')), findsOneWidget);
     expect(find.byKey(const Key('respond_access_request_ar-11')), findsNothing);
   });
+
+  testWidgets(
+      '« Ajouter un proche » reste atteignable sans défiler quel que soit '
+      'le nombre de proches gérés (#9083)', (tester) async {
+    final manyDependents = List.generate(
+      81,
+      (i) => Dependent(
+        id: 'dep-many-$i',
+        firstName: 'Prénom$i',
+        lastName: 'Nom$i',
+        relationship: DependentRelationship.autre,
+      ),
+    );
+    whenListen(
+      cubit,
+      const Stream<DependentsState>.empty(),
+      initialState: DependentsLoaded(manyDependents),
+    );
+
+    await _pump(tester, cubit);
+
+    // Pas de défilement ici : l'affordance doit déjà être dans l'arbre de
+    // rendu, épinglée hors de la liste, dès l'ouverture de l'écran.
+    expect(find.byKey(const Key('add_dependent_fab')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('add_dependent_fab')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('dependent_first_name')), findsOneWidget);
+  });
 }
