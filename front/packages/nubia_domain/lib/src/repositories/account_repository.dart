@@ -35,6 +35,19 @@ abstract class AccountRepository {
     required DependentRelationship relationship,
   });
 
+  /// PATCH /v1/account/dependents/{id} — modifie partiellement un proche
+  /// déjà rattaché (prénom/nom/date de naissance/lien, champs absents non
+  /// modifiés). `ValidationFailure` (422 `adult_requires_consent`) si l'état
+  /// résultant ferait passer le lien à un proche adulte — passer alors par
+  /// [sendAccessRequest] (#9084).
+  Future<Either<Failure, Dependent>> updateDependent(
+    String id, {
+    String? firstName,
+    String? lastName,
+    DateTime? birthDate,
+    DependentRelationship? relationship,
+  });
+
   Future<Either<Failure, void>> deleteDependent(String id);
 
   /// GET /v1/account/access-requests — demandes d'accès (invitations proche

@@ -65,6 +65,25 @@ Future<void> _openAddDependentSheet(BuildContext context) async {
   );
 }
 
+/// Ouvre le formulaire de modification d'un proche déjà rattaché — menu
+/// « Modifier » de [_DependentTile] (#9084) : seul le menu offrait jusqu'ici
+/// la suppression, alors que `PATCH /v1/account/dependents/:id` existe et
+/// fonctionne côté serveur.
+Future<void> _openEditDependentSheet(
+  BuildContext context,
+  Dependent dependent,
+) async {
+  final cubit = context.read<DependentsCubit>();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: _EditDependentSheet(dependent: dependent),
+    ),
+  );
+}
+
 String _dependentsSubtitle(int managedCount, int pendingCount) {
   final managedLabel = '$managedCount ${pluralize(managedCount, 'compte géré', 'comptes gérés')}';
   final pendingLabel =
@@ -472,7 +491,7 @@ String _formatNextAppointment(DateTime at) {
   return '${_weekdays[dt.weekday - 1]} ${dt.day} ${_months[dt.month - 1]}, $h:$m';
 }
 
-enum _DependentMenuAction { delete }
+enum _DependentMenuAction { edit, delete }
 
 class _DependentTile extends StatelessWidget {
   const _DependentTile({
@@ -576,11 +595,18 @@ class _DependentTile extends StatelessWidget {
                 enabled: !disabled,
                 onSelected: (action) {
                   switch (action) {
+                    case _DependentMenuAction.edit:
+                      _openEditDependentSheet(context, dependent);
                     case _DependentMenuAction.delete:
                       _confirmDelete(context);
                   }
                 },
                 itemBuilder: (context) => [
+                  PopupMenuItem(
+                    key: Key('edit_dependent_${dependent.id}'),
+                    value: _DependentMenuAction.edit,
+                    child: const Text('Modifier'),
+                  ),
                   PopupMenuItem(
                     key: Key('delete_dependent_${dependent.id}'),
                     value: _DependentMenuAction.delete,
@@ -1351,6 +1377,130 @@ class _AddDependentSheetState extends State<_AddDependentSheet> {
                 firstName: _firstName.text.trim(),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Formulaire de modification d'un proche déjà rattaché — prénom, nom, date
+/// de naissance et lien, pré-remplis depuis [dependent] (#9084). Un lien
+/// résultant vers un adulte (ou un proche déjà majeur) est refusé par l'API
+/// (`422 adult_requires_consent`, cf. `AccountRepositoryImpl.updateDependent`)
+/// : la demande repasse alors par [DependentsCubit.sendAccessRequest].
+class _EditDependentSheet extends StatefulWidget {
+  const _EditDependentSheet({required this.dependent});
+
+  final Dependent dependent;
+
+  @override
+  State<_EditDependentSheet> createState() => _EditDependentSheetState();
+}
+
+class _EditDependentSheetState extends State<_EditDependentSheet> {
+  late final TextEditingController _firstName;
+  late final TextEditingController _lastName;
+  late DependentRelationship _relationship;
+  DateTime? _dateOfBirth;
+
+  @override
+  void initState() {
+    super.initState();
+    _firstName = TextEditingController(text: widget.dependent.firstName);
+    _lastName = TextEditingController(text: widget.dependent.lastName);
+    _relationship = widget.dependent.relationship;
+    _dateOfBirth = widget.dependent.dateOfBirth;
+  }
+
+  bool get _valid =>
+      _firstName.text.trim().isNotEmpty && _lastName.text.trim().isNotEmpty;
+
+  String _formatDate(DateTime date) => '${date.day.toString().padLeft(2, '0')}/'
+      '${date.month.toString().padLeft(2, '0')}/'
+      '${date.year}';
+
+  Future<void> _pickDateOfBirth(BuildContext context) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dateOfBirth ?? DateTime(DateTime.now().year - 10),
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+      locale: const Locale('fr'),
+    );
+    if (picked != null) {
+      setState(() => _dateOfBirth = picked);
+    }
+  }
+
+  @override
+  void dispose() {
+    _firstName.dispose();
+    _lastName.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: 24,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Modifier ce proche', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 16),
+            NubiaTextField(
+              key: const Key('edit_dependent_first_name'),
+              controller: _firstName,
+              label: 'Prénom',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            NubiaTextField(
+              key: const Key('edit_dependent_last_name'),
+              controller: _lastName,
+              label: 'Nom',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            SegmentedControl(
+              key: const Key('edit_dependent_relationship'),
+              segments: const ['Enfant', 'Conjoint', 'Autre'],
+              selectedIndex: _relationship.index,
+              onChanged: (i) => setState(
+                  () => _relationship = DependentRelationship.values[i]),
+            ),
+            const SizedBox(height: 12),
+            _DependentDobField(
+              key: const Key('edit_dependent_date_of_birth'),
+              value: _dateOfBirth != null ? _formatDate(_dateOfBirth!) : null,
+              onTap: () => _pickDateOfBirth(context),
+            ),
+            const SizedBox(height: 24),
+            NubiaButton(
+              key: const Key('save_edit_dependent_button'),
+              label: 'Enregistrer',
+              onPressed: !_valid
+                  ? null
+                  : () {
+                      context.read<DependentsCubit>().update(
+                            id: widget.dependent.id,
+                            firstName: _firstName.text.trim(),
+                            lastName: _lastName.text.trim(),
+                            birthDate: _dateOfBirth,
+                            relationship: _relationship,
+                          );
+                      Navigator.pop(context);
+                    },
+            ),
           ],
         ),
       ),

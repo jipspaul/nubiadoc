@@ -18,6 +18,8 @@ class _MockGetUpcomingAppointments extends Mock
 
 class _MockAdd extends Mock implements AddDependentUseCase {}
 
+class _MockUpdate extends Mock implements UpdateDependentUseCase {}
+
 class _MockDelete extends Mock implements DeleteDependentUseCase {}
 
 class _MockResendAccessRequest extends Mock
@@ -121,6 +123,7 @@ void main() {
     late _MockListAccessRequests listAccessRequests;
     late _MockGetUpcomingAppointments getUpcomingAppointments;
     late _MockAdd add;
+    late _MockUpdate update;
     late _MockDelete del;
     late _MockResendAccessRequest resendAccessRequest;
     late _MockCancelAccessRequest cancelAccessRequest;
@@ -133,6 +136,7 @@ void main() {
       listAccessRequests = _MockListAccessRequests();
       getUpcomingAppointments = _MockGetUpcomingAppointments();
       add = _MockAdd();
+      update = _MockUpdate();
       del = _MockDelete();
       resendAccessRequest = _MockResendAccessRequest();
       cancelAccessRequest = _MockCancelAccessRequest();
@@ -160,6 +164,7 @@ void main() {
           getUpcomingAppointments: getUpcomingAppointments,
           getAccount: getAccount,
           add: add,
+          update: update,
           remove: del,
           sendAccessRequest: sendAccessRequest,
           resendAccessRequest: resendAccessRequest,
@@ -186,6 +191,7 @@ void main() {
           getUpcomingAppointments: getUpcomingAppointments,
           getAccount: getAccount,
           add: add,
+          update: update,
           remove: del,
           sendAccessRequest: sendAccessRequest,
           resendAccessRequest: resendAccessRequest,
@@ -219,6 +225,7 @@ void main() {
           getUpcomingAppointments: getUpcomingAppointments,
           getAccount: getAccount,
           add: add,
+          update: update,
           remove: del,
           sendAccessRequest: sendAccessRequest,
           resendAccessRequest: resendAccessRequest,
@@ -261,6 +268,7 @@ void main() {
           getUpcomingAppointments: getUpcomingAppointments,
           getAccount: getAccount,
           add: add,
+          update: update,
           remove: del,
           sendAccessRequest: sendAccessRequest,
           resendAccessRequest: resendAccessRequest,
@@ -305,6 +313,7 @@ void main() {
           getUpcomingAppointments: getUpcomingAppointments,
           getAccount: getAccount,
           add: add,
+          update: update,
           remove: del,
           sendAccessRequest: sendAccessRequest,
           resendAccessRequest: resendAccessRequest,
@@ -357,6 +366,7 @@ void main() {
           getUpcomingAppointments: getUpcomingAppointments,
           getAccount: getAccount,
           add: add,
+          update: update,
           remove: del,
           sendAccessRequest: sendAccessRequest,
           resendAccessRequest: resendAccessRequest,
@@ -384,6 +394,7 @@ void main() {
           getUpcomingAppointments: getUpcomingAppointments,
           getAccount: getAccount,
           add: add,
+          update: update,
           remove: del,
           sendAccessRequest: sendAccessRequest,
           resendAccessRequest: resendAccessRequest,
@@ -411,6 +422,7 @@ void main() {
           getUpcomingAppointments: getUpcomingAppointments,
           getAccount: getAccount,
           add: add,
+          update: update,
           remove: del,
           sendAccessRequest: sendAccessRequest,
           resendAccessRequest: resendAccessRequest,

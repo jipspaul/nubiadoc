@@ -93,6 +93,7 @@ class DependentsCubit extends Cubit<DependentsState>
     required GetUpcomingAppointmentsUseCase getUpcomingAppointments,
     required GetAccountUseCase getAccount,
     required AddDependentUseCase add,
+    required UpdateDependentUseCase update,
     required DeleteDependentUseCase remove,
     required SendAccessRequestUseCase sendAccessRequest,
     required ResendAccessRequestUseCase resendAccessRequest,
@@ -103,6 +104,7 @@ class DependentsCubit extends Cubit<DependentsState>
         _getUpcomingAppointments = getUpcomingAppointments,
         _getAccount = getAccount,
         _add = add,
+        _update = update,
         _remove = remove,
         _sendAccessRequest = sendAccessRequest,
         _resendAccessRequest = resendAccessRequest,
@@ -115,6 +117,7 @@ class DependentsCubit extends Cubit<DependentsState>
   final GetUpcomingAppointmentsUseCase _getUpcomingAppointments;
   final GetAccountUseCase _getAccount;
   final AddDependentUseCase _add;
+  final UpdateDependentUseCase _update;
   final DeleteDependentUseCase _remove;
   final SendAccessRequestUseCase _sendAccessRequest;
   final ResendAccessRequestUseCase _resendAccessRequest;
@@ -218,6 +221,25 @@ class DependentsCubit extends Cubit<DependentsState>
       channel: AccessRequestChannel.email,
       scope: scope,
       email: email,
+    ));
+  }
+
+  /// Corrige les informations d'un proche déjà rattaché (#9084) — distinct
+  /// de [add] : `id` existant, aucun changement de rattachement.
+  Future<void> update({
+    required String id,
+    required String firstName,
+    required String lastName,
+    DateTime? birthDate,
+    required DependentRelationship relationship,
+  }) async {
+    _emitMutating();
+    await _reloadAfter(_update(
+      id: id,
+      firstName: firstName,
+      lastName: lastName,
+      birthDate: birthDate,
+      relationship: relationship,
     ));
   }
 
