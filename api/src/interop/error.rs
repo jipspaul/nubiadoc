@@ -4,7 +4,7 @@
 //! partenaires attendent la forme standard `invalid_client`/`invalid_scope`/...
 
 use axum::{
-    http::StatusCode,
+    http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
@@ -33,7 +33,7 @@ pub enum InteropError {
 impl IntoResponse for InteropError {
     fn into_response(self) -> Response {
         // Forme RFC 6749 §5.2 / §7.2 : {"error": "...", "error_description": "..."}.
-        let (status, error, description): (StatusCode, &str, Option<&str>) = match self {
+        let (status, error, description): (StatusCode, &str, Option<&str>) = match &self {
             InteropError::InvalidClient => (
                 StatusCode::UNAUTHORIZED,
                 "invalid_client",
@@ -64,7 +64,21 @@ impl IntoResponse for InteropError {
             body["error_description"] = json!(desc);
         }
 
-        (status, Json(body)).into_response()
+        let mut response = (status, Json(body)).into_response();
+
+        // RFC 6750 §3 : le challenge Bearer sur une ressource protégée (ici,
+        // le rejet de l'extracteur `InteropClaims`) DOIT porter un en-tête
+        // `WWW-Authenticate` — contrairement à `InvalidClient`, qui est un
+        // 401 du *token endpoint* (RFC 6749 §5.2), hors du périmètre de
+        // RFC 6750.
+        if matches!(self, InteropError::Unauthorized) {
+            response.headers_mut().insert(
+                header::WWW_AUTHENTICATE,
+                HeaderValue::from_static(r#"Bearer realm="interop", error="invalid_token""#),
+            );
+        }
+
+        response
     }
 }
 
@@ -135,6 +149,31 @@ impl IntoResponse for FhirError {
         });
 
         (status, Json(body)).into_response()
+    }
+}
+
+#[cfg(test)]
+mod interop_error_tests {
+    use super::*;
+
+    #[test]
+    fn unauthorized_carries_www_authenticate_challenge() {
+        let response = InteropError::Unauthorized.into_response();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::WWW_AUTHENTICATE)
+                .and_then(|v| v.to_str().ok()),
+            Some(r#"Bearer realm="interop", error="invalid_token""#)
+        );
+    }
+
+    #[test]
+    fn invalid_client_has_no_www_authenticate_challenge() {
+        let response = InteropError::InvalidClient.into_response();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(response.headers().get(header::WWW_AUTHENTICATE).is_none());
     }
 }
 

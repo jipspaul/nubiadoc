@@ -491,6 +491,11 @@ async fn get_location_without_bearer_token_returns_401_rfc6749_shape() {
         .await
         .unwrap();
     let status = resp.status();
+    let www_authenticate = resp
+        .headers()
+        .get(axum::http::header::WWW_AUTHENTICATE)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
     let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
         .await
         .unwrap();
@@ -500,6 +505,11 @@ async fn get_location_without_bearer_token_returns_401_rfc6749_shape() {
     // OperationOutcome — distinct des erreurs de résolution de ressource.
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["error"], "invalid_token");
+    // RFC 6750 §3 : challenge Bearer obligatoire sur un 401 de ressource protégée.
+    assert_eq!(
+        www_authenticate,
+        Some(r#"Bearer realm="interop", error="invalid_token""#.to_string())
+    );
 
     cleanup(&owner, &fixture).await;
 }
