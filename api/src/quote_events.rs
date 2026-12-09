@@ -71,9 +71,10 @@ pub struct QuoteEventsResponse {
 /// `app.patient_account_id` (policy `quote_event_patient_read`, migration
 /// 0287) : ne renvoie que les événements d'un devis non-`draft` appartenant
 /// au patient (mêmes conditions que `quote_patient_read`, migration 0134) —
-/// devis `draft`, hors patient ou inexistant → liste vide, jamais `404` (la
-/// RLS ne permet pas de distinguer les trois cas sans fuite d'information,
-/// même choix que `quote_attachments::list_patient_quote_attachments`).
+/// devis `draft`, hors patient ou inexistant → `404` (même doctrine
+/// anti-énumération que `billing::get_quote`) : une sous-collection ne doit
+/// pas être plus permissive que sa ressource parente. Devis visible mais
+/// sans événement → liste vide (`200`).
 /// N'expose ni `actor_id` ni `meta` (identifiants internes/PII potentielle) —
 /// seuls `kind`/`at`/`actor_kind` sont utiles à l'affichage. Tri `at ASC`.
 pub async fn list_patient_quote_events(
@@ -88,6 +89,16 @@ pub async fn list_patient_quote_events(
         .execute(&mut *tx)
         .await
         .map_err(|_| AppError::Internal)?;
+
+    // Même filtre que quote_patient_read (0134), via RLS : devis inexistant,
+    // `draft` ou hors patient → aucune ligne → 404 (pas de fuite, la RLS a
+    // déjà fait le tri avant que le statut HTTP ne soit décidé).
+    sqlx::query("SELECT 1 FROM quote WHERE id = $1 AND deleted_at IS NULL")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| AppError::Internal)?
+        .ok_or(AppError::NotFound)?;
 
     let rows = sqlx::query(
         "SELECT kind, at, actor_kind FROM quote_event WHERE quote_id = $1 ORDER BY at ASC",

@@ -448,7 +448,8 @@ async fn patient_sees_attachments_of_sent_quote() {
     cleanup(&db, &f).await;
 }
 
-// Test 6 : un devis brouillon reste invisible du patient — liste vide, pas d'erreur.
+// Test 6 : un devis brouillon reste invisible du patient — 404, même doctrine
+// anti-énumération que `GET /v1/quotes/:id` (#9106).
 #[tokio::test]
 async fn patient_does_not_see_attachments_of_draft_quote() {
     if !db_available() {
@@ -468,7 +469,7 @@ async fn patient_does_not_see_attachments_of_draft_quote() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
 
-    let (status, list) = call(
+    let (status, _) = call(
         state_with(app_pool().await),
         "GET",
         format!("/v1/quotes/{}/attachments", f.quote_id),
@@ -476,8 +477,7 @@ async fn patient_does_not_see_attachments_of_draft_quote() {
         None,
     )
     .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(list["data"].as_array().unwrap().len(), 0);
+    assert_eq!(status, StatusCode::NOT_FOUND);
 
     cleanup(&db, &f).await;
 }

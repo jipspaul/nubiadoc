@@ -327,7 +327,8 @@ async fn draft_quote_events_are_hidden_from_patient() {
     // Un événement existe bel et bien (insert direct, hors hooks applicatifs)
     // sur ce devis resté `draft` — la policy `quote_event_patient_read`
     // (même condition que `quote_patient_read`, migration 0134) doit
-    // néanmoins le masquer : liste vide, jamais 404.
+    // néanmoins le masquer : 404, même doctrine anti-énumération que
+    // `GET /v1/quotes/:id` (#9106).
     {
         let mut tx = owner_db.begin().await.unwrap();
         sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
@@ -347,8 +348,18 @@ async fn draft_quote_events_are_hidden_from_patient() {
         tx.commit().await.unwrap();
     }
 
-    let events = get_events(state_with(app_pool().await), f.quote_id, &patient_token).await;
-    assert!(events.is_empty());
+    let response = app(state_with(app_pool().await))
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri(format!("/v1/quotes/{}/events", f.quote_id))
+                .header("Authorization", format!("Bearer {patient_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
     cleanup_fixtures(&owner_db, &f).await;
 }
