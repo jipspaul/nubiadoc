@@ -1,28 +1,33 @@
 // ignore: deprecated_member_use
 import 'dart:html' as html;
 
-import 'escape_key_bridge.dart';
+import 'palette_key_bridge.dart';
 
-EscapeKeyBridge createEscapeKeyBridge(void Function() onEscape) =>
-    _WebEscapeKeyBridge(onEscape);
+PaletteKeyBridge createPaletteKeyBridge(void Function(String key) onKey) =>
+    _WebPaletteKeyBridge(onKey);
+
+const _bridgedKeys = {'Escape', 'ArrowUp', 'ArrowDown', 'Enter'};
 
 /// Écoute `keydown` sur `document` en phase de CAPTURE (donc avant que
 /// l'`<input>` réel de Semantics, qui est plus profond dans l'arbre DOM, ne
 /// la reçoive et la consomme) — `stopPropagation` empêche ensuite tout
 /// traitement ultérieur (y compris le canal clavier du moteur Flutter), ce
-/// qui rend ce pont la seule source de vérité pour Échap sur web (#8512).
-class _WebEscapeKeyBridge implements EscapeKeyBridge {
-  _WebEscapeKeyBridge(this._onEscape) {
+/// qui rend ce pont la seule source de vérité pour Échap/↑/↓/Entrée sur web
+/// avec Semantics actif (#8512, élargi en #9118).
+class _WebPaletteKeyBridge implements PaletteKeyBridge {
+  _WebPaletteKeyBridge(this._onKey) {
     html.document.addEventListener('keydown', _onKeyDown, true);
   }
 
-  final void Function() _onEscape;
+  final void Function(String key) _onKey;
 
   void _onKeyDown(html.Event event) {
-    if (event is! html.KeyboardEvent || event.key != 'Escape') return;
+    if (event is! html.KeyboardEvent || !_bridgedKeys.contains(event.key)) {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
-    _onEscape();
+    _onKey(event.key!);
   }
 
   @override

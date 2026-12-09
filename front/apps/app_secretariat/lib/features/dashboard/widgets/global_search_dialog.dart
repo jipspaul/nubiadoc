@@ -8,7 +8,7 @@ import 'package:nubia_app_shell/nubia_app_shell.dart' show ProNavDestination;
 import 'package:nubia_design_system/nubia_design_system.dart';
 import 'package:nubia_domain/nubia_domain.dart';
 
-import 'escape_key_bridge.dart';
+import 'palette_key_bridge.dart';
 
 /// Ouvre la recherche globale (#5143/#5389/#5580) — point d'entrée unique
 /// pour destinations de nav, patient et devis. Le dispatch interroge les 17
@@ -101,7 +101,7 @@ class _GlobalSearchBodyState extends State<_GlobalSearchBody> {
   int _highlightedIndex = 0;
   Timer? _debounce;
   late final FocusNode _focusNode;
-  late final EscapeKeyBridge _escapeKeyBridge;
+  late final PaletteKeyBridge _paletteKeyBridge;
   // Verrou à usage unique (#8514) : entre le pop et la fin effective de la
   // transition de sortie de la `DialogRoute` (~150ms), `dispose()` n'a pas
   // encore tourné et `mounted` vaut toujours `true` — un 2e Échap dans cette
@@ -118,21 +118,34 @@ class _GlobalSearchBodyState extends State<_GlobalSearchBody> {
     // stock_page.dart) : la demande doit être synchrone, dès `initState`,
     // pour que ↑/↓/⏎ fonctionnent dès l'ouverture sans clic préalable.
     _focusNode.requestFocus();
-    // Filet web (#8512) : voir [EscapeKeyBridge] — couvre le cas où
-    // l'arbre Semantics actif empêche Échap de remonter jusqu'à [_handleKey].
-    _escapeKeyBridge = createEscapeKeyBridge(_closeOnEscape);
+    // Filet web (#8512, élargi en #9118) : voir [PaletteKeyBridge] — couvre
+    // le cas où l'arbre Semantics actif empêche Échap/↑/↓/Entrée de remonter
+    // jusqu'à [_handleKey].
+    _paletteKeyBridge = createPaletteKeyBridge(_handleBridgedKey);
   }
 
   @override
   void dispose() {
-    _escapeKeyBridge.dispose();
+    _paletteKeyBridge.dispose();
     _debounce?.cancel();
     _focusNode.dispose();
     super.dispose();
   }
 
-  void _closeOnEscape() {
-    _popOnce();
+  /// Route les touches interceptées par [PaletteKeyBridge] (web, Semantics
+  /// actif) vers la même logique que [_handleKey] — jusqu'ici seule Échap
+  /// était pontée (#8512), laissant ↑/↓/Entrée inertes dans ce mode (#9118).
+  void _handleBridgedKey(String key) {
+    switch (key) {
+      case 'Escape':
+        _popOnce();
+      case 'ArrowDown':
+        _moveHighlight(1);
+      case 'ArrowUp':
+        _moveHighlight(-1);
+      case 'Enter':
+        _activateHighlighted();
+    }
   }
 
   /// Dépile la route une seule fois pour cette instance (#8514) — toute
@@ -168,8 +181,9 @@ class _GlobalSearchBodyState extends State<_GlobalSearchBody> {
   ///
   /// La branche Échap ci-dessous reste nécessaire hors web (aucune couche
   /// DOM) et sur web sans Semantics (déjà fiable) : sur web AVEC Semantics
-  /// actif, c'est [EscapeKeyBridge]/[_closeOnEscape] qui s'en charge, car
-  /// l'évènement ne remonte alors jamais jusqu'ici (#8512).
+  /// actif, c'est [PaletteKeyBridge]/[_handleBridgedKey] qui s'en charge,
+  /// pour Échap comme pour ↑/↓/Entrée, car l'évènement ne remonte alors
+  /// jamais jusqu'ici (#8512/#9118).
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
@@ -178,15 +192,11 @@ class _GlobalSearchBodyState extends State<_GlobalSearchBody> {
       _popOnce();
       return KeyEventResult.handled;
     }
-    final total = _destinationMatches.length + _results.length;
-    if (total == 0) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      setState(() => _highlightedIndex = (_highlightedIndex + 1) % total);
-      return KeyEventResult.handled;
+      return _moveHighlight(1) ? KeyEventResult.handled : KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      setState(() => _highlightedIndex = (_highlightedIndex - 1 + total) % total);
-      return KeyEventResult.handled;
+      return _moveHighlight(-1) ? KeyEventResult.handled : KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.enter ||
         event.logicalKey == LogicalKeyboardKey.numpadEnter) {
@@ -194,6 +204,17 @@ class _GlobalSearchBodyState extends State<_GlobalSearchBody> {
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
+  }
+
+  /// Déplace la sélection de [delta] rangs dans la liste fusionnée
+  /// destinations+résultats (sans effet si elle est vide) — factorisé pour
+  /// être appelé aussi bien par [_handleKey] (`Focus` ancêtre) que par
+  /// [_handleBridgedKey] ([PaletteKeyBridge], web + Semantics actif, #9118).
+  bool _moveHighlight(int delta) {
+    final total = _destinationMatches.length + _results.length;
+    if (total == 0) return false;
+    setState(() => _highlightedIndex = (_highlightedIndex + delta + total) % total);
+    return true;
   }
 
   void _openDestination(ProNavDestination destination) {
