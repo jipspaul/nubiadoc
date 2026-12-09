@@ -24,6 +24,22 @@
 > c'est la capture qui fait foi, cf. `qa/screenshots/patient/patient_consents_offline_fail.png`.)
 
 
+> **État de l'environnement à la clôture (21:58 UTC)** — la ronde ne laisse rien de bloqué :
+> salle d'attente **vide**, aucune visite infirmière active, infirmière **en ligne et listée**
+> (restaurée après le test X11), **6 consentements accordés / 6** (le retrait du test double-clic a
+> été rendu), **6/6 fronts + API en 200**. Les 2 consultations `in_progress` qui restent sont
+> celles de Dr Claire Lefèvre, antérieures (juillet/août) et hors de mon périmètre — le praticien
+> de démo ne peut pas les clôturer (403, `consultations.rs:106` « seul le praticien propriétaire »),
+> ce qui est la règle, pas un cul-de-sac.
+>
+> **Ressources créées puis menées à un état terminal** : 7 ordonnances (dont 5 signées), 6 commandes
+> pharmacie (`picked_up` / `ready` / `rejected` / `received`), 3 devis cabinet (1 signé + acompte
+> idempotent), 1 devis pharmacie accepté, 3 demandes de stock (`fulfilled` / `rejected`), 5 RDV
+> (`done` / `cancelled` / `no_show`), 4 consultations clôturées + 2 actes, 1 déclaration DMSM,
+> 1 courrier, 1 cycle de stérilisation + 3 sachets, 1 travail labo, 1 dépendant, 4 visites
+> infirmières (`done` / `cancelled` / `expired`).
+
+
 | scénario | last_check ISO | last_status | brief |
 |---|---|---|---|
 | file-attente-rdv-3-vues (PRIORITÉ 1) | 2026-12-09T19:25:00Z | OK | Chaîne complète prouvée : créneau créé → RDV cabinet → `confirm` → **check-in patient** (position 1) → les 3 vues concordent (patient `/queue` `waiting`, secrétariat `checked_in`, praticien `checked_in`) → `call-next` (→ `in_progress`/`in_consultation` partout) → **`start` accepté APRÈS call-next** (200 + `consultation_id` — l'ancien cul-de-sac n'existe plus) → `complete` → **sortie de la file dans les 3 vues** (`done`, WR n=0). Rejeux `confirm`/`checkin`/`start`/`complete` → 409. Double-booking → 409 `slot_taken`. Fenêtres de check-in : `too_early` (J+2) et `out_of_window` (RDV de 9 h à 20 h) conformes à `appointment_time_guards.rs:53-77`. |
