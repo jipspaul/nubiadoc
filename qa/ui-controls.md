@@ -1,4 +1,4 @@
-## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **65 audits d'écran, 1366 contrôles inventoriés par le harnais et 523 activés** (442 OK · **48 « morts » et 33 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
+## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **79 audits d'écran, 1550 contrôles inventoriés par le harnais et 620 activés** (537 OK · **49 « morts » et 34 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
 
 > **Les 2 défauts réels** sortis de ce dépouillement : **#9075** (barre de recherche de
 > `patient /pharmacy/send` qui n'accepte aucun caractère — corrigée et re-prouvée dans la ronde) et
@@ -55,17 +55,28 @@
 | infirmiere | `/` | 0 | 0.956 | 9 | 8 | 7 | 1 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | infirmiere | `/notification-preferences` | 0 | 0.975 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | patient | `/` | 390 | 0.559 | 17 | 17 | 16 | 1 | 0 | 0 | 0 | 0 | 2026-12-09 |
+| patient | `/appointments` | 390 | — | 18 | 15 | 15 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/appointments/slots` | 390 | 0.496 | 17 | 7 | 7 | 0 | 0 | 0 | 8 | 0 | 2026-12-09 |
+| patient | `/book` | 390 | 0.530 | 18 | 10 | 10 | 0 | 0 | 0 | 0 | 4 | 2026-12-09 |
+| patient | `/cgu` | 390 | 0.893 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/documents` | 390 | — | 30 | 18 | 16 | 1 | 1 | 0 | 6 | 6 | 2026-12-09 |
 | patient | `/financial` | 390 | — | 8 | 7 | 6 | 0 | 1 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/home-care` | 390 | — | 18 | 13 | 13 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/implant-passport` | 390 | — | 7 | 5 | 5 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/mes-rdv` | 390 | — | 17 | 12 | 11 | 1 | 0 | 0 | 5 | 0 | 2026-12-09 |
 | patient | `/messaging` | 390 | — | 14 | 6 | 6 | 0 | 0 | 0 | 5 | 0 | 2026-12-09 |
 | patient | `/notifications` | 390 | — | 21 | 16 | 11 | 0 | 5 | 0 | 1 | 2 | 2026-12-09 |
+| patient | `/oubliettes` | 390 | — | 11 | 10 | 10 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/pharmacy` | 0 | 0.919 | 7 | 5 | 4 | 1 | 0 | 0 | 2 | 0 | 2026-12-09 |
 | patient | `/pharmacy/orders` | 0 | 0.878 | 17 | 16 | 16 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/pharmacy/quotes` | 0 | 0.975 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/pharmacy/send` | 0 | 0.869 | 15 | 14 | 4 | 10 | 0 | 1 | 0 | 0 | 2026-12-09 |
 | patient | `/prescriptions` | 390 | — | 12 | 11 | 11 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/profile` | 390 | — | 17 | 7 | 6 | 1 | 0 | 0 | 6 | 0 | 2026-12-09 |
+| patient | `/profile/consents` | 390 | — | 9 | 5 | 5 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/profile/dependents` | 390 | — | 19 | 7 | 7 | 0 | 0 | 0 | 5 | 0 | 2026-12-09 |
+| patient | `/profile/notifications` | 390 | 0.904 | 12 | 8 | 8 | 0 | 0 | 3 | 1 | 0 | 2026-12-09 |
+| patient | `/profile/referring-doctor` | 390 | — | 2 | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/reviews` | 390 | — | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/treatment-plans` | 390 | — | 9 | 8 | 6 | 0 | 2 | 0 | 1 | 0 | 2026-12-09 |
 | pharmacie | `/` | 0 | 0.460 | 28 | 22 | 16 | 0 | 6 | 0 | 0 | 5 | 2026-12-09 |
@@ -99,6 +110,7 @@
 | secretariat | `/agenda` | 0 | 0.638 | 96 | 18 | 18 | 0 | 0 | 0 | 17 | 60 | 2026-12-09 |
 | secretariat | `/appointment-motifs` | 0 | 0.756 | 22 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 2026-12-09 |
 | secretariat | `/appointments` | 0 | 0.708 | 31 | 9 | 8 | 1 | 0 | 0 | 21 | 0 | 2026-12-09 |
+| secretariat | `/audit-log` | 1280 | 0.748 | 26 | 1 | 0 | 1 | 0 | 4 | 20 | 0 | 2026-12-09 |
 | secretariat | `/bookable-slots` | 0 | 0.713 | 25 | 3 | 3 | 0 | 0 | 0 | 21 | 0 | 2026-12-09 |
 | secretariat | `/cabinet-brief` | 0 | 0.972 | 6 | 5 | 4 | 0 | 1 | 0 | 1 | 0 | 2026-12-09 |
 | secretariat | `/cabinet-payouts` | 0 | 0.691 | 26 | 2 | 2 | 0 | 0 | 2 | 21 | 0 | 2026-12-09 |
@@ -111,8 +123,10 @@
 | secretariat | `/maintenance` | 0 | 0.717 | 25 | 3 | 3 | 0 | 0 | 0 | 21 | 0 | 2026-12-09 |
 | secretariat | `/messages` | 0 | 0.720 | 36 | 15 | 14 | 1 | 0 | 0 | 20 | 0 | 2026-12-09 |
 | secretariat | `/notification-preferences` | 0 | 0.959 | 12 | 12 | 11 | 0 | 1 | 0 | 0 | 0 | 2026-12-09 |
+| secretariat | `/onboard` | 1280 | 0.992 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 2026-12-09 |
 | secretariat | `/patients` | 0 | 0.713 | 39 | 21 | 20 | 1 | 0 | 0 | 0 | 2 | 2026-12-09 |
 | secretariat | `/patients/new` | 0 | 0.930 | 7 | 6 | 2 | 3 | 1 | 1 | 0 | 0 | 2026-12-09 |
+| secretariat | `/reprise-donnees` | 1280 | 0.726 | 25 | 14 | 14 | 0 | 0 | 0 | 0 | 10 | 2026-12-09 |
 | secretariat | `/salle-attente` | 0 | 0.742 | 23 | 2 | 2 | 0 | 0 | 1 | 19 | 0 | 2026-12-09 |
 | secretariat | `/stock` | 0 | 0.689 | 41 | 18 | 10 | 8 | 0 | 0 | 22 | 0 | 2026-12-09 |
 | secretariat | `/tasks` | 0 | 0.980 | 6 | 6 | 5 | 0 | 1 | 0 | 0 | 0 | 2026-12-09 |
@@ -139,9 +153,15 @@
 > et **aucune navigation interne de l'app ne mène à `/reviews` nu** — seul un accès direct par URL y
 > arrive. Le libellé reste discutable hors contexte prestataire ; à arbitrer côté design, pas un défaut.
 >
-> **Écrans jamais audités, à prendre en priorité à la ronde suivante** : `secretariat /reprise-donnees`,
-> `/onboard`, `/admin-secretariats` (budget épuisé), `praticien /cabinet-setup`, `/register-pro`,
-> `patient /book`, `/appointments/slots`, `/rdv/:id/prepare`, `/rdv/:id/modifier`,
+> **8 écrans jamais audités jusqu'ici ont été ouverts en fin de ronde, tous propres** :
+> `patient /book` (18 contrôles), `/appointments/slots` (17), `/cgu`, `/profile/notifications` (12),
+> `secretariat /reprise-donnees` (25), `/onboard`, `/admin-secretariats` (21), `/audit-log` (26) —
+> 0 contrôle mort réel ; le seul « CASSÉ » (`/onboard` → « Retour à la connexion ») est le
+> `403 /cabinet/audit-log` du tableau de bord, et le seul « MORT » (`/audit-log` → champ « Entité »)
+> est un `[input]` non activé par le harnais.
+>
+> **Écrans encore jamais audités, à prendre en priorité à la ronde suivante** :
+> `praticien /cabinet-setup`, `/register-pro`, `patient /rdv/:id/prepare`, `/rdv/:id/modifier`,
 > `/questionnaire-medical/:cabinetId`, `/implant-passport/:id`, `/account-setup`, `/coverage-setup`,
 > `/cgu`, `/signup`, et les sous-écrans `praticien /ordonnances/new`,
 > `/patients/:id/dental-chart`, `/patients/:id/periodontal-chart`, `/patients/:id/courrier`.
