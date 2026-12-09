@@ -1,6 +1,6 @@
-## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **43 audits d'écran, 915 contrôles inventoriés, 893 activés et jugés** (882 OK · **0 mort** · 3 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 8 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, patient audité aux DEUX viewports (390×844 et 1280×800)
+## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **64 audits d'écran, 1 378 contrôles inventoriés, 1 327 activés et jugés** (1 296 OK · **0 mort** · 5 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 26 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, patient audité aux DEUX viewports (390×844 et 1280×800)
 
-> **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 893 activations.**
+> **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 327 activations.**
 
 > **Les 3 « cassés » bruts, dépouillés :**
 > - `patient /financial` ×2 — le clic sur un devis SIGNÉ déclenche `GET /v1/quotes/:id/attestation → 404`.
@@ -80,6 +80,53 @@
 >   s'ouvre bien hors ligne, mais l'échec du `PUT` est **totalement silencieux** → **finding #9120 (P1)**. ❌
 > - **Saisie invalide** via l'UI (tunnel SSR, e-mail malformé + champs vides) : page d'erreur digne
 >   (« Certaines informations sont manquantes ou invalides… Revenir au formulaire »), aucun 500. ✅
+
+
+### Complément R216 (2e vague) — 21 écrans jamais audités, 463 contrôles inventoriés, 434 activés
+
+> Écrans retenus parce qu'ils n'apparaissaient dans AUCUNE ronde précédente du ledger.
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | non activés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|
+| secretariat | `/cabinet-stats` | 1280 | 22 | 21 | 21 | 0 | 0 | 0 | 1 | 2026-12-09T21:05:00Z |
+| secretariat | `/audit-log` | 1280 | 26 | 25 | 21 | 0 | 0 | 4 | 1 | 2026-12-09T21:05:00Z |
+| secretariat | `/correspondents` | 1280 | 51 | 36 | 36 | 0 | 0 | 0 | 15 | 2026-12-09T21:05:00Z |
+| secretariat | `/conges` | 1280 | 35 | 34 | 22 | 0 | 0 | 12 | 1 | 2026-12-09T21:05:00Z |
+| secretariat | `/liste-attente` | 1280 | 22 | 21 | 21 | 0 | 0 | 0 | 1 | 2026-12-09T21:05:00Z |
+| secretariat | `/appointment-motifs` | 1280 | 22 | 21 | 21 | 0 | 0 | 0 | 1 | 2026-12-09T21:05:00Z |
+| secretariat | `/bookable-slots` | 1280 | 25 | 24 | 24 | 0 | 0 | 0 | 1 | 2026-12-09T21:05:00Z |
+| secretariat | `/admin-membres` | 1280 | 21 | 20 | 18 | 0 | 2 | 0 | 1 | 2026-12-09T21:05:00Z |
+| secretariat | `/team-messages` | 1280 | 28 | 27 | 26 | 0 | 0 | 1 | 1 | 2026-12-09T21:05:00Z |
+| secretariat | `/messages` | 1280 | 36 | 35 | 35 | 0 | 0 | 0 | 1 | 2026-12-09T21:05:00Z |
+| praticien | `/act-categories` | 1280 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-09T21:05:00Z |
+| praticien | `/cabinet-brief` | 1280 | 6 | 6 | 6 | 0 | 0 | 0 | 0 | 2026-12-09T21:05:00Z |
+| praticien | `/consent-templates` | 1280 | 12 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-09T21:05:00Z |
+| praticien | `/lab-stats` | 1280 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 2026-12-09T21:05:00Z |
+| praticien | `/mes-conges` | 1280 | 21 | 20 | 20 | 0 | 0 | 0 | 1 | 2026-12-09T21:05:00Z |
+| praticien | `/opportunites` | 1280 | 30 | 29 | 29 | 0 | 0 | 0 | 1 | 2026-12-09T21:05:00Z |
+| praticien | `/questionnaire-templates` | 1280 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-09T21:05:00Z |
+| praticien | `/stock-inventory` | 1280 | 33 | 32 | 32 | 0 | 0 | 0 | 1 | 2026-12-09T21:05:00Z |
+| praticien | `/team-messages` | 1280 | 26 | 25 | 24 | 0 | 0 | 1 | 1 | 2026-12-09T21:05:00Z |
+| praticien | `/messages` | 1280 | 27 | 26 | 26 | 0 | 0 | 0 | 1 | 2026-12-09T21:05:00Z |
+| praticien | `/notification-preferences` | 1280 | 12 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-09T21:05:00Z |
+| **TOTAL 2e vague** | **21 écrans** | 1280 | **463** | **434** | **414** | **0** | **0 réel** (2 bruts) | **18** | **29** | 2026-12-09T21:05:00Z |
+| **TOTAL RONDE R216** | **64 écrans** | 390 + 1280 | **1378** | **1327** | **1296** | **0** | **0 réel** (5 bruts) | **26** | **51** | 2026-12-09T21:05:00Z |
+
+> **Les 2 « cassés » bruts de cette vague** (`secretariat /admin-membres`) sont de la même famille que
+> ceux de la 1re : handshake WebSocket et XHR interrompus sur un token expiré en fin de session d'audit.
+> Contre-épreuves faites sur le serveur live : `wss://…/v1/ws` → `OPEN` avec un token frais ; en-têtes
+> `access-control-allow-origin: *` **présents** sur le 200 ET sur le 403 de `/v1/cabinet/stats/activity`.
+> **Aucun défaut produit.**
+
+> **Les 18 contrôles désactivés de cette vague, prouvés :**
+> - `secretariat /audit-log` ×4 (Depuis / Jusqu'au / Entité / Filtrer) — écran « Accès réservé aux
+>   administrateurs » ; `GET /v1/cabinet/audit-log` rend bien `403` pour ce rôle. Les filtres grisés
+>   AVANT le geste, c'est exactement le correctif #9052.
+> - `secretariat /conges` ×12 (6 × ✓/✗) — `Approuver`/`Refuser` exigent `ProAdminOrManagerClaims`
+>   (`conges_page.dart:14-24`), raison portée en tooltip. Correctif #9053 tenu.
+> - `secretariat /team-messages` ×1 et `praticien /team-messages` ×1 — bouton « Envoyer ».
+>   **Contre-épreuve exécutée** : `disabled = true` champ vide → `disabled = false` dès la première
+>   frappe. Légitime.
 
 
 ---

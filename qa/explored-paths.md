@@ -1,4 +1,4 @@
-## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **3 findings** (#9116 P1, #9118 P1, #9120 P1) — **5/5 apps parcourues + le tunnel SSR**, **43 audits d'écran (893 contrôles activés → 0 contrôle mort ou cassé confirmé)**, **8 écrans comparés à leur maquette (13 mécaniques exécutées)**, **les 12 lignes cross-app exercées (X1→X12)**, **0 doublon skippé**
+## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **3 findings** (#9116 P1, #9118 P1, #9120 P1) — **5/5 apps parcourues + le tunnel SSR**, **64 audits d'écran (1 327 contrôles activés → 0 contrôle mort ou cassé confirmé)**, **10 écrans comparés à leur maquette (15 mécaniques exécutées)**, **les 12 lignes cross-app exercées (X1→X12)**, **0 doublon skippé**
 
 > **Ciblage diff-driven (Étape 1bis).** 4 merges depuis le dernier commit de registre (`ab4f7d18..b2ceb979`),
 > tous des correctifs de la ronde R215 : #9109 (pied « Exporter en PDF » du passeport implantaire),
@@ -11,6 +11,18 @@
 > | #9111 / `email_launcher_web.dart` — `return false` | Clic sur `dpo@nubia.fr` : `window.open("mailto:dpo@nubia.fr?")` appelé **et** snackbar « Aucun client mail détecté… » + action « Copier l'adresse » affichée. | ✅ **tenu** |
 > | #9109 / `implant_passport_page.dart` — pied épinglé | « Exporter en PDF » présent dès l'ouverture (plus 8 500 px de défilement), cliqué → 2 requêtes, export déclenché. | ✅ **tenu** |
 > | #9110 / `phone_launcher_web.dart` — retrait de `noopener` | `window.open('tel:…','','')` **rend un `Window`** (mesuré) → `opened != null` toujours vrai → `callPhoneNumberImpl` rend toujours `true` → le snackbar de repli n'arrive JAMAIS. 6 appelants privés de retour. | ❌ **#9116 (P1)** |
+
+> **Boucle complète dans la ronde : les 3 findings ont été corrigés, mergés, déployés ET re-mesurés en live.**
+>
+> | finding | correctif | re-mesure LIVE en fin de ronde | verdict |
+> |---|---|---|---|
+> | #9116 | `phone_launcher_web.dart` aligné sur `email_launcher_web.dart` (`return false`) | Clic « Appeler » sur `/pharmacy` → le snackbar **« Aucune application d'appel détectée sur… » + « Copier le numéro »** apparaît. | ✅ **corrigé, vérifié** |
+> | #9118 | `EscapeKeyBridge` élargi en **`PaletteKeyBridge`** (ArrowUp/ArrowDown/Enter/Escape) dans les 2 apps | Semantics ACTIF, ⌘K → « ma » → `↓` → `Entrée` : navigation réelle `/` → `/maintenance`. | ✅ **corrigé, vérifié** |
+> | #9120 | Bandeau d'erreur **dans la feuille** au lieu du SnackBar sous la modale (PR #9121) | Retrait hors ligne → bandeau rouge **« Erreur réseau. Vérifiez votre connexion. »** rendu sous les blocs d'impact, bouton réarmé. | ✅ **corrigé, vérifié** |
+>
+> (Le bandeau de #9120 est du texte peint : invisible à une sonde `aria-label`, visible à la capture —
+> c'est la capture qui fait foi, cf. `qa/screenshots/patient/patient_consents_offline_fail.png`.)
+
 
 | scénario | last_check ISO | last_status | brief |
 |---|---|---|---|
