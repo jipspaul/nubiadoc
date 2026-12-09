@@ -128,12 +128,14 @@ class _ReadyViewState extends State<_ReadyView> {
 
     return Column(
       children: [
-        Expanded(
-          // #9066 : une `Column` dans un `SingleChildScrollView` construit
-          // et met en page la liste entière d'un coup (76 lignes mesurées,
-          // 5 306 px) ; la `ListView` ne met en page que les lignes visibles.
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+        // #9075 : la barre de recherche doit rester hors de la `ListView`
+        // défilante — posée comme enfant direct d'une sliver list elle
+        // perd la saisie clavier (cf. les 4 autres `NubiaSearchBar` du
+        // patient, toutes placées hors de leur liste défilante).
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('1. Choisissez l\'ordonnance',
                   style: theme.textTheme.titleSmall),
@@ -144,7 +146,16 @@ class _ReadyViewState extends State<_ReadyView> {
                 hint: 'Rechercher par praticien ou date…',
                 onChanged: (value) => setState(() => _query = value),
               ),
-              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+        Expanded(
+          // #9066 : une `Column` dans un `SingleChildScrollView` construit
+          // et met en page la liste entière d'un coup (76 lignes mesurées,
+          // 5 306 px) ; la `ListView` ne met en page que les lignes visibles.
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
               if (filtered.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
