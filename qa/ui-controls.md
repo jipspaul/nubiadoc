@@ -204,6 +204,13 @@
 > pas ces cartes, dont le libellé passe par `textContent`) : **à mesurer en hauteur de carte avant/après
 > clic à la prochaine ronde** avant toute conclusion.
 
+> **Couverture de routes atteinte à la clôture — 81 des 85 routes statiques des 5 apps** (hors
+> `/login` et `/splash`) : `secretariat` **27/27**, `pharmacie` **5/5** (+ les 2 sous-routes `:id`),
+> `infirmiere` **2/2**, `praticien` **22/23**, `patient` **25/28**. **Les 4 routes restantes**, à
+> prendre à la ronde suivante : `patient /appointments/provider`, `patient /home-care/new`,
+> `patient /reset-password` (nécessite un jeton de réinitialisation) et `praticien /consultation` **nu**
+> (la variante `?id=` a bien été auditée aux deux viewports).
+>
 > **6 écrans ANONYMES (hors session) audités pour la première fois, tous propres** : `patient /signup`
 > (formulaire complet + case CGU), `/forgot-password`, `/cgu`, `praticien /register-pro` (13 contrôles :
 > Prénom, Nom, E-mail pro, Mot de passe ×2 avec bascule d'affichage, RPPS, ADELI, Raison sociale, SIRET,
