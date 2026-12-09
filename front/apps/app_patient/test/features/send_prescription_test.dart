@@ -62,7 +62,8 @@ void main() {
       'charge : filtre les ordonnances non éligibles, présélectionne '
       'la pharmacie déclarée et l\'unique ordonnance',
       build: () {
-        when(() => repo.listPrescriptions()).thenAnswer(
+        when(() => repo.listPrescriptions(limit: any(named: 'limit')))
+            .thenAnswer(
           (_) async => Right([
             prescription('rx1'),
             PatientPrescription(
@@ -91,7 +92,8 @@ void main() {
       'load(prescriptionId:) présélectionne l\'ordonnance d\'une commande '
       'refusée renvoyée à une autre pharmacie (#5351)',
       build: () {
-        when(() => repo.listPrescriptions()).thenAnswer(
+        when(() => repo.listPrescriptions(limit: any(named: 'limit')))
+            .thenAnswer(
           (_) async => Right([prescription('rx1'), prescription('rx2')]),
         );
         stubNoOrders();
@@ -111,7 +113,8 @@ void main() {
       'déjà retirée, garde celle dont la commande est rejetée/annulée '
       '(#7140)',
       build: () {
-        when(() => repo.listPrescriptions()).thenAnswer(
+        when(() => repo.listPrescriptions(limit: any(named: 'limit')))
+            .thenAnswer(
           (_) async => Right([
             prescription('rx-active', status: PrescriptionStatus.sent),
             prescription('rx-pickedup', status: PrescriptionStatus.sent),
@@ -199,8 +202,7 @@ void main() {
             .having((s) => s.submitError, 'submitError',
                 'Cette ordonnance a déjà été transmise à une pharmacie.')
             .having((s) => s.prescriptions.map((p) => p.id), 'prescriptions',
-                ['rx1'])
-            .having((s) => s.pharmacy, 'pharmacy', pharmacy),
+                ['rx1']).having((s) => s.pharmacy, 'pharmacy', pharmacy),
       ],
     );
 
@@ -298,6 +300,60 @@ void main() {
         expect(unselected.hasFlag(SemanticsFlag.hasCheckedState), isTrue);
         expect(unselected.hasFlag(SemanticsFlag.isChecked), isFalse);
         handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'recherche par praticien filtre la liste sans retirer le bouton '
+      'de validation (#9066)',
+      (tester) async {
+        final cubit = MockSendPrescriptionCubit();
+        when(() => cubit.state).thenReturn(SendPrescriptionReady(
+          prescriptions: [
+            PatientPrescription(
+              id: 'rx1',
+              status: PrescriptionStatus.signed,
+              documentId: 'doc-rx1',
+              createdAt: DateTime(2026, 7, 1),
+              prescriberName: 'Dr Hugo Marin',
+            ),
+            PatientPrescription(
+              id: 'rx2',
+              status: PrescriptionStatus.signed,
+              documentId: 'doc-rx2',
+              createdAt: DateTime(2026, 7, 2),
+              prescriberName: 'Dr Alice Dupont',
+            ),
+          ],
+          pharmacy: pharmacy,
+        ));
+
+        await tester.pumpApp(
+          BlocProvider<SendPrescriptionCubit>.value(
+            value: cubit,
+            child: const SendPrescriptionBody(),
+          ),
+        );
+
+        expect(find.byKey(const Key('prescription_rx1')), findsOneWidget);
+        expect(find.byKey(const Key('prescription_rx2')), findsOneWidget);
+        expect(
+          find.byKey(const Key('send_prescription_submit')),
+          findsOneWidget,
+        );
+
+        await tester.enterText(
+          find.byKey(const Key('send_prescription_search')),
+          'Dupont',
+        );
+        await tester.pump();
+
+        expect(find.byKey(const Key('prescription_rx1')), findsNothing);
+        expect(find.byKey(const Key('prescription_rx2')), findsOneWidget);
+        expect(
+          find.byKey(const Key('send_prescription_submit')),
+          findsOneWidget,
+        );
       },
     );
   });
