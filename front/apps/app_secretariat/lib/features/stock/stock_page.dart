@@ -177,8 +177,7 @@ class _StockPageState extends State<StockPage> {
         setState(() => _selectedId = requests[index].id);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.keyR:
-        final selected =
-            currentIndex < 0 ? null : requests[currentIndex];
+        final selected = currentIndex < 0 ? null : requests[currentIndex];
         if (selected != null && selected.status == StockRequestStatus.sent) {
           _onResend(selected.id);
         }
@@ -247,104 +246,128 @@ class _StockPageState extends State<StockPage> {
               ),
           ],
         ),
-        body: BlocBuilder<StockBloc, StockState>(
-          builder: (context, state) {
-            switch (state) {
-              case StockLoading():
-                return const _StockLoadingSkeleton();
-              case StockError(:final message):
-                return NubiaErrorWidget(
-                  message: message,
-                  onRetry: () =>
-                      context.read<StockBloc>().add(const StockLoadRequested()),
-                );
-              case StockLoaded(:final requests, :final resendingId, :final cancellingId):
-                if (requests.isEmpty) {
-                  return const NubiaEmptyState(
-                    icon: Icons.inventory_2_outlined,
-                    title: 'Aucune demande de stock',
-                    subtitle: 'Envoyez une demande à une pharmacie partenaire.',
+        body: BlocListener<StockBloc, StockState>(
+          listenWhen: (previous, current) =>
+              previous is StockLoaded &&
+              current is StockLoaded &&
+              current.actionResult != null &&
+              current.actionResult != previous.actionResult,
+          listener: (context, state) {
+            final result = (state as StockLoaded).actionResult!;
+            NubiaSnackbar.show(
+              context: context,
+              message: result.message,
+              variant: result.isSuccess
+                  ? NubiaSnackbarVariant.success
+                  : NubiaSnackbarVariant.error,
+            );
+          },
+          child: BlocBuilder<StockBloc, StockState>(
+            builder: (context, state) {
+              switch (state) {
+                case StockLoading():
+                  return const _StockLoadingSkeleton();
+                case StockError(:final message):
+                  return NubiaErrorWidget(
+                    message: message,
+                    onRetry: () => context
+                        .read<StockBloc>()
+                        .add(const StockLoadRequested()),
                   );
-                }
-                final filtered = _filterRequests(requests);
-                final selectedIndex =
-                    filtered.indexWhere((r) => r.id == _selectedId);
-                final selected =
-                    selectedIndex == -1 ? null : filtered[selectedIndex];
+                case StockLoaded(
+                    :final requests,
+                    :final resendingId,
+                    :final cancellingId
+                  ):
+                  if (requests.isEmpty) {
+                    return const NubiaEmptyState(
+                      icon: Icons.inventory_2_outlined,
+                      title: 'Aucune demande de stock',
+                      subtitle:
+                          'Envoyez une demande à une pharmacie partenaire.',
+                    );
+                  }
+                  final filtered = _filterRequests(requests);
+                  final selectedIndex =
+                      filtered.indexWhere((r) => r.id == _selectedId);
+                  final selected =
+                      selectedIndex == -1 ? null : filtered[selectedIndex];
 
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Focus(
-                        focusNode: _focusNode,
-                        onKeyEvent: (node, event) =>
-                            _handleKey(event, filtered),
-                        child: Column(
-                          children: [
-                            _StockKpiBar(requests: requests),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: SizedBox(
-                                  width: 280,
-                                  child: NubiaSearchBar(
-                                    key: const Key('stock_search'),
-                                    hint: 'Article, pharmacie…',
-                                    onChanged: (value) =>
-                                        setState(() => _query = value),
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Focus(
+                          focusNode: _focusNode,
+                          onKeyEvent: (node, event) =>
+                              _handleKey(event, filtered),
+                          child: Column(
+                            children: [
+                              _StockKpiBar(requests: requests),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: SizedBox(
+                                    width: 280,
+                                    child: NubiaSearchBar(
+                                      key: const Key('stock_search'),
+                                      hint: 'Article, pharmacie…',
+                                      onChanged: (value) =>
+                                          setState(() => _query = value),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            _StockStatusFacetBar(
-                              requests: requests,
-                              selected: _statusFilter,
-                              onSelected: _onFacetSelected,
-                            ),
-                            Expanded(
-                              child: filtered.isEmpty
-                                  ? NubiaEmptyState(
-                                      icon: Icons.search_off,
-                                      title: 'Aucun résultat',
-                                      subtitle: _query.trim().isEmpty
-                                          ? 'Aucune demande avec ce statut.'
-                                          : 'Aucune demande ne correspond à cette recherche.',
-                                    )
-                                  : _StockTable(
-                                      requests: filtered,
-                                      selectedId: _selectedId,
-                                      resendingId: resendingId,
-                                      onTap: (id) =>
-                                          setState(() => _selectedId = id),
-                                      onResend: _onResend,
-                                    ),
-                            ),
-                            _StockListFooter(
-                              count: filtered.length,
-                              total: requests.length,
-                            ),
-                          ],
+                              _StockStatusFacetBar(
+                                requests: requests,
+                                selected: _statusFilter,
+                                onSelected: _onFacetSelected,
+                              ),
+                              Expanded(
+                                child: filtered.isEmpty
+                                    ? NubiaEmptyState(
+                                        icon: Icons.search_off,
+                                        title: 'Aucun résultat',
+                                        subtitle: _query.trim().isEmpty
+                                            ? 'Aucune demande avec ce statut.'
+                                            : 'Aucune demande ne correspond à cette recherche.',
+                                      )
+                                    : _StockTable(
+                                        requests: filtered,
+                                        selectedId: _selectedId,
+                                        resendingId: resendingId,
+                                        onTap: (id) =>
+                                            setState(() => _selectedId = id),
+                                        onResend: _onResend,
+                                      ),
+                              ),
+                              _StockListFooter(
+                                count: filtered.length,
+                                total: requests.length,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    if (selected != null)
-                      SizedBox(
-                        width: 392,
-                        child: _StockDetailPanel(
-                          request: selected,
-                          resending: selected.id == resendingId,
-                          cancelling: selected.id == cancellingId,
-                          onClose: () => setState(() => _selectedId = null),
-                          onResend: () => _onResend(selected.id),
-                          onCancel: () => _onCancel(selected.id),
+                      if (selected != null)
+                        SizedBox(
+                          width: 392,
+                          child: _StockDetailPanel(
+                            request: selected,
+                            resending: selected.id == resendingId,
+                            cancelling: selected.id == cancellingId,
+                            onClose: () => setState(() => _selectedId = null),
+                            onResend: () => _onResend(selected.id),
+                            onCancel: () => _onCancel(selected.id),
+                          ),
                         ),
-                      ),
-                  ],
-                );
-            }
-          },
+                    ],
+                  );
+              }
+            },
+          ),
         ),
       ),
     );
@@ -772,7 +795,8 @@ class _StockTableHeader extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-              width: _StockColumns.demande, child: Text('Demande', style: style)),
+              width: _StockColumns.demande,
+              child: Text('Demande', style: style)),
           const SizedBox(width: _StockColumns.gap),
           Expanded(
             child: Text(
@@ -788,9 +812,12 @@ class _StockTableHeader extends StatelessWidget {
             child: Text('Articles', style: style, textAlign: TextAlign.right),
           ),
           const SizedBox(width: _StockColumns.gap),
-          SizedBox(width: _StockColumns.statut, child: Text('Statut', style: style)),
+          SizedBox(
+              width: _StockColumns.statut, child: Text('Statut', style: style)),
           const SizedBox(width: _StockColumns.gap),
-          SizedBox(width: _StockColumns.reponse, child: Text('Réponse', style: style)),
+          SizedBox(
+              width: _StockColumns.reponse,
+              child: Text('Réponse', style: style)),
           const SizedBox(width: _StockColumns.gap),
           SizedBox(
             width: _StockColumns.action,
@@ -1183,9 +1210,8 @@ class _StockTableRow extends StatelessWidget {
                         ? NubiaButtonVariant.primary
                         : NubiaButtonVariant.secondary,
                     isLoading: action.primary && resending,
-                    onPressed: action.primary
-                        ? (resending ? null : onResend)
-                        : onTap,
+                    onPressed:
+                        action.primary ? (resending ? null : onResend) : onTap,
                   ),
                 ),
               ),
@@ -1395,7 +1421,8 @@ class _StockDetailPanel extends StatelessWidget {
                             item.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(fontSize: 12.5),
+                            style:
+                                textTheme.bodySmall?.copyWith(fontSize: 12.5),
                           ),
                           if (item.note != null) ...[
                             const SizedBox(height: 2),

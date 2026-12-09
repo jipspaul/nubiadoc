@@ -54,8 +54,7 @@ class StockBloc extends Bloc<StockEvent, StockState>
     );
     result.fold(
       (failure) => safeEmit(StockError(failure.message)),
-      (created) =>
-          safeEmit(StockLoaded([created, ...current.requests])),
+      (created) => safeEmit(StockLoaded([created, ...current.requests])),
     );
   }
 
@@ -70,10 +69,17 @@ class StockBloc extends Bloc<StockEvent, StockState>
     final result = await _resend(event.requestId);
     result.fold(
       (failure) => safeEmit(StockError(failure.message)),
-      (updated) => safeEmit(StockLoaded([
-        for (final request in current.requests)
-          if (request.id == updated.id) updated else request,
-      ])),
+      (updated) => safeEmit(StockLoaded(
+        [
+          for (final request in current.requests)
+            if (request.id == updated.id) updated else request,
+        ],
+        // #9086 : la réponse de `.../resend` ne distingue pas la ligne
+        // relancée de son état précédent (`status` reste `sent`) — sans ce
+        // retour explicite, un succès réseau réel resterait indiscernable
+        // d'un bouton mort.
+        actionResult: StockActionResult.success('Pharmacie relancée.'),
+      )),
     );
   }
 
