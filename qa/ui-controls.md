@@ -1,6 +1,6 @@
-## Ronde R215 — 2026-12-09 (12:00–15:45 UTC) — **69 audits d'écran, 1686 contrôles inventoriés, 1270 activés et jugés** (1150 OK · 86 « morts » et 34 « cassés » BRUTS — **dépouillés un par un → 0 défaut réel**) ; **5/5 apps parcourues + le tunnel SSR**, aux DEUX viewports (390×844 et 1280×800) pour patient, pharmacie et infirmière
+## Ronde R215 — 2026-12-09 (12:00–15:45 UTC) — **74 audits d'écran, 1 779 contrôles inventoriés, 1 351 activés et jugés** (1 226 OK · 82 « morts » et 43 « cassés » BRUTS — **dépouillés un par un → 0 défaut réel**) ; **5/5 apps parcourues + le tunnel SSR**, aux DEUX viewports (390×844 et 1280×800) pour patient, pharmacie et infirmière
 
-> **Le résultat de la ronde sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 270 activations.**
+> **Le résultat de la ronde sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 351 activations.**
 > Chaque verdict brut `MORT`/`CASSÉ` a été rejoué à la main, isolément, avec capture du réseau et de
 > l'arbre Semantics. Les trois causes d'artefact, toutes corrigées dans le harnais pendant la ronde :
 >
