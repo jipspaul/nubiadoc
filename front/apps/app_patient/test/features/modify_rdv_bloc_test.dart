@@ -110,7 +110,86 @@ void main() {
     act: (bloc) => bloc.add(const ModifyRdvLoadRequested('appt-1')),
     expect: () => [
       isA<ModifyRdvLoading>(),
-      isA<ModifyRdvTooLate>(),
+      isA<ModifyRdvTooLate>().having(
+        (s) => s.reason,
+        'reason',
+        ModifyRdvBlockReason.within24h,
+      ),
+    ],
+    verify: (_) {
+      verifyNever(() => searchSlots(providerId: any(named: 'providerId')));
+    },
+  );
+
+  // #9090 : un RDV `cancelled`, même ancien de plusieurs années, ne doit pas
+  // s'entendre dire qu'il « a lieu dans moins de 24h » et qu'il faut
+  // « l'annuler » — le motif doit refléter le statut réel.
+  blocTest<ModifyRdvBloc, ModifyRdvState>(
+    'RDV annulé (passé) : motif "cancelled", pas "within24h"',
+    build: buildBloc,
+    setUp: () {
+      when(() => getAppointment(any())).thenAnswer(
+        (_) async => Right(
+          Appointment(
+            id: 'appt-1',
+            cabinetId: 'cab-1',
+            practitionerName: 'Dr Test',
+            practitionerSpecialty: 'Dentiste',
+            startsAt: DateTime.utc(2020, 1, 6, 9),
+            duration: const Duration(minutes: 30),
+            motif: 'Contrôle',
+            status: AppointmentStatus.cancelled,
+            type: AppointmentType.inPerson,
+            practitionerId: 'prac-1',
+          ),
+        ),
+      );
+    },
+    act: (bloc) => bloc.add(const ModifyRdvLoadRequested('appt-1')),
+    expect: () => [
+      isA<ModifyRdvLoading>(),
+      isA<ModifyRdvTooLate>().having(
+        (s) => s.reason,
+        'reason',
+        ModifyRdvBlockReason.cancelled,
+      ),
+    ],
+    verify: (_) {
+      verifyNever(() => searchSlots(providerId: any(named: 'providerId')));
+    },
+  );
+
+  // #9090 : un RDV `confirmed` mais déjà passé depuis longtemps doit afficher
+  // « rendez-vous passé », pas le message de préavis de 24h.
+  blocTest<ModifyRdvBloc, ModifyRdvState>(
+    'RDV confirmed mais passé : motif "past", pas "within24h"',
+    build: buildBloc,
+    setUp: () {
+      when(() => getAppointment(any())).thenAnswer(
+        (_) async => Right(
+          Appointment(
+            id: 'appt-1',
+            cabinetId: 'cab-1',
+            practitionerName: 'Dr Test',
+            practitionerSpecialty: 'Dentiste',
+            startsAt: DateTime.now().subtract(const Duration(days: 150)),
+            duration: const Duration(minutes: 30),
+            motif: 'Contrôle',
+            status: AppointmentStatus.confirmed,
+            type: AppointmentType.inPerson,
+            practitionerId: 'prac-1',
+          ),
+        ),
+      );
+    },
+    act: (bloc) => bloc.add(const ModifyRdvLoadRequested('appt-1')),
+    expect: () => [
+      isA<ModifyRdvLoading>(),
+      isA<ModifyRdvTooLate>().having(
+        (s) => s.reason,
+        'reason',
+        ModifyRdvBlockReason.past,
+      ),
     ],
     verify: (_) {
       verifyNever(() => searchSlots(providerId: any(named: 'providerId')));

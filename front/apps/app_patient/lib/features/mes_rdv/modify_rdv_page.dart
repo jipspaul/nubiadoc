@@ -105,7 +105,10 @@ class _ModifyRdvBody extends StatelessWidget {
             );
           }
           if (state is ModifyRdvTooLate) {
-            return _TooLateView(appointment: state.appointment);
+            return _TooLateView(
+              appointment: state.appointment,
+              reason: state.reason,
+            );
           }
           if (state is ModifyRdvLoaded) {
             return _LoadedView(state: state);
@@ -164,15 +167,36 @@ class _LoadedView extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 
-/// RDV source à moins de 24 h : aucune reprogrammation possible, quel que
+/// RDV source non reprogrammable : aucune reprogrammation possible, quel que
 /// soit le créneau choisi (préavis source, #6842) — on le dit d'emblée au
 /// lieu d'offrir des créneaux qui échoueront tous en 409 à la confirmation.
+///
+/// #9090 : le motif affiché doit correspondre à la vraie cause du blocage
+/// (`ModifyRdvBlockReason`) — un RDV déjà annulé ne doit pas s'entendre dire
+/// qu'il faut l'annuler.
 class _TooLateView extends StatelessWidget {
-  const _TooLateView({required this.appointment});
+  const _TooLateView({required this.appointment, required this.reason});
   final Appointment appointment;
+  final ModifyRdvBlockReason reason;
 
   @override
   Widget build(BuildContext context) {
+    final String title;
+    final String subtitle;
+    switch (reason) {
+      case ModifyRdvBlockReason.past:
+        title = 'Rendez-vous passé';
+        subtitle = 'Ce rendez-vous est passé : il ne peut plus être déplacé.';
+      case ModifyRdvBlockReason.cancelled:
+        title = 'Rendez-vous non modifiable';
+        subtitle =
+            'Ce rendez-vous est annulé, il n\'y a plus rien à déplacer.';
+      case ModifyRdvBlockReason.within24h:
+        title = 'Délai de modification dépassé';
+        subtitle =
+            'Ce rendez-vous a lieu dans moins de 24 h : il ne peut plus '
+            'être déplacé. Annulez-le ou contactez le cabinet.';
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -180,14 +204,12 @@ class _TooLateView extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: _CurrentAppointmentCard(appointment: appointment),
         ),
-        const Expanded(
+        Expanded(
           child: NubiaEmptyState(
-            key: Key('modify_rdv_too_late'),
+            key: const Key('modify_rdv_too_late'),
             icon: Icons.schedule_outlined,
-            title: 'Délai de modification dépassé',
-            subtitle:
-                'Ce rendez-vous a lieu dans moins de 24 h : il ne peut plus '
-                'être déplacé. Annulez-le ou contactez le cabinet.',
+            title: title,
+            subtitle: subtitle,
           ),
         ),
       ],
