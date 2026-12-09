@@ -18,26 +18,26 @@ bool _isSafari() {
 }
 
 /// Web : `url_launcher_web` jette la valeur de retour de `window.open` et
-/// rend toujours `true`, quel que soit le résultat réel (#9058). On appelle
-/// donc `window.open` nous-mêmes via `dart:js_interop` pour observer sa
-/// valeur de retour brute — `null` quand aucun gestionnaire `mailto:` n'est
-/// enregistré (cas par défaut d'un Chrome/Chromium desktop, #9041) —
-/// exactement comme le fait le navigateur.
-///
-/// Pas de `noopener`/`noreferrer` ici (régression #9077) : les deux forcent
-/// `window.open` à rendre `null` **même en cas de succès** (spec HTML —
-/// absence d'opener à exposer), ce qui rend `opened != null` toujours faux
-/// et déclenche le fallback snackbar inconditionnellement. Sans danger pour
-/// un `mailto:` : il n'y a jamais de document distant chargé dans le
-/// contexte ouvert qui pourrait exploiter `window.opener` (reverse
-/// tabnabbing) ou envoyer un `Referer`.
+/// rend toujours `true`, quel que soit le résultat réel (#9058). On a
+/// longtemps tenté d'appeler `window.open` nous-mêmes via `dart:js_interop`
+/// pour observer sa valeur de retour brute comme signal de succès (#9058,
+/// #9059, #9077) — mesure en conditions réelles (#9099) : ce signal n'existe
+/// pas. Avec `noopener`/`noreferrer`, `window.open` rend `null` **même en
+/// cas de succès** (spec HTML — absence d'opener à exposer) ; sans, il rend
+/// un `Window` **même en l'absence de tout gestionnaire `mailto:`** (la
+/// valeur ne reflète que la création de l'objet `WindowProxy` côté
+/// navigateur, jamais la prise en charge réelle par l'OS). `opened != null`
+/// n'est donc jamais un test de succès, dans aucun des deux sens — d'où le
+/// fallback snackbar inconditionnel : `true` ferait disparaître le filet de
+/// sécurité RGPD à chaque clic, pas seulement quand un client mail est
+/// réellement absent.
 Future<bool> sendEmailImpl(Uri uri) async {
   final target = _isSafari() ? '_top' : '';
-  final opened = globalContext.callMethod<JSAny?>(
+  globalContext.callMethod<JSAny?>(
     'open'.toJS,
     uri.toString().toJS,
     target.toJS,
     ''.toJS,
   );
-  return opened != null;
+  return false;
 }
