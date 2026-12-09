@@ -1,3 +1,145 @@
+## Ronde R215 — 2026-12-09 (12:00–15:45 UTC) — **64 audits d'écran, 1525 contrôles inventoriés, 1152 activés et jugés** (1039 OK · 83 « morts » et 30 « cassés » BRUTS — **dépouillés un par un → 0 défaut réel**) ; **5/5 apps parcourues + le tunnel SSR**, aux DEUX viewports (390×844 et 1280×800) pour patient, pharmacie et infirmière
+
+> **Le résultat de la ronde sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1152 activations.**
+> Chaque verdict brut `MORT`/`CASSÉ` a été rejoué à la main, isolément, avec capture du réseau et de
+> l'arbre Semantics. Les trois causes d'artefact, toutes corrigées dans le harnais pendant la ronde :
+>
+> 1. **Rect hors viewport.** Le harnais cliquait aux coordonnées rendues même quand elles tombaient
+>    sous la ligne de flottaison — un clic à `y=1313` sur un viewport de 800 px ne touche rien.
+>    Démonstration : les **4 cartes d'opportunités** du tableau de bord praticien (« Devis envoyés sans
+>    réponse 264 », « Devis acceptés sans RDV », « Factures impayées 319 », « Patients sans prochain
+>    RDV 3 ») sortaient `MORT` ; amenées dans le viewport, **les 4 naviguent** (`/opportunites` pour les
+>    catégories à plusieurs éléments, `/devis?patientId=…` pour celle à un seul, conformément à
+>    `dashboard_page.dart:76-81`). → `activate.js` fait désormais défiler le contrôle dans le viewport
+>    avant de l'activer, et borne le point de clic au viewport.
+> 2. **Effet invisible au DOM.** Un téléchargement natif, un sélecteur de fichier ou un nouvel onglet
+>    ne changent ni l'URL, ni l'arbre, ni le réseau `/v1/`. Quatre boutons parfaitement fonctionnels
+>    étaient donc déclarés morts : patient `/documents` **« Ajouter un document »** (`filechooser`),
+>    patient `/profile` **« Modifier la photo de profil »** (`filechooser`), secrétariat `/devis`
+>    **« Exporter (CSV) »** (`download: suivi_devis.csv`) et **« PDF »** (`download` + nouvel onglet).
+>    → écouteurs `download`/`filechooser`/`popup` ajoutés au verdict.
+> 3. **Rect périmé entre l'inventaire et le clic.** Sur les listes qui se réordonnent après une action
+>    (pharmacie `/stock` : 7 demandes acceptées pendant la passe), les occurrences suivantes d'un même
+>    libellé ne désignaient plus la même ligne. → ré-inventaire + ré-appariement `(libellé, rôle,
+>    occurrence)` immédiatement avant chaque activation, verdict `ABSENT` si le contrôle a disparu.
+>
+> **Les `CASSÉ` restants sont des 4xx contractuels, tous assortis d'un message digne**, vérifiés un par un :
+> - pharmacie `/` × 7 « Marquer prête » → `409 items_not_prepared` **et** le snackbar
+>   « **0 sur 1 ligne préparée — ouvrez le détail pour la cocher.** » mesuré à 200 ms. Contrat tenu.
+> - praticien `/patients` × 12 → `403` sur `/notes`, `/medical-record`, `/treatment-plans`,
+>   `/orthodontics`, `/prescriptions` : c'est la **garde de relation de soin**, et l'écran l'explique
+>   (« Vous n'avez pas encore suivi ce patient — le suivi orthodontique n'est pas accessible. »).
+>   Famille déjà ouverte sous **#9014**, non re-filée.
+> - patient `/financial` × 6 → `404 /quotes/:id/attestation` au chargement de chaque devis : contrat
+>   documenté (cf. `b1-attestation-information-devis`, R214).
+> - secrétariat `/cabinet-stats` × 1 → `403 /cabinet/audit-log`, sonde délibérée de
+>   `AuditLogAccessCubit` (#4155) pour décider d'afficher ou non l'entrée de navigation.
+>
+> **Les `MORT` restants sont des onglets/facettes DÉJÀ actifs** (cliquer « Devis » quand on est sur
+> `/devis`, « Tous 292 » quand la facette est déjà sélectionnée) — un no-op légitime que le harnais ne
+> sait pas distinguer d'un bouton inerte. Vérifiés individuellement sur secrétariat `/devis`
+> (« Relancer » → `200 POST /cabinet/quotes/:id/remind` **+ snackbar « Relance envoyée au patient. »
+> à 400 ms**) et pharmacie `/devis` (« Préparer » → navigation vers `/orders/:id`).
+
+| app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | désactivés | non activés (destructifs) | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 1280x800 | 12 | 9 | 8 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| infirmiere | `/` | 390x844 | 12 | 9 | 8 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| infirmiere | `/notification-preferences` | 1280x800 | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| infirmiere | `/notification-preferences` | 390x844 | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/` | 1280x800 | 22 | 17 | 17 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/` | 390x844 | 23 | 11 | 11 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/appointments` | 390x844 | 22 | 16 | 16 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/documents` | 390x844 | 39 | 30 | 28 | 2 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/financial` | 390x844 | 9 | 8 | 2 | 0 | 6 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/home-care` | 390x844 | 19 | 18 | 18 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/implant-passport` | 390x844 | 8 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/mes-rdv` | 390x844 | 21 | 16 | 15 | 1 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/messaging` | 390x844 | 16 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/notifications` | 390x844 | 21 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/oubliettes` | 390x844 | 12 | 11 | 11 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/pharmacy` | 390x844 | 8 | 7 | 6 | 1 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/pharmacy/orders` | 390x844 | 18 | 17 | 17 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/prescriptions` | 390x844 | 13 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| patient | `/profile` | 390x844 | 22 | 16 | 15 | 1 | 0 | 1 | 0 | 2026-12-09T13:45Z |
+| patient | `/treatment-plans` | 390x844 | 11 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| pharmacie | `/` | 1280x800 | 42 | 26 | 19 | 0 | 7 | 0 | 1 | 2026-12-09T13:45Z |
+| pharmacie | `/` | 390x844 | 32 | 17 | 17 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| pharmacie | `/devis` | 1280x800 | 42 | 25 | 22 | 3 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| pharmacie | `/devis` | 390x844 | 36 | 21 | 18 | 3 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| pharmacie | `/messages` | 1280x800 | 14 | 11 | 8 | 3 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| pharmacie | `/messages` | 390x844 | 8 | 6 | 3 | 3 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| pharmacie | `/notification-preferences` | 1280x800 | 13 | 9 | 9 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| pharmacie | `/stock` | 1280x800 | 53 | 37 | 26 | 11 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| pharmacie | `/stock` | 390x844 | 43 | 29 | 27 | 2 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| praticien | `/` | 1280x800 | 32 | 29 | 27 | 2 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/act-categories` | 1280x800 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| praticien | `/agenda` | 1280x800 | 30 | 26 | 25 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/cabinet-brief` | 1280x800 | 7 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| praticien | `/consent-templates` | 1280x800 | 23 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| praticien | `/consultation` | 1280x800 | 37 | 34 | 33 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/devis` | 1280x800 | 28 | 23 | 18 | 1 | 4 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/lab-stats` | 1280x800 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| praticien | `/lab-work-orders` | 1280x800 | 31 | 23 | 22 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/mes-conges` | 1280x800 | 23 | 20 | 19 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/messages` | 1280x800 | 29 | 26 | 25 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/notification-preferences` | 1280x800 | 17 | 11 | 11 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| praticien | `/ordonnances` | 1280x800 | 21 | 17 | 16 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/patients` | 1280x800 | 37 | 32 | 19 | 1 | 12 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/questionnaire-templates` | 1280x800 | 5 | 2 | 2 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| praticien | `/stock` | 1280x800 | 23 | 18 | 17 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/stock-inventory` | 1280x800 | 46 | 30 | 29 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| praticien | `/tasks` | 1280x800 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| praticien | `/team-messages` | 1280x800 | 30 | 24 | 21 | 3 | 0 | 1 | 1 | 2026-12-09T13:45Z |
+| praticien | `/waiting-room` | 1280x800 | 22 | 19 | 19 | 0 | 0 | 1 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/` | 1280x800 | 33 | 28 | 27 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/admin-membres` | 1280x800 | 22 | 18 | 18 | 0 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/agenda` | 1280x800 | 100 | 92 | 78 | 14 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/appointment-motifs` | 1280x800 | 24 | 19 | 19 | 0 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/bookable-slots` | 1280x800 | 27 | 22 | 22 | 0 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/cabinet-brief` | 1280x800 | 7 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| secretariat | `/cabinet-stats` | 1280x800 | 24 | 19 | 18 | 0 | 1 | 0 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/conformite` | 1280x800 | 4 | 3 | 2 | 1 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| secretariat | `/correspondents` | 1280x800 | 67 | 34 | 33 | 1 | 0 | 0 | 15 | 2026-12-09T13:45Z |
+| secretariat | `/devis` | 1280x800 | 56 | 40 | 25 | 15 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/liste-attente` | 1280x800 | 23 | 21 | 20 | 1 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/maintenance` | 1280x800 | 28 | 22 | 22 | 0 | 0 | 0 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/reprise-donnees` | 1280x800 | 27 | 21 | 18 | 3 | 0 | 1 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/salle-attente` | 1280x800 | 25 | 21 | 21 | 0 | 0 | 1 | 1 | 2026-12-09T13:45Z |
+| secretariat | `/tasks` | 1280x800 | 5 | 4 | 4 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| **TOTAL R215** | **64 écrans** | 390×844 + 1280×800 | **1525** | **1152** | **1039** | **83 (0 réel)** | **30 (0 réel)** | **5** | **45** | 2026-12-09T13:45Z |
+
+### Contrôles pilotés à la main en plus du harnais (parcours métier complets)
+
+| app | écran | geste | résultat |
+|---|---|---|---|
+| patient | `/profile/dependents` | menu « … » → **Modifier** → saisie → **Enregistrer** | `PATCH` 422 sur un proche non-`enfant` (→ **#9097**), 200 + persistance sur un `enfant` mineur |
+| patient | `/pharmacy/send` | sélection d'ordonnance → **Transmettre à la pharmacie** | `201` commande **CMD-0863**, écran « Ordonnance transmise » (X2) |
+| patient | `/pharmacy/orders/:id` | lecture du suivi | timeline **Reçue 14:33 → Préparation 14:35 → Prête 14:35**, QR + code court `Z19Z-10NA` (X3) |
+| patient | `/implant-passport` | défilement jusqu'à **Exporter en PDF** → clic | 8 500 px avant d'exister (→ **#9101**) puis `200` + téléchargement PDF |
+| patient | `/profile/consents` | **Exporter mes données** / **Historique** / **Supprimer mon compte** | 0 onglet, 0 snackbar, 0 requête (→ **#9099**) |
+| patient | `/mes-rdv` | « Plus d'actions » → **Contacter le cabinet** | snackbar d'échec inconditionnel (→ **#9100**) |
+| secrétariat | `/agenda` | clic créneau libre → dialogue → recherche patient → **Créer** | `201`, et **409 `slot_taken`** sur le second POST d'un double-clic (aucun doublon créé) |
+| secrétariat | `/agenda` | clic sur un RDV | volet de droite : praticien, téléphone, couverture, **Confirmer / Marquer arrivé / Déplacer / Annuler / Appeler** |
+| secrétariat | `/agenda` | **← → T ↑ ↓ / ⌘K** | `→` LUN 7 → LUN 14, `←` retour, `/` focalise la recherche, `Ctrl+K` ouvre la palette |
+| secrétariat | `/patients` | ouverture d'une fiche → **Appeler** | snackbar « Aucune application d'appel détectée… » (→ **#9100**) |
+| secrétariat | `/devis` | **Relancer** / **Exporter (CSV)** / **PDF** | `200 remind` + snackbar ; `suivi_devis.csv` ; PDF téléchargé |
+| pharmacie | `/orders/:id` | **Commencer la préparation** → coche de ligne → **Marquer prête** | `accept` 200 → `items/:id/prepared` 200 → `ready` 200, facette Prêtes 149→150 (X3) |
+| praticien | `/` | 4 cartes d'opportunités | les 4 naviguent une fois amenées dans le viewport |
+| infirmière | `/` | **En ligne**, **Rayon d'intervention**, **Référencement** | `PATCH /nurse/availability` à chaque bascule (état `is_online:true/is_listed:true/20 km` restauré en fin de ronde) |
+
+### Cas adversariaux joués (Étape 2f)
+
+| cas | écran | résultat |
+|---|---|---|
+| **double/triple clic** sur « Créer » | secrétariat `/agenda`, dialogue de réservation | au pire **2 POST identiques** (aucune `Idempotency-Key` envoyée) — mais `claim_and_hold_slot` sérialise : **1 × 201 + 1 × 409 `slot_taken`**, **aucun doublon créé**. Consigné, non rapporté. |
+| **texte très long** (240 caractères) | secrétariat `/agenda`, recherche patient | `input.value.length = 240`, rect du champ `[1066,227,163,28]` — **aucun débordement hors viewport**, mise en page intacte |
+| **coupure réseau** (`route.abort` sur `**/v1/**`) | secrétariat `/devis`, bouton « Actualiser » | « **Impossible de charger les devis.** » en **400 ms**, écran conservé (near-white 0,748 · 26 contrôles) — ni spinner infini ni écran blanc |
+| **saisie invalide** | patient, feuille « Ajouter un proche » | « Ajouter » reste **désactivé** tant que prénom/nom sont vides ; « Envoyer la demande » désactivé sans e-mail |
+| **URL directe sur une route de démo** | `*/a2ui-demo` (3 apps) | anonyme → redirection `/login` ; connecté → « **Page introuvable** » — la recommandation « à retirer » de `Secretariat Navigation v2.html` est **déjà appliquée** |
+
+---
+
 ## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **99 audits d'écran, 1902 contrôles inventoriés par le harnais et 755 activés** (644 OK · **76 « morts » et 35 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
 
 > **Les 2 défauts réels** sortis de ce dépouillement : **#9075** (barre de recherche de
