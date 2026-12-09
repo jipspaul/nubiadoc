@@ -33,11 +33,15 @@ const _kDataControllerName = 'Nubia';
 const _kDpoEmail = 'dpo@nubia.fr';
 
 /// Lance le client mail du système sur [_kDpoEmail] et, si `sendEmail`
-/// renvoie `false` (aucun gestionnaire `mailto:` enregistré — cas par défaut
-/// d'un Chrome/Chromium desktop ou d'un poste kiosque, #9041), retombe sur un
-/// snackbar donnant l'adresse à recopier : un appui sur un droit RGPD
-/// opposable (art. 15/17) doit toujours produire un retour observable,
-/// jamais rien du tout.
+/// renvoie `false`, retombe sur un snackbar donnant l'adresse à recopier :
+/// un appui sur un droit RGPD opposable (art. 15/17) doit toujours produire
+/// un retour observable, jamais rien du tout. Sur web, `sendEmail` rend
+/// toujours `false` (#9099 : aucun signal de succès fiable n'existe côté
+/// navigateur pour un `mailto:`, voir `email_launcher_web.dart`) — le
+/// snackbar s'affiche donc systématiquement, qu'un client mail se soit
+/// réellement ouvert ou non (cas par défaut d'un Chrome/Chromium desktop ou
+/// d'un poste kiosque, #9041). Sur mobile/desktop natif, `sendEmail`
+/// reflète fidèlement la prise en charge réelle.
 Future<void> _sendEmailOrFallback(
   BuildContext context, {
   String? subject,
