@@ -192,8 +192,10 @@ void main() {
   });
 
   // #6488 — un échec du toggle (hors ligne, etc.) ne doit jamais fermer la
-  // feuille comme si le retrait avait réussi : la feuille reste ouverte et
-  // le SnackBar `toggleError` de la page (#5215) informe l'utilisateur.
+  // feuille comme si le retrait avait réussi : la feuille reste ouverte.
+  // Le message d'erreur s'affiche dans la feuille elle-même (#9120) — le
+  // SnackBar `toggleError` de la page (#5215) est inatteignable tant que la
+  // feuille modale occupe l'écran.
   testWidgets(
       'retrait du partage pharmacie : échec réseau -> la feuille reste '
       "ouverte et le message d'erreur s'affiche", (tester) async {
@@ -239,8 +241,14 @@ void main() {
       find.byKey(const Key('pharmacy_withdrawal_sheet')),
       findsOneWidget,
     );
+    // Le message doit être visible *dans la feuille elle-même* (#9120) —
+    // un SnackBar porté par la page en dessous serait recouvert par la
+    // feuille et exclu de l'arbre Semantics tant qu'elle est ouverte.
     expect(
-      find.text('Erreur réseau. Vérifiez votre connexion.'),
+      find.descendant(
+        of: find.byKey(const Key('pharmacy_withdrawal_sheet')),
+        matching: find.text('Erreur réseau. Vérifiez votre connexion.'),
+      ),
       findsOneWidget,
     );
   });
