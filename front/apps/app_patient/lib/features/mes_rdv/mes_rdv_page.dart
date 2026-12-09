@@ -1241,7 +1241,10 @@ class _MoreActionsMenu extends StatelessWidget {
           subject: 'Rendez-vous · ${appointment.practitionerName}',
         );
       case _RdvMenuAction.contactCabinet:
-        callPhoneNumber(appointment.cabinetPhone!);
+        final called = await callPhoneNumber(appointment.cabinetPhone!);
+        if (!called && context.mounted) {
+          showCallFailureSnackbar(context, appointment.cabinetPhone!);
+        }
       case _RdvMenuAction.cancel:
         final confirmed = await showDialog<bool>(
           context: context,

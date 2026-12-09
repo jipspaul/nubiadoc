@@ -80,7 +80,12 @@ class OrderRejectedCard extends StatelessWidget {
             variant: NubiaButtonVariant.secondary,
             onPressed: pharmacyPhone == null
                 ? null
-                : () => callPhoneNumber(pharmacyPhone!),
+                : () async {
+                    final called = await callPhoneNumber(pharmacyPhone!);
+                    if (!called && context.mounted) {
+                      showCallFailureSnackbar(context, pharmacyPhone!);
+                    }
+                  },
           ),
         ],
       ),

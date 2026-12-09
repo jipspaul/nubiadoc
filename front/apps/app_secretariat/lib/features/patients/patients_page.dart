@@ -1311,7 +1311,13 @@ class _PatientSheetState extends State<_PatientSheet> {
                     size: NubiaButtonSize.sm,
                     onPressed: (patient.phone == null || patient.phone!.isEmpty)
                         ? null
-                        : () => callPhoneNumber(patient.phone!),
+                        : () async {
+                            final called =
+                                await callPhoneNumber(patient.phone!);
+                            if (!called && context.mounted) {
+                              showCallFailureSnackbar(context, patient.phone!);
+                            }
+                          },
                   ),
                 ),
               ],

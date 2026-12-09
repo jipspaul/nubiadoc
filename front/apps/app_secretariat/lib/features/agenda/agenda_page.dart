@@ -1622,7 +1622,14 @@ class _AgendaDetailPanelState extends State<_AgendaDetailPanel> {
                 label: 'Appeler',
                 icon: Icons.call,
                 variant: NubiaButtonVariant.tertiary,
-                onPressed: hasPhone ? () => callPhoneNumber(phone) : null,
+                onPressed: hasPhone
+                    ? () async {
+                        final called = await callPhoneNumber(phone);
+                        if (!called && context.mounted) {
+                          showCallFailureSnackbar(context, phone);
+                        }
+                      }
+                    : null,
               ),
             ),
           ],
