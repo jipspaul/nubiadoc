@@ -288,9 +288,11 @@ pub async fn delete_quote_attachment(
 /// `GET /v1/quotes/:id/attachments` — liste les pièces jointes d'un devis (vue patient).
 ///
 /// Token `kind:"patient"` requis. RLS via `app.patient_account_id`
-/// (policy `quote_attachment_patient_read`, migration 0278) : un devis
-/// `draft` ou hors patient est invisible (liste vide plutôt qu'erreur, même
-/// choix que le reste des sous-ressources patient de `quote`).
+/// (policy `quote_attachment_patient_read`, migration 0278). Devis
+/// inexistant, `draft` ou hors patient → `404` (même doctrine
+/// anti-énumération que `billing::get_quote`) : une sous-collection ne doit
+/// pas être plus permissive que sa ressource parente. Devis visible mais
+/// sans pièce jointe → liste vide (`200`).
 pub async fn list_patient_quote_attachments(
     State(state): State<AppState>,
     claims: crate::auth::PatientAccountClaims,
@@ -303,6 +305,16 @@ pub async fn list_patient_quote_attachments(
         .execute(&mut *tx)
         .await
         .map_err(|_| AppError::Internal)?;
+
+    // Même filtre que quote_patient_read (0134), via RLS : devis inexistant,
+    // `draft` ou hors patient → aucune ligne → 404 (pas de fuite, la RLS a
+    // déjà fait le tri avant que le statut HTTP ne soit décidé).
+    sqlx::query("SELECT 1 FROM quote WHERE id = $1 AND deleted_at IS NULL")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| AppError::Internal)?
+        .ok_or(AppError::NotFound)?;
 
     let rows = sqlx::query(
         "SELECT id, kind, document_id, template_ref, created_at FROM quote_attachment \
