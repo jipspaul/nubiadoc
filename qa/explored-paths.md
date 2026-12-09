@@ -15529,12 +15529,18 @@ Le filtre d'octet NUL réel, lui, est testé ailleurs — cf. `reject_nul_byte` 
 
 > **Boucles ouvertes léguées par R214.** (a0) **PISTE ÉCARTÉE DANS LA RONDE — fausse alerte de ma part, consignée pour qu'on ne la rouvre pas.** J'avais relevé que `GET /v1/cabinet/agenda?from=2026-12-10&to=2026-12-11` rendait 6 entrées **toutes du 2026-12-09**, et conclu trop vite à une plage de dates avalée (donc à un X4 rompu). **Lecture du handler faite : l'endpoint n'a jamais eu de `from`/`to`.** `AgendaQuery` (`api/src/scheduling.rs:110-118`) n'accepte que `view=day|week`, `practitioner_id` et **`date=YYYY-MM-DD`** (défaut : aujourd'hui) — mes paramètres étaient simplement inconnus et ignorés. **Avec le bon paramètre, X4 est CLEAN** : `?date=2026-12-10&view=day` rend 7 entrées dont le RDV créé pendant la ronde — `{"id":"b7248b91-…","starts_at":"2026-12-10T09:00:00Z","status":"requested","motif_admin":"QA214 X12 reprog cabinet","patient_name":"Marc Dubois"}` — donc **un RDV pris par le patient arrive bien à l'agenda du secrétariat**, avec `motif_admin` seul (R.4127-72 tenu). Gardes : `date=pas-une-date` → **422**, `view=month` → **422**. *Seule réserve mineure, famille #8840 déjà connue : `?from`/`?to` sont **silencieusement ignorés** ici (200) alors que `/v1/cabinet/appointments` les rejette explicitement en `400 unsupported_date_window_param` — incohérence de contrat entre les deux endpoints, non rapportée.* *Note annexe : `GET /v1/cabinet/appointments?limit=500` rend 500 lignes triées en ordre CROISSANT depuis 2020-01-06 et s'arrête au 2026-08-16, sans objet `page` ni curseur — d'où un RDV de décembre « absent » de cette liste alors qu'il existe. Limite de pagination, pas une perte de donnée.* (a) **X12 par REPROGRAMMATION cabinet** (et non par
 > annulation, seul chemin déjà couvert au registre) : non abouti. **Le RDV de test a FINALEMENT été créé** (`POST /v1/slots/:id/hold` → 200 `{hold_token,expires_at}`, puis `POST /v1/bookings {slot_id,hold_token,motif}` → **201** `{appointment_id:"b7248b91-…",status:"requested"}` — le schéma est donc résolu pour la suite, cf. `bookings.rs:33-45`). Reste à faire : `PATCH /v1/cabinet/appointments/:id {slot_id}` a rendu **422** sur le corps essayé → trouver le corps attendu, puis vérifier le type de notification reçu côté patient et le compteur de non-lues (**4 411** au relevé de clôture).
-> (a1) **`/v1/me/*` en ÉCRITURE jamais exercé** : `/me`, `/me/dashboard-layout`, `/me/kpis`,
-> `/me/notification-preferences` sont lus par le balayage RBAC de cette ronde (200 pour les jetons
-> patient/pro, 401 pour le jeton nurse non scopé) mais leurs **écritures** restent non couvertes — la
-> tentative de fin de ronde a buté sur l'expiration du jeton, et le rate-limit de `/auth/login`
-> (5 tentatives / 60 s) ne laissait plus la place d'un cycle. Seule information obtenue :
-> `PATCH /v1/me/dashboard-layout` rend **405** (donc c'est `PUT`). À reprendre avec un jeton frais.
+> (a1) **BOUCLE REFERMÉE : `/v1/me/*` en écriture est maintenant couvert.** `PATCH` rend **405** (le verbe
+> est `PUT`). Le vocabulaire de widgets est **fermé ET cloisonné par kind de jeton** : le praticien
+> dispose de `kpi_tiles, next_patient, today_schedule, pending_actions, prostheses_today, today_notes,
+> week_summary, opportunities`, le patient de `next_appointment, todo, treatment_progress,
+> quick_access`. Chacun **écrit les siens** (`PUT` → 200, relecture conforme) et se voit refuser ceux de
+> l'autre en **422 sans aucune écriture** (relecture inchangée) — ce n'est donc pas une garde RBAC
+> manquante mais un cloisonnement de vocabulaire. Autres bornes : `widgets` non-tableau → 422, widget
+> inconnu → 422, **doublon → 422**, liste vide → 200 (autorisé). `GET /me` rend bien `kind`,
+> `account_id` et les `memberships` ; `GET /me/kpis` rend des agrégats cohérents
+> (`month.billed_cents: 157157`, `appointments_today: 2`, `occupancy_rate: 0.6`) ;
+> `PATCH /me/notification-preferences` avec un champ inconnu → 422. **Les deux dispositions d'origine
+> ont été remises en état en fin de test.**
 > (b) `praticien /patients/:id/treatment-plans` : la carte **`QA211 plan de traitement`** (Brouillon,
 > 3 phases) ne se déplie pas au clic alors que ses voisines le font — à mesurer en hauteur de carte
 > avant/après clic (cf. `ui-controls.md`). (c) `secretariat /agenda` : la restitution visuelle du
