@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -413,6 +415,39 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => cubit.remove('dep-1')).called(1);
+  });
+
+  testWidgets(
+      'échec de mutation (#9097) : affiche un snackbar avec le message '
+      "d'erreur et garde la liste affichée, plutôt que de ne rien dire",
+      (tester) async {
+    final loaded = DependentsLoaded([_lucas]);
+    final failed = DependentsMutationFailed(
+      loaded,
+      'Ce proche est désormais majeur : vous ne pouvez plus modifier ses '
+      'informations sans son accord.',
+    );
+    final controller = StreamController<DependentsState>();
+    addTearDown(controller.close);
+    whenListen(cubit, controller.stream, initialState: loaded);
+
+    await _pump(tester, cubit);
+    expect(find.byKey(const Key('dependent_dep-1')), findsOneWidget);
+
+    controller.add(failed);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+
+    expect(
+      find.text(
+        'Ce proche est désormais majeur : vous ne pouvez plus modifier ses '
+        'informations sans son accord.',
+      ),
+      findsOneWidget,
+    );
+    // La liste reste affichée — pas d'écran d'erreur plein écran, pas de
+    // rechargement qui ferait disparaître l'échec avant qu'il soit rendu.
+    expect(find.byKey(const Key('dependent_dep-1')), findsOneWidget);
   });
 
   testWidgets(
