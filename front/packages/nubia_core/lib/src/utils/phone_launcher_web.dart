@@ -22,13 +22,22 @@ bool _isSafari() {
 /// `dart:js_interop` pour observer sa valeur de retour brute — `null`
 /// quand aucun gestionnaire `tel:` n'est enregistré (cas par défaut d'un
 /// Chrome/Chromium desktop) — exactement comme le fait le navigateur.
+///
+/// Pas de `noopener`/`noreferrer` ici (régression #9077/#9100, ce fichier
+/// avait été copié depuis l'état de `email_launcher_web.dart` d'avant ce
+/// fix) : les deux forcent `window.open` à rendre `null` **même en cas de
+/// succès** (spec HTML — absence d'opener à exposer), ce qui rend
+/// `opened != null` toujours faux et déclenche le fallback snackbar
+/// inconditionnellement. Sans danger pour un `tel:` : il n'y a jamais de
+/// document distant chargé dans le contexte ouvert qui pourrait exploiter
+/// `window.opener` (reverse tabnabbing) ou envoyer un `Referer`.
 Future<bool> callPhoneNumberImpl(Uri uri) async {
   final target = _isSafari() ? '_top' : '';
   final opened = globalContext.callMethod<JSAny?>(
     'open'.toJS,
     uri.toString().toJS,
     target.toJS,
-    'noopener,noreferrer'.toJS,
+    ''.toJS,
   );
   return opened != null;
 }
