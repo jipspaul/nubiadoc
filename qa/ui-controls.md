@@ -1,4 +1,4 @@
-## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **97 audits d'écran, 1867 contrôles inventoriés par le harnais et 739 activés** (629 OK · **75 « morts » et 35 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
+## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **99 audits d'écran, 1902 contrôles inventoriés par le harnais et 755 activés** (644 OK · **76 « morts » et 35 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
 
 > **Les 2 défauts réels** sortis de ce dépouillement : **#9075** (barre de recherche de
 > `patient /pharmacy/send` qui n'accepte aucun caractère — corrigée et re-prouvée dans la ronde) et
@@ -92,6 +92,8 @@
 | pharmacie | `/devis` | 0 | 0.736 | 26 | 13 | 11 | 2 | 0 | 0 | 12 | 0 | 2026-12-09 |
 | pharmacie | `/messages` | 0 | 0.783 | 12 | 5 | 1 | 4 | 0 | 0 | 6 | 0 | 2026-12-09 |
 | pharmacie | `/notification-preferences` | 0 | 0.959 | 9 | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 2026-12-09 |
+| pharmacie | `/orders/0acd9f8d-7b55-4ce6-a7b2-c7d0717f5e06` | 1280 | 0.537 | 32 | 14 | 14 | 0 | 0 | 0 | 0 | 17 | 2026-12-09 |
+| pharmacie | `/orders/0acd9f8d-7b55-4ce6-a7b2-c7d0717f5e06/pickup` | 1280 | 0.935 | 3 | 2 | 1 | 1 | 0 | 1 | 0 | 0 | 2026-12-09 |
 | pharmacie | `/stock` | 0 | 0.725 | 38 | 22 | 21 | 1 | 0 | 0 | 5 | 10 | 2026-12-09 |
 | praticien | `/` | 0 | 0.757 | 29 | 22 | 21 | 1 | 0 | 0 | 0 | 6 | 2026-12-09 |
 | praticien | `/act-categories` | 0 | 0.995 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
