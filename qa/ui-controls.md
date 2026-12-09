@@ -1,6 +1,6 @@
-## Ronde R215 — 2026-12-09 (12:00–15:45 UTC) — **64 audits d'écran, 1525 contrôles inventoriés, 1152 activés et jugés** (1039 OK · 83 « morts » et 30 « cassés » BRUTS — **dépouillés un par un → 0 défaut réel**) ; **5/5 apps parcourues + le tunnel SSR**, aux DEUX viewports (390×844 et 1280×800) pour patient, pharmacie et infirmière
+## Ronde R215 — 2026-12-09 (12:00–15:45 UTC) — **69 audits d'écran, 1686 contrôles inventoriés, 1270 activés et jugés** (1150 OK · 86 « morts » et 34 « cassés » BRUTS — **dépouillés un par un → 0 défaut réel**) ; **5/5 apps parcourues + le tunnel SSR**, aux DEUX viewports (390×844 et 1280×800) pour patient, pharmacie et infirmière
 
-> **Le résultat de la ronde sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1152 activations.**
+> **Le résultat de la ronde sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 270 activations.**
 > Chaque verdict brut `MORT`/`CASSÉ` a été rejoué à la main, isolément, avec capture du réseau et de
 > l'arbre Semantics. Les trois causes d'artefact, toutes corrigées dans le harnais pendant la ronde :
 >
@@ -108,6 +108,11 @@
 | secretariat | `/salle-attente` | 1280x800 | 25 | 21 | 21 | 0 | 0 | 1 | 1 | 2026-12-09T13:45Z |
 | secretariat | `/tasks` | 1280x800 | 5 | 4 | 4 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
 | secretariat | `/devis` (après le fix #9105, 1280×800) | 1280x800 | 58 | — | — | — | — | — | — | 2026-12-09T14:10Z |
+| secretariat | `/audit-log` | 1280x800 | 27 | 20 | 20 | 0 | 0 | 5 | 1 | 2026-12-09T14:42Z |
+| secretariat | `/admin-secretariats` | 1280x800 | 22 | 20 | 20 | 0 | 0 | 0 | 1 | 2026-12-09T14:42Z |
+| secretariat | `/conges` | 1280x800 | 43 | 22 | 19 | 2 | 1 | 12 | 1 | 2026-12-09T14:43Z |
+| patient | `/documents` | 1280x800 | 43 | 31 | 29 | 1 | 1 | 0 | 0 | 2026-12-09T14:45Z |
+| patient | `/notifications` | 1280x800 | 26 | 25 | 23 | 0 | 2 | 0 | 0 | 2026-12-09T14:45Z |
 | **TOTAL R215** | **64 écrans** | 390×844 + 1280×800 | **1525** | **1152** | **1039** | **83 (0 réel)** | **30 (0 réel)** | **5** | **45** | 2026-12-09T13:45Z |
 
 ### Contrôles pilotés à la main en plus du harnais (parcours métier complets)
