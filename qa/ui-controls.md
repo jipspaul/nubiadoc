@@ -18,7 +18,14 @@
 >    patient `/profile` **« Modifier la photo de profil »** (`filechooser`), secrétariat `/devis`
 >    **« Exporter (CSV) »** (`download: suivi_devis.csv`) et **« PDF »** (`download` + nouvel onglet).
 >    → écouteurs `download`/`filechooser`/`popup` ajoutés au verdict.
-> 3. **Rect périmé entre l'inventaire et le clic.** Sur les listes qui se réordonnent après une action
+> 3. **État porté par un ATTRIBUT ARIA, pas par du texte.** La signature d'écran du harnais était
+>    construite sur le seul texte de l'arbre (`aria-label` / `textContent`). Cocher un radio change
+>    `aria-checked`, **pas** le texte : les **14 radios de `patient /pharmacy/send`** sortaient donc
+>    `MORT` alors qu'ils se cochent parfaitement (mesuré : `checked: false → true` au clic, et
+>    « Transmettre à la pharmacie » qui passe de désactivé à actif dans la foulée). → la signature
+>    intègre désormais `aria-checked` / `aria-selected` / `aria-expanded` / `aria-disabled`.
+>    **Effet immédiat sur le même écran : `MORT` 14 → 1, `OK` 3 → 16.**
+> 4. **Rect périmé entre l'inventaire et le clic.** Sur les listes qui se réordonnent après une action
 >    (pharmacie `/stock` : 7 demandes acceptées pendant la passe), les occurrences suivantes d'un même
 >    libellé ne désignaient plus la même ligne. → ré-inventaire + ré-appariement `(libellé, rôle,
 >    occurrence)` immédiatement avant chaque activation, verdict `ABSENT` si le contrôle a disparu.
@@ -113,6 +120,9 @@
 | secretariat | `/conges` | 1280x800 | 43 | 22 | 19 | 2 | 1 | 12 | 1 | 2026-12-09T14:43Z |
 | patient | `/documents` | 1280x800 | 43 | 31 | 29 | 1 | 1 | 0 | 0 | 2026-12-09T14:45Z |
 | patient | `/notifications` | 1280x800 | 26 | 25 | 23 | 0 | 2 | 0 | 0 | 2026-12-09T14:45Z |
+| patient | `/pharmacy/send` (après correction du harnais) | 390x844 | 18 | 17 | 16 | 1 | 0 | 0 | 0 | 2026-12-09T15:02Z |
+| patient | `/pharmacy/quotes` | 390x844 | 8 | 5 | 5 | 0 | 0 | 0 | 0 | 2026-12-09T15:00Z |
+| pharmacie | `/orders/:id` (CMD-0863) | 1280x800 | 35 | 29 | 29 | 0 | 0 | 1 | 1 | 2026-12-09T14:35Z |
 | **TOTAL R215** | **64 écrans** | 390×844 + 1280×800 | **1525** | **1152** | **1039** | **83 (0 réel)** | **30 (0 réel)** | **5** | **45** | 2026-12-09T13:45Z |
 
 ### Contrôles pilotés à la main en plus du harnais (parcours métier complets)
