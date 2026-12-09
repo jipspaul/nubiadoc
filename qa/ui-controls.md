@@ -1,4 +1,4 @@
-## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **92 audits d'écran, 1844 contrôles inventoriés par le harnais et 719 activés** (620 OK · **64 « morts » et 35 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
+## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **97 audits d'écran, 1867 contrôles inventoriés par le harnais et 739 activés** (629 OK · **75 « morts » et 35 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
 
 > **Les 2 défauts réels** sortis de ce dépouillement : **#9075** (barre de recherche de
 > `patient /pharmacy/send` qui n'accepte aucun caractère — corrigée et re-prouvée dans la ronde) et
@@ -60,9 +60,11 @@
 | patient | `/appointments/slots` | 390 | 0.496 | 17 | 7 | 7 | 0 | 0 | 0 | 8 | 0 | 2026-12-09 |
 | patient | `/book` | 390 | 0.530 | 18 | 10 | 10 | 0 | 0 | 0 | 0 | 4 | 2026-12-09 |
 | patient | `/cgu` | 390 | 0.893 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/cgu (anon)` | 390 | 0.893 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | patient | `/coverage-setup` | 390 | 0.921 | 7 | 7 | 2 | 5 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | patient | `/documents` | 390 | — | 30 | 18 | 16 | 1 | 1 | 0 | 6 | 6 | 2026-12-09 |
 | patient | `/financial` | 390 | — | 8 | 7 | 6 | 0 | 1 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/forgot-password (anon)` | 390 | 0.936 | 3 | 2 | 1 | 1 | 0 | 1 | 0 | 0 | 2026-12-09 |
 | patient | `/home-care` | 390 | — | 18 | 13 | 13 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/implant-passport` | 390 | — | 7 | 5 | 5 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/implant-passport/f4d2bade-054a-44de-a385-14f6fcc0544d` | 390 | 0.910 | 3 | 2 | 2 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
@@ -84,6 +86,7 @@
 | patient | `/rdv/ca7a8190-1dca-47a5-bf65-80ead6080a4d/modifier` | 390 | 0.974 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/rdv/ca7a8190-1dca-47a5-bf65-80ead6080a4d/prepare` | 390 | 0.980 | 2 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | patient | `/reviews` | 390 | — | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/signup (anon)` | 390 | 0.935 | 5 | 4 | 2 | 2 | 0 | 1 | 0 | 0 | 2026-12-09 |
 | patient | `/treatment-plans` | 390 | — | 9 | 8 | 6 | 0 | 2 | 0 | 1 | 0 | 2026-12-09 |
 | pharmacie | `/` | 0 | 0.460 | 28 | 22 | 16 | 0 | 6 | 0 | 0 | 5 | 2026-12-09 |
 | pharmacie | `/devis` | 0 | 0.736 | 26 | 13 | 11 | 2 | 0 | 0 | 12 | 0 | 2026-12-09 |
@@ -112,6 +115,7 @@
 | praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/periodontal-chart` | 1280 | 0.778 | 58 | 14 | 13 | 0 | 1 | 0 | 24 | 19 | 2026-12-09 |
 | praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/treatment-plans` | 1280 | 0.647 | 33 | 12 | 10 | 2 | 0 | 0 | 18 | 0 | 2026-12-09 |
 | praticien | `/questionnaire-templates` | 0 | 0.989 | 3 | 1 | 1 | 0 | 0 | 0 | 2 | 0 | 2026-12-09 |
+| praticien | `/register-pro (anon)` | 1280 | 0.978 | 13 | 12 | 4 | 8 | 0 | 0 | 0 | 1 | 2026-12-09 |
 | praticien | `/stock` | 0 | 0.721 | 21 | 1 | 1 | 0 | 0 | 0 | 19 | 0 | 2026-12-09 |
 | praticien | `/stock-inventory` | 0 | 0.732 | 33 | 12 | 12 | 0 | 0 | 0 | 19 | 0 | 2026-12-09 |
 | praticien | `/tasks` | 0 | 0.981 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 2026-12-09 |
@@ -137,6 +141,7 @@
 | secretariat | `/messages` | 0 | 0.720 | 36 | 15 | 14 | 1 | 0 | 0 | 20 | 0 | 2026-12-09 |
 | secretariat | `/notification-preferences` | 0 | 0.959 | 12 | 12 | 11 | 0 | 1 | 0 | 0 | 0 | 2026-12-09 |
 | secretariat | `/onboard` | 1280 | 0.992 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 2026-12-09 |
+| secretariat | `/onboard (anon)` | 1280 | 0.992 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | secretariat | `/patients` | 0 | 0.713 | 39 | 21 | 20 | 1 | 0 | 0 | 0 | 2 | 2026-12-09 |
 | secretariat | `/patients/new` | 0 | 0.930 | 7 | 6 | 2 | 3 | 1 | 1 | 0 | 0 | 2026-12-09 |
 | secretariat | `/reprise-donnees` | 1280 | 0.726 | 25 | 14 | 14 | 0 | 0 | 0 | 0 | 10 | 2026-12-09 |
@@ -197,6 +202,13 @@
 > pas ces cartes, dont le libellé passe par `textContent`) : **à mesurer en hauteur de carte avant/après
 > clic à la prochaine ronde** avant toute conclusion.
 
+> **6 écrans ANONYMES (hors session) audités pour la première fois, tous propres** : `patient /signup`
+> (formulaire complet + case CGU), `/forgot-password`, `/cgu`, `praticien /register-pro` (13 contrôles :
+> Prénom, Nom, E-mail pro, Mot de passe ×2 avec bascule d'affichage, RPPS, ADELI, Raison sociale, SIRET,
+> Spécialité), `secretariat /onboard`. Les 10 verdicts « MORT » y sont **tous** des `[input]` non
+> activés par le harnais plus une `[checkbox]` CGU (artefact `aria-checked`) — familles déjà dépouillées
+> ci-dessus, aucun défaut réel.
+>
 > **Écrans encore jamais audités, à prendre en priorité à la ronde suivante** :
 > `praticien /cabinet-setup`, `/register-pro`, `patient /rdv/:id/prepare`, `/rdv/:id/modifier`,
 > `/questionnaire-medical/:cabinetId`, `/implant-passport/:id`, `/account-setup`, `/coverage-setup`,

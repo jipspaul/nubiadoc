@@ -1,4 +1,4 @@
-## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **12 findings** (#9073 P1, #9075 P1, #9077 P1, #9078 P2, #9079 P1, #9081 P2, #9083 P2, #9084 P3, #9085 P3, #9086 P2, #9087 P3, #9090 P2) + **2 commentaires d'extension** — **5/5 apps parcourues**, **92 audits d'écran (719 contrôles activés)**, **9 écrans comparés à leur maquette**, **0 doublon skippé**, et **4 findings corrigés, mergés ET re-prouvés en live pendant la ronde** (#9073, #9075, #9079, #9081)
+## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **12 findings** (#9073 P1, #9075 P1, #9077 P1, #9078 P2, #9079 P1, #9081 P2, #9083 P2, #9084 P3, #9085 P3, #9086 P2, #9087 P3, #9090 P2) + **2 commentaires d'extension** — **5/5 apps parcourues**, **97 audits d'écran (739 contrôles activés)**, **9 écrans comparés à leur maquette**, **0 doublon skippé**, et **4 findings corrigés, mergés ET re-prouvés en live pendant la ronde** (#9073, #9075, #9079, #9081)
 
 > **Ciblage diff-driven (Étape 1bis).** 4 merges depuis le dernier commit de registre
 > (`f599d436` → `dac45c309`), 7 fichiers front touchés → 3 zones : `send_prescription_{page,cubit}.dart`
