@@ -26,16 +26,21 @@ class DependentsPage extends StatelessWidget {
           leading: backOrHomeLeading(context),
           title: BlocBuilder<DependentsCubit, DependentsState>(
             builder: (context, state) {
+              final loaded = switch (state) {
+                DependentsLoaded() => state,
+                DependentsMutationFailed() => state.previousState,
+                _ => null,
+              };
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('Mes proches'),
-                  if (state is DependentsLoaded)
+                  if (loaded != null)
                     Text(
                       _dependentsSubtitle(
-                        state.dependents.length,
-                        state.pendingAccessRequests.length,
+                        loaded.dependents.length,
+                        loaded.pendingAccessRequests.length,
                       ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
@@ -97,7 +102,15 @@ class _DependentsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<DependentsCubit, DependentsState>(
+    return BlocConsumer<DependentsCubit, DependentsState>(
+      listenWhen: (_, current) => current is DependentsMutationFailed,
+      listener: (context, state) {
+        if (state is DependentsMutationFailed) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(state.message)),
+          );
+        }
+      },
       builder: (context, state) {
         if (state is DependentsLoading) {
           return const _DependentsSkeleton();
@@ -108,103 +121,110 @@ class _DependentsBody extends StatelessWidget {
             onRetry: () => context.read<DependentsCubit>().load(),
           );
         }
+        if (state is DependentsMutationFailed) {
+          return _buildLoaded(context, state.previousState);
+        }
         if (state is DependentsLoaded) {
-          if (state.dependents.isEmpty &&
-              state.sentAccessRequests.isEmpty &&
-              state.receivedAccessRequests.isEmpty) {
-            return NubiaEmptyState(
-              key: const Key('dependents_empty'),
-              icon: Icons.people_outline,
-              title: 'Aucun proche',
-              subtitle: 'Ajoutez un enfant ou un proche que vous gérez.',
-              action: Builder(
-                builder: (context) => NubiaButton(
-                  key: const Key('add_dependent_fab'),
-                  label: 'Ajouter un proche',
-                  icon: Icons.person_add_alt_1,
-                  onPressed: () => _openAddDependentSheet(context),
-                ),
-              ),
-            );
-          }
-          return Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  children: [
-                    if (state.account != null)
-                      _SelfAccountCard(account: state.account!),
-                    if (state.dependents.isNotEmpty) ...[
-                      const _SectionHeader('COMPTES QUE VOUS GÉREZ'),
-                      // #9083 : les tuiles sont des enfants directs de la
-                      // `ListView` (plus de `Column` intermédiaire) pour que
-                      // la virtualisation s'applique — même motif que
-                      // `send_prescription_page.dart` (#9066).
-                      for (final dependent in state.dependents) ...[
-                        _DependentTile(
-                          dependent: dependent,
-                          disabled: state.mutating,
-                          nextAppointmentAt: state
-                              .nextAppointmentByDependentId[dependent.id],
-                        ),
-                        const Divider(height: 1),
-                      ],
-                      if (state.dependents.any((d) =>
-                          d.relationship == DependentRelationship.enfant))
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-                          child: _MajorityNotice(),
-                        ),
-                    ],
-                    if (state.receivedAccessRequests.isNotEmpty) ...[
-                      const _SectionHeader('DEMANDES REÇUES'),
-                      for (final request in state.receivedAccessRequests)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                          child: _ReceivedRequestTile(
-                            request: request,
-                            disabled: state.mutating,
-                          ),
-                        ),
-                    ],
-                    if (state.sentAccessRequests.isNotEmpty) ...[
-                      const _SectionHeader('DEMANDES ENVOYÉES'),
-                      for (final request in state.sentAccessRequests)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                          child: _SentRequestTile(
-                            request: request,
-                            disabled: state.mutating,
-                          ),
-                        ),
-                      if (state.hasPendingAccessRequest)
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          child: _ExpiryNotice(),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-              // #9083 : la seule affordance d'ajout était posée APRÈS la
-              // colonne de tous les comptes gérés — à 81 proches, ~13 500 px
-              // de défilement avant qu'elle n'existe dans l'arbre. Épinglée
-              // hors de la zone défilable (même motif que le pied « Ajouter
-              // un document » de `DocumentsPage`, #8806, et le CTA de
-              // `send_prescription_page.dart`, #9066), elle reste
-              // atteignable quel que soit le nombre de proches gérés.
-              SafeArea(
-                top: false,
-                child: const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: _AddDependentRow(key: Key('add_dependent_fab')),
-                ),
-              ),
-            ],
-          );
+          return _buildLoaded(context, state);
         }
         return const SizedBox.shrink();
       },
+    );
+  }
+
+  Widget _buildLoaded(BuildContext context, DependentsLoaded state) {
+    if (state.dependents.isEmpty &&
+        state.sentAccessRequests.isEmpty &&
+        state.receivedAccessRequests.isEmpty) {
+      return NubiaEmptyState(
+        key: const Key('dependents_empty'),
+        icon: Icons.people_outline,
+        title: 'Aucun proche',
+        subtitle: 'Ajoutez un enfant ou un proche que vous gérez.',
+        action: Builder(
+          builder: (context) => NubiaButton(
+            key: const Key('add_dependent_fab'),
+            label: 'Ajouter un proche',
+            icon: Icons.person_add_alt_1,
+            onPressed: () => _openAddDependentSheet(context),
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            children: [
+              if (state.account != null)
+                _SelfAccountCard(account: state.account!),
+              if (state.dependents.isNotEmpty) ...[
+                const _SectionHeader('COMPTES QUE VOUS GÉREZ'),
+                // #9083 : les tuiles sont des enfants directs de la
+                // `ListView` (plus de `Column` intermédiaire) pour que
+                // la virtualisation s'applique — même motif que
+                // `send_prescription_page.dart` (#9066).
+                for (final dependent in state.dependents) ...[
+                  _DependentTile(
+                    dependent: dependent,
+                    disabled: state.mutating,
+                    nextAppointmentAt:
+                        state.nextAppointmentByDependentId[dependent.id],
+                  ),
+                  const Divider(height: 1),
+                ],
+                if (state.dependents
+                    .any((d) => d.relationship == DependentRelationship.enfant))
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    child: _MajorityNotice(),
+                  ),
+              ],
+              if (state.receivedAccessRequests.isNotEmpty) ...[
+                const _SectionHeader('DEMANDES REÇUES'),
+                for (final request in state.receivedAccessRequests)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: _ReceivedRequestTile(
+                      request: request,
+                      disabled: state.mutating,
+                    ),
+                  ),
+              ],
+              if (state.sentAccessRequests.isNotEmpty) ...[
+                const _SectionHeader('DEMANDES ENVOYÉES'),
+                for (final request in state.sentAccessRequests)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: _SentRequestTile(
+                      request: request,
+                      disabled: state.mutating,
+                    ),
+                  ),
+                if (state.hasPendingAccessRequest)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: _ExpiryNotice(),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        // #9083 : la seule affordance d'ajout était posée APRÈS la
+        // colonne de tous les comptes gérés — à 81 proches, ~13 500 px
+        // de défilement avant qu'elle n'existe dans l'arbre. Épinglée
+        // hors de la zone défilable (même motif que le pied « Ajouter
+        // un document » de `DocumentsPage`, #8806, et le CTA de
+        // `send_prescription_page.dart`, #9066), elle reste
+        // atteignable quel que soit le nombre de proches gérés.
+        SafeArea(
+          top: false,
+          child: const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: _AddDependentRow(key: Key('add_dependent_fab')),
+          ),
+        ),
+      ],
     );
   }
 }

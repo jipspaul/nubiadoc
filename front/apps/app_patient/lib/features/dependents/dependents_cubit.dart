@@ -85,6 +85,22 @@ final class DependentsError extends DependentsState {
   List<Object?> get props => [message];
 }
 
+/// Échec d'une mutation (ajout/modification/suppression…) sur une liste déjà
+/// chargée — distinct de [DependentsError] : rien n'a changé côté serveur,
+/// donc la liste reste affichée (via [previousState]) plutôt que d'être
+/// remplacée par un écran d'erreur plein écran. Sans cet état dédié, l'échec
+/// d'un `PATCH` (ex. #9084, 422 `adult_requires_consent`) n'avait aucune
+/// fenêtre pour s'afficher : [DependentsError] était immédiatement écrasé par
+/// le `load()` qui suivait, dans le même tick — succès et échec rendaient
+/// alors exactement la même chose à l'écran (#9097).
+final class DependentsMutationFailed extends DependentsState {
+  final DependentsLoaded previousState;
+  final String message;
+  const DependentsMutationFailed(this.previousState, this.message);
+  @override
+  List<Object?> get props => [previousState, message];
+}
+
 class DependentsCubit extends Cubit<DependentsState>
     with SafeEmitMixin<DependentsState> {
   DependentsCubit({
@@ -168,19 +184,40 @@ class DependentsCubit extends Cubit<DependentsState>
     );
   }
 
+  /// Dernière liste connue, qu'elle soit affichée directement
+  /// ([DependentsLoaded]) ou derrière un échec de mutation encore non
+  /// acquitté ([DependentsMutationFailed]) — permet d'enchaîner des
+  /// mutations sans repasser par [DependentsError] tant qu'une liste a déjà
+  /// été chargée une fois.
+  DependentsLoaded? get _lastLoaded => switch (state) {
+        DependentsLoaded s => s,
+        DependentsMutationFailed s => s.previousState,
+        _ => null,
+      };
+
   void _emitMutating() {
-    final current = state;
-    if (current is DependentsLoaded) {
-      emit(current.copyWith(mutating: true));
+    final loaded = _lastLoaded;
+    if (loaded != null) {
+      emit(loaded.copyWith(mutating: true));
     }
   }
 
   Future<void> _reloadAfter(Future<Either<Failure, dynamic>> action) async {
+    final previous = _lastLoaded;
     final result = await action;
     await result.fold(
       (f) async {
-        safeEmit(DependentsError(f.message));
-        await load();
+        if (previous != null) {
+          // Rien n'a changé côté serveur : pas besoin de recharger, et
+          // surtout pas d'écraser l'état d'échec par un `load()` avant qu'il
+          // n'ait pu être rendu (#9097).
+          safeEmit(DependentsMutationFailed(
+            previous.copyWith(mutating: false),
+            f.message,
+          ));
+        } else {
+          safeEmit(DependentsError(f.message));
+        }
       },
       (_) async => load(),
     );
