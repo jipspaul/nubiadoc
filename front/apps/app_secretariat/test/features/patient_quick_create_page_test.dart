@@ -219,6 +219,88 @@ void main() {
     });
   });
 
+  group('PatientQuickCreatePage — validation client (#9063)', () {
+    testWidgets(
+        'téléphone invalide : bouton désactivé, errorText affiché, aucun '
+        'event', (tester) async {
+      when(() => bloc.state).thenReturn(const PatientsInitial());
+      await tester.pumpWidget(buildPage());
+
+      await tester.enterText(
+        find.byKey(const Key('patient_create_first_name_field')),
+        'Marie',
+      );
+      await tester.enterText(
+        find.byKey(const Key('patient_create_last_name_field')),
+        'Curie',
+      );
+      await tester.enterText(
+        find.byKey(const Key('patient_create_phone_field')),
+        'abcd',
+      );
+      await tester.pump();
+
+      expect(find.text('Numéro de téléphone invalide.'), findsOneWidget);
+
+      final button = tester.widget<FilledButton>(
+        find.descendant(
+          of: find.byKey(const Key('patient_create_submit_button')),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(button.onPressed, isNull);
+
+      await tester.tap(find.byKey(const Key('patient_create_submit_button')));
+      await tester.pump();
+
+      verifyNever(() => bloc.add(any()));
+    });
+
+    testWidgets('téléphone au format E.164 ou national : bouton actif',
+        (tester) async {
+      when(() => bloc.state).thenReturn(const PatientsInitial());
+      await tester.pumpWidget(buildPage());
+
+      await tester.enterText(
+        find.byKey(const Key('patient_create_first_name_field')),
+        'Marie',
+      );
+      await tester.enterText(
+        find.byKey(const Key('patient_create_last_name_field')),
+        'Curie',
+      );
+      await tester.enterText(
+        find.byKey(const Key('patient_create_phone_field')),
+        '+33612340000',
+      );
+      await tester.pump();
+
+      expect(find.text('Numéro de téléphone invalide.'), findsNothing);
+
+      final button = tester.widget<FilledButton>(
+        find.descendant(
+          of: find.byKey(const Key('patient_create_submit_button')),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(button.onPressed, isNotNull);
+    });
+
+    testWidgets('prénom et nom sont bornés à 100 caractères', (tester) async {
+      when(() => bloc.state).thenReturn(const PatientsInitial());
+      await tester.pumpWidget(buildPage());
+
+      final firstName = tester.widget<NubiaTextField>(
+        find.byKey(const Key('patient_create_first_name_field')),
+      );
+      final lastName = tester.widget<NubiaTextField>(
+        find.byKey(const Key('patient_create_last_name_field')),
+      );
+      expect(firstName.maxLength, 100);
+      expect(lastName.maxLength, 100);
+    });
+  });
+
   group('PatientQuickCreatePage — date de naissance (#6843)', () {
     testWidgets(
         'taper sur le champ ouvre le sélecteur et envoie birthDate dans '

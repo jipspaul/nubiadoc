@@ -31,6 +31,29 @@ class _PatientQuickCreatePageState extends State<PatientQuickCreatePage> {
   DateTime? _birthDate;
   String? _correspondentId;
 
+  /// Borne serveur sur `prénom`/`nom` (#9063) — au-delà, l'API répond 422
+  /// sans le signaler ailleurs qu'ici.
+  static const _nameMaxLength = 100;
+
+  bool _phoneValid = true;
+
+  // Téléphone optionnel : E.164 (`+33612340000`) ou national (`0612345678`,
+  // espaces/points/tirets tolérés) — formats acceptés par l'API (#9063),
+  // vérifiés ici pour éviter l'aller-retour 422.
+  static final _phoneCharsRe = RegExp(r'^\+?[0-9 .-]+$');
+  static final _phoneNationalRe = RegExp(r'^0[0-9]{9}$');
+
+  static bool _isValidPhone(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return true;
+    if (!_phoneCharsRe.hasMatch(trimmed)) return false;
+    final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+    if (trimmed.startsWith('+')) {
+      return digits.length >= 8 && digits.length <= 15;
+    }
+    return _phoneNationalRe.hasMatch(digits);
+  }
+
   // Options du sélecteur « adressé par » (#7193) — chargement auxiliaire
   // direct via GetIt, même pattern que `_PatientSheetState._load` (fiche
   // patient, ce même fichier) pour une donnée secondaire au formulaire.
@@ -69,7 +92,9 @@ class _PatientQuickCreatePageState extends State<PatientQuickCreatePage> {
   }
 
   bool get _canSubmit =>
-      _firstName.text.trim().isNotEmpty && _lastName.text.trim().isNotEmpty;
+      _firstName.text.trim().isNotEmpty &&
+      _lastName.text.trim().isNotEmpty &&
+      _phoneValid;
 
   Future<void> _pickBirthDate(BuildContext context) async {
     final now = DateTime.now();
@@ -139,6 +164,7 @@ class _PatientQuickCreatePageState extends State<PatientQuickCreatePage> {
                   key: const Key('patient_create_first_name_field'),
                   controller: _firstName,
                   label: 'Prénom',
+                  maxLength: _nameMaxLength,
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 12),
@@ -146,6 +172,7 @@ class _PatientQuickCreatePageState extends State<PatientQuickCreatePage> {
                   key: const Key('patient_create_last_name_field'),
                   controller: _lastName,
                   label: 'Nom',
+                  maxLength: _nameMaxLength,
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 12),
@@ -154,6 +181,10 @@ class _PatientQuickCreatePageState extends State<PatientQuickCreatePage> {
                   controller: _phone,
                   label: 'Téléphone',
                   variant: NubiaTextFieldVariant.phone,
+                  errorText:
+                      _phoneValid ? null : 'Numéro de téléphone invalide.',
+                  onChanged: (v) =>
+                      setState(() => _phoneValid = _isValidPhone(v)),
                 ),
                 const SizedBox(height: 12),
                 GestureDetector(
