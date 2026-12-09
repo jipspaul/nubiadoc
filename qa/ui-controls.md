@@ -1,3 +1,153 @@
+## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **65 audits d'écran, 1366 contrôles inventoriés par le harnais et 523 activés** (442 OK · **48 « morts » et 33 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
+
+> **Les 2 défauts réels** sortis de ce dépouillement : **#9075** (barre de recherche de
+> `patient /pharmacy/send` qui n'accepte aucun caractère — corrigée et re-prouvée dans la ronde) et
+> **#9078** (« Appeler » sans aucun effet ni retour, sur `secretariat /patients` et `patient /pharmacy`).
+> Tous les autres verdicts négatifs sont des artefacts, dépouillés ci-dessous.
+>
+> **Correctifs de lecture de cette ronde — quatre familles d'artefacts, dont deux NOUVELLES :**
+> 1. **`sig()` ne lit pas `aria-checked`** (déjà connu, re-rencontré) : les 8 radios d'ordonnance de
+>    `/pharmacy/send` et les 15 facettes de `pharmacie /devis`, `/stock`, `/messages` et
+>    `secretariat /devis` ressortaient « MORTS ». Re-mesurées en comptant les **références réellement
+>    rendues** : « Brouillons » → 13 `Brouillon`, « Envoyés » → 25 `Envoyé`, « Acceptés » → 25 `Accepté`,
+>    « Refusés / expirés » → 21 `Refusé` + 4 `Expiré`. **Elles filtrent.**
+> 2. **NOUVEAU — `sig()` ne voit ni les téléchargements ni `window.open`.** 8 boutons d'action de
+>    `secretariat /devis` et `/stock` ressortaient « MORTS » ; sous instrumentation
+>    (`page.on('download')`, `context.on('page')`, `window.open` patché via `addInitScript`) les 8
+>    **fonctionnent** : `Exporter (CSV)` → `suivi_devis.csv` téléchargé ; `PDF` → URL signée ouverte +
+>    PDF téléchargé ; `Envoyer` → `POST …/send` 200 ; `Relancer` (devis) → `POST …/remind` 200 +
+>    « Relance envoyée au patient. » ; `Renouveler`/`Voir`/`Réorienter` (stock) → volet de détail
+>    (91→106 nœuds). **Règle retenue : aucun verdict MORT sur un bouton d'export, de PDF ou d'ouverture
+>    externe n'est recevable sans ces trois écoutes.**
+> 3. **NOUVEAU — l'inventaire par libellé *contenu* attrape les `group` fusionnés.** Deux mesures ont
+>    été faussées avant d'être refaites : « Créer le dossier » a d'abord matché un `group` de 1280×466
+>    (clic atterri sur « Téléphone », faux « submit mort »), et « Ajouter un proche » a été déclaré
+>    absent après 144 000 px alors qu'il apparaît à **13 500 px** (#9083). **Règle retenue : pour
+>    mesurer ou cliquer un contrôle, exiger `aria-label` *exactement égal* à la cible ET
+>    `role === 'button'`.**
+> 4. **Les `[input]`/`[textarea]` ne sont pas activés par le harnais** (il ne fait que cliquer) : tout
+>    « MORT » sur un champ est nul tant qu'une frappe réelle n'a pas été jouée. Vérifiés à la main cette
+>    ronde : `secretariat /patients/new` (Prénom/Nom/Téléphone — OK, bornes et validation prouvées),
+>    `praticien /patients` (« Rechercher un patient » — OK, 35→24 contrôles), `praticien /team-messages`
+>    (« Écrire à l'équipe… » — OK, `value="Dubois"`), `patient /documents` (OK, 39→26). **Seul
+>    `/pharmacy/send` était réellement mort → #9075.**
+> 5. **Les 4xx « contractuels » font de faux « CASSÉS ».** 7 sur `praticien /devis` + 3 sur
+>    `patient /financial` et `/treatment-plans` = `GET …/attestation` → **404 documenté** (« Aucune
+>    attestation déposée → 404 » ; cycle complet re-prouvé en 201/200/409/422). 6 sur
+>    `praticien /patients` = **403 de la garde « relation de soin »** (vérifié à l'API : 200 sur un
+>    patient suivi, 403 sur un patient créé par le secrétariat sans RDV). 6 sur `pharmacie /` =
+>    `409 items_not_prepared`, garde légitime qui s'explique à l'écran (#8976). Les « CASSÉS » sur
+>    « Retour » = le `403 /cabinet/audit-log` du tableau de bord (connu, bloc b11).
+>
+> **Incidents d'infrastructure transitoires, corrélés aux 3 redéploiements de la ronde (06:50, 07:38,
+> 07:39) et NON rapportés** : 502 sur les assets de `pharmacie` (`FontManifest.json`,
+> `AssetManifest.bin.json`, `favicon.png`) et sur `wss://api…/v1/ws` — re-mesurés 200, et WebSocket
+> `OPEN` pour les jetons pharma et patient avec rejet sans jeton ; un échec CORS sur
+> `GET /v1/documents?category=dmsm` — re-mesuré **0/90 requêtes et 0/30 préflights** sans
+> `access-control-allow-origin` ; un `ERR_HTTP_RESPONSE_CODE_FAILURE` sur `secretariat /patients` — les
+> 7 routes re-testées rendent toutes 200 `text/html`.
+>
+> *Note : `near-white = —` signale un échec de la capture de mesure (timeout `sharp`), pas un écran vide ;
+> l'inventaire et les activations de ces lignes sont valides.*
+
+| app | écran/route | vw | near-white | inventoriés | activés | OK | morts | cassés | désactivés | nav déjà prouvée | non activés (budget) | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 0 | 0.956 | 9 | 8 | 7 | 1 | 0 | 0 | 0 | 0 | 2026-12-09 |
+| infirmiere | `/notification-preferences` | 0 | 0.975 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 2026-12-09 |
+| patient | `/` | 390 | 0.559 | 17 | 17 | 16 | 1 | 0 | 0 | 0 | 0 | 2026-12-09 |
+| patient | `/documents` | 390 | — | 30 | 18 | 16 | 1 | 1 | 0 | 6 | 6 | 2026-12-09 |
+| patient | `/financial` | 390 | — | 8 | 7 | 6 | 0 | 1 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/mes-rdv` | 390 | — | 17 | 12 | 11 | 1 | 0 | 0 | 5 | 0 | 2026-12-09 |
+| patient | `/messaging` | 390 | — | 14 | 6 | 6 | 0 | 0 | 0 | 5 | 0 | 2026-12-09 |
+| patient | `/notifications` | 390 | — | 21 | 16 | 11 | 0 | 5 | 0 | 1 | 2 | 2026-12-09 |
+| patient | `/pharmacy` | 0 | 0.919 | 7 | 5 | 4 | 1 | 0 | 0 | 2 | 0 | 2026-12-09 |
+| patient | `/pharmacy/orders` | 0 | 0.878 | 17 | 16 | 16 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/pharmacy/quotes` | 0 | 0.975 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/pharmacy/send` | 0 | 0.869 | 15 | 14 | 4 | 10 | 0 | 1 | 0 | 0 | 2026-12-09 |
+| patient | `/prescriptions` | 390 | — | 12 | 11 | 11 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/profile` | 390 | — | 17 | 7 | 6 | 1 | 0 | 0 | 6 | 0 | 2026-12-09 |
+| patient | `/reviews` | 390 | — | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/treatment-plans` | 390 | — | 9 | 8 | 6 | 0 | 2 | 0 | 1 | 0 | 2026-12-09 |
+| pharmacie | `/` | 0 | 0.460 | 28 | 22 | 16 | 0 | 6 | 0 | 0 | 5 | 2026-12-09 |
+| pharmacie | `/devis` | 0 | 0.736 | 26 | 13 | 11 | 2 | 0 | 0 | 12 | 0 | 2026-12-09 |
+| pharmacie | `/messages` | 0 | 0.783 | 12 | 5 | 1 | 4 | 0 | 0 | 6 | 0 | 2026-12-09 |
+| pharmacie | `/notification-preferences` | 0 | 0.959 | 9 | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 2026-12-09 |
+| pharmacie | `/stock` | 0 | 0.725 | 38 | 22 | 21 | 1 | 0 | 0 | 5 | 10 | 2026-12-09 |
+| praticien | `/` | 0 | 0.757 | 29 | 22 | 21 | 1 | 0 | 0 | 0 | 6 | 2026-12-09 |
+| praticien | `/act-categories` | 0 | 0.995 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| praticien | `/agenda` | 0 | 0.758 | 27 | 9 | 9 | 0 | 0 | 0 | 17 | 0 | 2026-12-09 |
+| praticien | `/cabinet-brief` | 0 | 0.972 | 6 | 4 | 4 | 0 | 0 | 0 | 2 | 0 | 2026-12-09 |
+| praticien | `/consent-templates` | 0 | 0.968 | 12 | 11 | 11 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| praticien | `/devis` | 0 | 0.767 | 26 | 7 | 0 | 0 | 7 | 0 | 18 | 0 | 2026-12-09 |
+| praticien | `/lab-stats` | 0 | 0.977 | 4 | 2 | 2 | 0 | 0 | 0 | 2 | 0 | 2026-12-09 |
+| praticien | `/lab-work-orders` | 0 | 0.664 | 24 | 4 | 4 | 0 | 0 | 0 | 19 | 0 | 2026-12-09 |
+| praticien | `/mes-conges` | 0 | 0.759 | 21 | 1 | 1 | 0 | 0 | 0 | 19 | 0 | 2026-12-09 |
+| praticien | `/messages` | 0 | 0.761 | 27 | 8 | 8 | 0 | 0 | 0 | 18 | 0 | 2026-12-09 |
+| praticien | `/notification-preferences` | 0 | 0.959 | 12 | 11 | 11 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| praticien | `/opportunites` | 0 | 0.757 | 29 | 6 | 6 | 0 | 0 | 0 | 22 | 0 | 2026-12-09 |
+| praticien | `/ordonnances` | 0 | 0.786 | 20 | 1 | 1 | 0 | 0 | 0 | 18 | 0 | 2026-12-09 |
+| praticien | `/patients` | 0 | 0.745 | 35 | 9 | 2 | 1 | 6 | 0 | 18 | 0 | 2026-12-09 |
+| praticien | `/questionnaire-templates` | 0 | 0.989 | 3 | 1 | 1 | 0 | 0 | 0 | 2 | 0 | 2026-12-09 |
+| praticien | `/stock` | 0 | 0.721 | 21 | 1 | 1 | 0 | 0 | 0 | 19 | 0 | 2026-12-09 |
+| praticien | `/stock-inventory` | 0 | 0.732 | 33 | 12 | 12 | 0 | 0 | 0 | 19 | 0 | 2026-12-09 |
+| praticien | `/tasks` | 0 | 0.981 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 2026-12-09 |
+| praticien | `/team-messages` | 0 | 0.702 | 25 | 5 | 4 | 1 | 0 | 1 | 18 | 0 | 2026-12-09 |
+| praticien | `/waiting-room` | 0 | 0.773 | 21 | 1 | 1 | 0 | 0 | 1 | 18 | 0 | 2026-12-09 |
+| secretariat | `/` | 0 | 0.684 | 35 | 18 | 17 | 1 | 0 | 0 | 0 | 16 | 2026-12-09 |
+| secretariat | `/admin-membres` | 0 | 0.753 | 21 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 2026-12-09 |
+| secretariat | `/admin-secretariats` | 0 | 0.754 | 21 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 2026-12-09 |
+| secretariat | `/agenda` | 0 | 0.638 | 96 | 18 | 18 | 0 | 0 | 0 | 17 | 60 | 2026-12-09 |
+| secretariat | `/appointment-motifs` | 0 | 0.756 | 22 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 2026-12-09 |
+| secretariat | `/appointments` | 0 | 0.708 | 31 | 9 | 8 | 1 | 0 | 0 | 21 | 0 | 2026-12-09 |
+| secretariat | `/bookable-slots` | 0 | 0.713 | 25 | 3 | 3 | 0 | 0 | 0 | 21 | 0 | 2026-12-09 |
+| secretariat | `/cabinet-brief` | 0 | 0.972 | 6 | 5 | 4 | 0 | 1 | 0 | 1 | 0 | 2026-12-09 |
+| secretariat | `/cabinet-payouts` | 0 | 0.691 | 26 | 2 | 2 | 0 | 0 | 2 | 21 | 0 | 2026-12-09 |
+| secretariat | `/cabinet-stats` | 0 | 0.739 | 22 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 2026-12-09 |
+| secretariat | `/conformite` | 0 | 0.984 | 4 | 4 | 2 | 1 | 1 | 0 | 0 | 0 | 2026-12-09 |
+| secretariat | `/conges` | 0 | 0.726 | 35 | 1 | 1 | 0 | 0 | 12 | 21 | 0 | 2026-12-09 |
+| secretariat | `/correspondents` | 0 | 0.720 | 51 | 18 | 18 | 0 | 0 | 0 | 21 | 11 | 2026-12-09 |
+| secretariat | `/devis` | 0 | 0.699 | 41 | 18 | 13 | 5 | 0 | 0 | 21 | 1 | 2026-12-09 |
+| secretariat | `/liste-attente` | 0 | 0.755 | 22 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 2026-12-09 |
+| secretariat | `/maintenance` | 0 | 0.717 | 25 | 3 | 3 | 0 | 0 | 0 | 21 | 0 | 2026-12-09 |
+| secretariat | `/messages` | 0 | 0.720 | 36 | 15 | 14 | 1 | 0 | 0 | 20 | 0 | 2026-12-09 |
+| secretariat | `/notification-preferences` | 0 | 0.959 | 12 | 12 | 11 | 0 | 1 | 0 | 0 | 0 | 2026-12-09 |
+| secretariat | `/patients` | 0 | 0.713 | 39 | 21 | 20 | 1 | 0 | 0 | 0 | 2 | 2026-12-09 |
+| secretariat | `/patients/new` | 0 | 0.930 | 7 | 6 | 2 | 3 | 1 | 1 | 0 | 0 | 2026-12-09 |
+| secretariat | `/salle-attente` | 0 | 0.742 | 23 | 2 | 2 | 0 | 0 | 1 | 19 | 0 | 2026-12-09 |
+| secretariat | `/stock` | 0 | 0.689 | 41 | 18 | 10 | 8 | 0 | 0 | 22 | 0 | 2026-12-09 |
+| secretariat | `/tasks` | 0 | 0.980 | 6 | 6 | 5 | 0 | 1 | 0 | 0 | 0 | 2026-12-09 |
+| secretariat | `/team-messages` | 0 | 0.663 | 27 | 5 | 4 | 1 | 0 | 0 | 21 | 0 | 2026-12-09 |
+
+> **Écrans audités à la main en plus du harnais (parcours métier complets, ~190 activations)** :
+> `patient /pharmacy/send` (recherche, radios, pharmacie, double-submit ×3, coupure réseau, BACK),
+> `patient /pharmacy/quotes` (défilement instrumenté jusqu'aux boutons de décision),
+> `patient /pharmacy/orders/:id` dans ses 3 états (`preparing`, `ready` avec QR, `picked_up`),
+> `patient /profile/consents` (les 2 droits RGPD activés, `window.open` instrumenté),
+> `patient /profile/dependents` (menu d'une tuile ouvert, 180 crans de défilement),
+> `patient /documents`, `/pharmacy/search`, `/appointments`, `/profile/referring-doctor/search`,
+> `patient /reviews`, `/oubliettes`, `/home-care`, `/implant-passport`,
+> `secretariat /patients/new` (borne de 100 car. mesurée à l'unité, 6 formats de téléphone, création
+> réelle → 201, double-submit), `secretariat /patients` (volet patient : les 3 actions mesurées —
+> `Nouveau RDV` 130 px, `Encaisser` 116 px, `Appeler` 101 px, **#9060 tenu**), `secretariat /devis`,
+> `/stock`, `/conformite` (facette « Clôturés »), `praticien /tasks` (facette « Historique »),
+> `praticien /consultation?id=` aux deux viewports, et le spotlight ⌘K des 2 back-offices.
+>
+> **Clarification consignée, non rapportée** : `patient /reviews` atteint **sans paramètre** rend
+> « Aucun avis pour ce prestataire. » et **n'émet aucune requête** — c'est le contrat explicite de
+> `reviews_bloc.dart:27-31` (« Pas de prestataire ciblé … état vide explicite plutôt qu'un appel API
+> voué à échouer »). La route est conçue pour `?providerId=` (liste) ou `?appointmentId=` (formulaire),
+> et **aucune navigation interne de l'app ne mène à `/reviews` nu** — seul un accès direct par URL y
+> arrive. Le libellé reste discutable hors contexte prestataire ; à arbitrer côté design, pas un défaut.
+>
+> **Écrans jamais audités, à prendre en priorité à la ronde suivante** : `secretariat /reprise-donnees`,
+> `/onboard`, `/admin-secretariats` (budget épuisé), `praticien /cabinet-setup`, `/register-pro`,
+> `patient /book`, `/appointments/slots`, `/rdv/:id/prepare`, `/rdv/:id/modifier`,
+> `/questionnaire-medical/:cabinetId`, `/implant-passport/:id`, `/account-setup`, `/coverage-setup`,
+> `/cgu`, `/signup`, et les sous-écrans `praticien /ordonnances/new`,
+> `/patients/:id/dental-chart`, `/patients/:id/periodontal-chart`, `/patients/:id/courrier`.
+
+---
+
 ## Ronde R213 — 2026-12-07 (06:00–09:00 UTC) — **20 audits d'écran, 514 contrôles inventoriés par le harnais et 322 activés** (314 OK · **5 « morts » et 3 « cassés » BRUTS, dépouillés un par un → 0 défaut réel**) **+ ~140 activations pilotées à la main** sur 14 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient, infirmière) et 1280×800 (3 apps pro), plus 1440/1680/1920 en passes de mesure
 
 > **Méthode inchangée** (inventaire issu du rendu `flt-semantics[role]` + `<input>`/`<textarea>`, activation
