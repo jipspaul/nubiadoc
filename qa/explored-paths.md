@@ -15520,6 +15520,18 @@ Le filtre d'octet NUL réel, lui, est testé ailleurs — cf. `reject_nul_byte` 
 | `tunnel-ssr-reservation` | 2026-12-06T19:33Z | **OK** | **Première couverture POST du tunnel.** `/`, `/robots.txt`, `/sitemap.xml` (36 URLs, **toutes en 200**), `/recherche` → 303, facette inconnue → 404, slug inconnu → 404. En-têtes de sécurité présents (`CSP frame-ancestors 'none'`, `HSTS 2 ans`, `X-Frame-Options: DENY`, `nosniff`, `referrer-policy`). Mécanique « **3 jours de créneaux cliquables** » vérifiée sur `/dentiste/paris-3e` : chaque puce horaire est un `<a href="/reservation/confirmer?providerId=…&slotId=…">`. Formulaire de confirmation complet (prénom/nom/naissance/téléphone/e-mail/motif + case de consentement requise). **Validation éprouvée** : sans consentement, e-mail malformé, prénom vide, naissance future, prénom 500 car. → **422** avec message ; téléphone invalide → **422 avec un message dédié** ; créneau inconnu → **410**. **Réservation réelle aboutie** et créneau **consommé** (`410 « Ce créneau n'est plus disponible »` à la relecture). Note : le prénom accepte `<script>alert(1)</script>` (déjà présent en base depuis R79/R162) — **vérifié non exploitable** : la page de confirmation **n'écho pas** le prénom (ni brut, ni échappé) et les apps pro rendent sur canvas Flutter. |
 | `a2ui-demo-garde-kdebugmode` | 2026-12-06T19:18Z | **OK** | `patient /a2ui-demo` rend **« Page introuvable »** en production : la garde `if (kDebugMode)` saluée par la maquette du tableau de bord praticien (#4539) **tient bien** dans le build déployé. `qa/route-manifest.md` le liste encore comme route `authed` — **note de mise à jour du manifeste**, pas un défaut produit. |
 
+> **Boucles ouvertes léguées par R214.** (a) **X12 par REPROGRAMMATION cabinet** (et non par
+> annulation, seul chemin déjà couvert au registre) : non abouti faute de temps en fin de ronde — la
+> création du RDV de test a buté sur le schéma d'entrée (`POST /v1/bookings` exige un `hold_token`
+> du tunnel hold→confirm, `bookings.rs:33-45` ; `POST /v1/appointments` a rendu 422 sur le corps
+> essayé). **À reprendre en premier** : créer le RDV via `POST /v1/holds` puis `POST /v1/bookings`,
+> reprogrammer en `PATCH /v1/cabinet/appointments/:id {slot_id}` et vérifier le type de notification
+> reçu côté patient ainsi que le compteur de non-lues (4 411 au relevé de clôture).
+> (b) `praticien /patients/:id/treatment-plans` : la carte **`QA211 plan de traitement`** (Brouillon,
+> 3 phases) ne se déplie pas au clic alors que ses voisines le font — à mesurer en hauteur de carte
+> avant/après clic (cf. `ui-controls.md`). (c) `secretariat /agenda` : la restitution visuelle du
+> drapeau `callback_requested_at` sur la carte de RDV reste absente — arbitrage design à confirmer.
+
 > **Boucles ouvertes pour la ronde suivante.** (a) `b7` : `near=` (forme texte) et le tri par
 > distance restent à jouer — le reste de la famille géo a été refermé dans la ronde (ligne
 > `b7-annuaire-filtres-geo`). (b) **Boucle refermée dans la ronde** : la famille
