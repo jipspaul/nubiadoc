@@ -1,4 +1,4 @@
-## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **79 audits d'écran, 1550 contrôles inventoriés par le harnais et 620 activés** (537 OK · **49 « morts » et 34 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
+## Ronde R214 — 2026-12-09 (06:00–09:00 UTC) — **92 audits d'écran, 1844 contrôles inventoriés par le harnais et 719 activés** (620 OK · **64 « morts » et 35 « cassés » BRUTS, dépouillés un par un → 2 défauts réels**) **+ ~190 activations pilotées à la main** sur 19 écrans de parcours métier ; **5/5 apps parcourues**, viewports 390×844 (patient) et 1280×800 (3 apps pro), plus 1680×860 en passe de mesure
 
 > **Les 2 défauts réels** sortis de ce dépouillement : **#9075** (barre de recherche de
 > `patient /pharmacy/send` qui n'accepte aucun caractère — corrigée et re-prouvée dans la ronde) et
@@ -55,14 +55,17 @@
 | infirmiere | `/` | 0 | 0.956 | 9 | 8 | 7 | 1 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | infirmiere | `/notification-preferences` | 0 | 0.975 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | patient | `/` | 390 | 0.559 | 17 | 17 | 16 | 1 | 0 | 0 | 0 | 0 | 2026-12-09 |
+| patient | `/account-setup` | 390 | 0.930 | 5 | 4 | 2 | 2 | 0 | 1 | 0 | 0 | 2026-12-09 |
 | patient | `/appointments` | 390 | — | 18 | 15 | 15 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/appointments/slots` | 390 | 0.496 | 17 | 7 | 7 | 0 | 0 | 0 | 8 | 0 | 2026-12-09 |
 | patient | `/book` | 390 | 0.530 | 18 | 10 | 10 | 0 | 0 | 0 | 0 | 4 | 2026-12-09 |
 | patient | `/cgu` | 390 | 0.893 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/coverage-setup` | 390 | 0.921 | 7 | 7 | 2 | 5 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | patient | `/documents` | 390 | — | 30 | 18 | 16 | 1 | 1 | 0 | 6 | 6 | 2026-12-09 |
 | patient | `/financial` | 390 | — | 8 | 7 | 6 | 0 | 1 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/home-care` | 390 | — | 18 | 13 | 13 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/implant-passport` | 390 | — | 7 | 5 | 5 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/implant-passport/f4d2bade-054a-44de-a385-14f6fcc0544d` | 390 | 0.910 | 3 | 2 | 2 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/mes-rdv` | 390 | — | 17 | 12 | 11 | 1 | 0 | 0 | 5 | 0 | 2026-12-09 |
 | patient | `/messaging` | 390 | — | 14 | 6 | 6 | 0 | 0 | 0 | 5 | 0 | 2026-12-09 |
 | patient | `/notifications` | 390 | — | 21 | 16 | 11 | 0 | 5 | 0 | 1 | 2 | 2026-12-09 |
@@ -77,6 +80,9 @@
 | patient | `/profile/dependents` | 390 | — | 19 | 7 | 7 | 0 | 0 | 0 | 5 | 0 | 2026-12-09 |
 | patient | `/profile/notifications` | 390 | 0.904 | 12 | 8 | 8 | 0 | 0 | 3 | 1 | 0 | 2026-12-09 |
 | patient | `/profile/referring-doctor` | 390 | — | 2 | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/questionnaire-medical/11111111-1111-1111-1111-111111111111` | 390 | 0.929 | 2 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 2026-12-09 |
+| patient | `/rdv/ca7a8190-1dca-47a5-bf65-80ead6080a4d/modifier` | 390 | 0.974 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
+| patient | `/rdv/ca7a8190-1dca-47a5-bf65-80ead6080a4d/prepare` | 390 | 0.980 | 2 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-09 |
 | patient | `/reviews` | 390 | — | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | patient | `/treatment-plans` | 390 | — | 9 | 8 | 6 | 0 | 2 | 0 | 1 | 0 | 2026-12-09 |
 | pharmacie | `/` | 0 | 0.460 | 28 | 22 | 16 | 0 | 6 | 0 | 0 | 5 | 2026-12-09 |
@@ -88,6 +94,7 @@
 | praticien | `/act-categories` | 0 | 0.995 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | praticien | `/agenda` | 0 | 0.758 | 27 | 9 | 9 | 0 | 0 | 0 | 17 | 0 | 2026-12-09 |
 | praticien | `/cabinet-brief` | 0 | 0.972 | 6 | 4 | 4 | 0 | 0 | 0 | 2 | 0 | 2026-12-09 |
+| praticien | `/cabinet-setup` | 1280 | 0.971 | 5 | 4 | 2 | 2 | 0 | 1 | 0 | 0 | 2026-12-09 |
 | praticien | `/consent-templates` | 0 | 0.968 | 12 | 11 | 11 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | praticien | `/devis` | 0 | 0.767 | 26 | 7 | 0 | 0 | 7 | 0 | 18 | 0 | 2026-12-09 |
 | praticien | `/lab-stats` | 0 | 0.977 | 4 | 2 | 2 | 0 | 0 | 0 | 2 | 0 | 2026-12-09 |
@@ -97,7 +104,13 @@
 | praticien | `/notification-preferences` | 0 | 0.959 | 12 | 11 | 11 | 0 | 0 | 0 | 1 | 0 | 2026-12-09 |
 | praticien | `/opportunites` | 0 | 0.757 | 29 | 6 | 6 | 0 | 0 | 0 | 22 | 0 | 2026-12-09 |
 | praticien | `/ordonnances` | 0 | 0.786 | 20 | 1 | 1 | 0 | 0 | 0 | 18 | 0 | 2026-12-09 |
+| praticien | `/ordonnances/new?patientId=d0000000-0000-0000-0000-0000000000d1` | 1280 | 0.761 | 34 | 12 | 10 | 2 | 0 | 2 | 19 | 0 | 2026-12-09 |
 | praticien | `/patients` | 0 | 0.745 | 35 | 9 | 2 | 1 | 6 | 0 | 18 | 0 | 2026-12-09 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1` | 1280 | 0.658 | 41 | 14 | 14 | 0 | 0 | 0 | 0 | 26 | 2026-12-09 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/courrier` | 1280 | 0.713 | 48 | 14 | 14 | 0 | 0 | 0 | 19 | 14 | 2026-12-09 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/dental-chart` | 1280 | 0.730 | 55 | 14 | 13 | 1 | 0 | 0 | 14 | 26 | 2026-12-09 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/periodontal-chart` | 1280 | 0.778 | 58 | 14 | 13 | 0 | 1 | 0 | 24 | 19 | 2026-12-09 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/treatment-plans` | 1280 | 0.647 | 33 | 12 | 10 | 2 | 0 | 0 | 18 | 0 | 2026-12-09 |
 | praticien | `/questionnaire-templates` | 0 | 0.989 | 3 | 1 | 1 | 0 | 0 | 0 | 2 | 0 | 2026-12-09 |
 | praticien | `/stock` | 0 | 0.721 | 21 | 1 | 1 | 0 | 0 | 0 | 19 | 0 | 2026-12-09 |
 | praticien | `/stock-inventory` | 0 | 0.732 | 33 | 12 | 12 | 0 | 0 | 0 | 19 | 0 | 2026-12-09 |
@@ -160,6 +173,30 @@
 > `403 /cabinet/audit-log` du tableau de bord, et le seul « MORT » (`/audit-log` → champ « Entité »)
 > est un `[input]` non activé par le harnais.
 >
+
+> **Complément de fin de ronde — 18 écrans de plus, jamais audités jusqu'ici.** `praticien`
+> `/patients/:id` + `/dental-chart` (55 contrôles) + `/periodontal-chart` (58) + `/treatment-plans` (33)
+> + `/courrier` (48) + `/ordonnances/new?patientId=` (34) + `/cabinet-setup`, `patient /account-setup`,
+> `/coverage-setup`, `/implant-passport/:id`, `/rdv/:id/prepare`, `/rdv/:id/modifier`,
+> `/questionnaire-medical/:cabinetId`. **Un seul défaut réel en est sorti : #9090** (motif de refus faux
+> sur `/rdv/:id/modifier`). Verdicts négatifs dépouillés : les 3 radios de `/coverage-setup` sont
+> **fonctionnelles** (clic sur « AME » → `aria-checked:true`, les deux autres `false` — artefact
+> `aria-checked` déjà documenté) ; « Adulte » (`dental-chart`) est le segment **déjà actif** ; le
+> « CASSÉ » sur « Dent 48 » (`periodontal-chart`) est un **échec de handshake WebSocket 5xx concomitant**
+> du clic, pas un effet du clic — 25 connexions WS rejouées avec des jetons frais : **OPEN pour les 5
+> kinds** (patient, pro/practitioner, pro/secretary, pharma, nurse) et `CLOSE 1006` sans jeton, donc
+> non reproductible et non rapporté ; les champs de `/cabinet-setup` et `/account-setup` sont des
+> `[input]` non activés par le harnais (et `/cabinet-setup` reste par ailleurs couvert par #8974/#8975,
+> ouverts).
+>
+> **Boucle ouverte pour la ronde suivante** : sur `praticien /patients/:id/treatment-plans`, les cartes
+> de plan se déplient bien au clic (nœuds 96→98 sur `QA R206 plan`, 96→85 sur `QA R209 plan`) **sauf
+> `QA211 plan de traitement`** (Brouillon, 3 phases) qui reste à 96→96 sans requête ni navigation.
+> `QA R181 plan` (0 phase) est normal — il n'a rien à déplier. Le cas `QA211` n'a pas pu être
+> instrumenté assez finement dans le temps de la ronde (le sélecteur par `aria-label` exact ne retrouve
+> pas ces cartes, dont le libellé passe par `textContent`) : **à mesurer en hauteur de carte avant/après
+> clic à la prochaine ronde** avant toute conclusion.
+
 > **Écrans encore jamais audités, à prendre en priorité à la ronde suivante** :
 > `praticien /cabinet-setup`, `/register-pro`, `patient /rdv/:id/prepare`, `/rdv/:id/modifier`,
 > `/questionnaire-medical/:cabinetId`, `/implant-passport/:id`, `/account-setup`, `/coverage-setup`,
