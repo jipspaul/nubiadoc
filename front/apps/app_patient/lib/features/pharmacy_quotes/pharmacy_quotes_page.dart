@@ -5,6 +5,11 @@ import 'package:nubia_domain/nubia_domain.dart';
 
 import 'pharmacy_quotes_bloc.dart';
 
+/// Nombre de lignes de devis affichées en clair sur la carte avant repli
+/// derrière un total (#9079 : un devis peut compter plusieurs centaines de
+/// lignes).
+const _kItemsPreviewCount = 5;
+
 /// Devis d'officine reçus par le patient — consultation + décision (#6580 :
 /// jusqu'ici l'API notifiait un devis « à signer » sans qu'aucun écran patient
 /// ne permette de le voir, l'accepter ou le refuser).
@@ -177,7 +182,14 @@ class _PharmacyQuoteCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          for (final item in quote.items)
+          // #9079 : certains devis comptent plusieurs centaines de lignes ;
+          // `maxLines: 1` ne bornait que la largeur de chaque ligne, pas
+          // leur nombre, et la carte entière — avec elle « Accepter » /
+          // « Refuser » — pouvait s'étendre sur des dizaines de milliers de
+          // pixels. On affiche au plus [_kItemsPreviewCount] lignes, le
+          // reste résumé par un simple total (pas de détail dédié à router
+          // vers, cf. doc de classe de [PharmacyQuotesPage]).
+          for (final item in quote.items.take(_kItemsPreviewCount))
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
@@ -186,6 +198,17 @@ class _PharmacyQuoteCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium
                     ?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+          if (quote.items.length > _kItemsPreviewCount)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '+ ${quote.items.length - _kItemsPreviewCount} autres lignes',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
           const SizedBox(height: 6),
