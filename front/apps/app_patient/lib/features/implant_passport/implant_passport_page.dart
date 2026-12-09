@@ -94,10 +94,6 @@ class _ImplantPassportBody extends StatelessWidget {
         }
         if (state is ImplantPassportLoaded) {
           final implants = state.implants;
-          // #6560 : un unique défilement (en-tête, cartes et pied confondus)
-          // au lieu d'un bandeau/titre figés au-dessus et d'un pied figé en
-          // dessous d'une zone de liste à hauteur contrainte — ce qui
-          // rognait les cartes et les faisait passer sous le pied opaque.
           if (implants.isEmpty) {
             return ListView(
               padding: const EdgeInsets.all(16),
@@ -119,25 +115,51 @@ class _ImplantPassportBody extends StatelessWidget {
               ],
             );
           }
-          return ListView(
-            key: const Key('implant_passport_list'),
-            padding: const EdgeInsets.all(16),
+          return Column(
             children: [
-              const _ImplantPassportIntroBanner(),
-              const SizedBox(height: 20),
-              _ImplantGroupHeader(count: implants.length),
-              const SizedBox(height: 12),
-              for (var i = 0; i < implants.length; i++) ...[
-                if (i > 0) const SizedBox(height: 12),
-                _ImplantCard(implant: implants[i]),
-              ],
-              const SizedBox(height: 24),
-              _ExportPassportCard(
-                implantCount: implants.length,
-                onExport: () => context.read<ImplantPassportCubit>().export(),
+              Expanded(
+                child: ListView(
+                  key: const Key('implant_passport_list'),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    const _ImplantPassportIntroBanner(),
+                    const SizedBox(height: 20),
+                    _ImplantGroupHeader(count: implants.length),
+                    const SizedBox(height: 12),
+                    for (var i = 0; i < implants.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 12),
+                      _ImplantCard(implant: implants[i]),
+                    ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              const _LegalTraceabilityNotice(),
+              // #9101 : la carte « Emporter mon passeport » n'était atteignable
+              // qu'après la liste complète des implants — à 56 implants,
+              // 8 500 px de défilement avant que « Exporter en PDF » n'existe
+              // dans l'arbre. Épinglée hors de la zone défilable (même motif
+              // que `dependents_page.dart`, #9083, et
+              // `send_prescription_page.dart`, #9066), elle reste atteignable
+              // quel que soit le nombre d'implants posés ; la liste de cartes
+              // garde son propre défilement dans l'`Expanded` ci-dessus, donc
+              // aucune carte ne passe sous ce pied (évite de reproduire le
+              // rognage de #6560).
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Column(
+                    children: [
+                      _ExportPassportCard(
+                        implantCount: implants.length,
+                        onExport: () =>
+                            context.read<ImplantPassportCubit>().export(),
+                      ),
+                      const SizedBox(height: 12),
+                      const _LegalTraceabilityNotice(),
+                    ],
+                  ),
+                ),
+              ),
             ],
           );
         }

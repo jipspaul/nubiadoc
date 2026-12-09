@@ -192,10 +192,9 @@ void main() {
       when(() => listUseCase())
           .thenAnswer((_) async => const Right([_implant, secondImplant]));
 
-      // #6560 : bandeau, cartes et pied partagent désormais un unique
-      // défilement ; on agrandit la surface pour tout voir sans scroller.
-      await tester.binding.setSurfaceSize(const Size(800, 1600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      // #9101 : la carte « Emporter mon passeport » et le bandeau légal sont
+      // épinglés hors de la zone défilable — pas besoin d'agrandir la
+      // surface ni de défiler pour les trouver dans l'arbre.
       await tester.pumpWidget(buildPage());
       await tester.pumpAndSettle();
 
@@ -228,6 +227,29 @@ void main() {
     });
 
     testWidgets(
+        '« Exporter en PDF » reste dans l\'arbre sans défiler, même avec '
+        '56 implants (#9101)', (tester) async {
+      final manyImplants = List.generate(
+        56,
+        (i) => ImplantItem(id: 'implant-many-$i', brand: 'Nobel Biocare'),
+      );
+      when(() => listUseCase())
+          .thenAnswer((_) async => Right(manyImplants));
+
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('implant_passport_export_button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('implant_passport_legal_notice')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
         'échec export → la liste reste affichée, SnackBar avec Réessayer '
         'qui relance l\'export, pas la liste (#6345)', (tester) async {
       when(() => listUseCase())
@@ -239,16 +261,11 @@ void main() {
         )),
       );
 
-      // #6560 : bandeau, cartes et pied partagent désormais un unique
-      // défilement ; on agrandit la surface pour tout voir sans scroller.
-      await tester.binding.setSurfaceSize(const Size(800, 1600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(buildPage());
       await tester.pumpAndSettle();
 
       final exportButton =
           find.byKey(const Key('implant_passport_export_button'));
-      await tester.ensureVisible(exportButton);
       await tester.tap(exportButton);
       await tester.pumpAndSettle();
 
