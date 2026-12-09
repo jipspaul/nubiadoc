@@ -41,6 +41,32 @@ pub(crate) const ALLOWED_ACTS: &[&str] = &[
 /// Nombre max d'infirmières sollicitées par demande (fan-out).
 const MAX_OFFER_NURSES: i64 = 10;
 
+/// Valide `requested_acts` (vocabulaire fermé `ALLOWED_ACTS`) et renvoie la
+/// liste dédupliquée (ordre de première occurrence conservé) — utilisée aussi
+/// bien pour l'estimation (`pricing::estimate_visit_price`) que pour la
+/// création. Avant #9085, chaque appelant revalidait la liste **brute** (donc
+/// la borne de taille portait sur les doublons, pas sur les actes distincts)
+/// alors que la tarification dédupliquait déjà en silence : un acte répété
+/// passait la validation, était facturé une fois, mais stocké et affiché à
+/// l'infirmière tel quel. Dédupliquer ICI, avant stockage, aligne les trois
+/// vues (estimation, demande, offre) sur le même vocabulaire d'ensemble.
+pub(crate) fn validate_and_dedupe_acts(requested_acts: &[String]) -> Result<Vec<String>, AppError> {
+    let mut seen = std::collections::HashSet::new();
+    let mut deduped = Vec::new();
+    for act in requested_acts {
+        if !ALLOWED_ACTS.contains(&act.as_str()) {
+            return Err(AppError::ValidationError);
+        }
+        if seen.insert(act.as_str()) {
+            deduped.push(act.clone());
+        }
+    }
+    if deduped.is_empty() || deduped.len() > ALLOWED_ACTS.len() {
+        return Err(AppError::ValidationError);
+    }
+    Ok(deduped)
+}
+
 /// Vocabulaire fermé de `?status=` sur `GET /v1/account/visit-requests` —
 /// même énumération que le `CHECK` de `visit_request.status` (migration
 /// 0234). Toute valeur hors liste → 422 (#8884).
@@ -173,17 +199,10 @@ pub async fn create_visit_request(
     Json(body): Json<CreateVisitBody>,
 ) -> Result<(StatusCode, Json<VisitDto>), AppError> {
     // Validation : au moins un acte, tous connus, et pas plus que le
-    // catalogue n'en compte (#7663 : 200 entrées passaient en 201 — le
-    // barème dédupliquait déjà le prix, mais pas la ligne stockée/reservie).
-    if body.requested_acts.is_empty()
-        || body.requested_acts.len() > ALLOWED_ACTS.len()
-        || !body
-            .requested_acts
-            .iter()
-            .all(|a| ALLOWED_ACTS.contains(&a.as_str()))
-    {
-        return Err(AppError::ValidationError);
-    }
+    // catalogue n'en compte DISTINCTS (#7663 : 200 entrées passaient en 201 ;
+    // #9085 : un doublon passait aussi la validation et était stocké tel
+    // quel alors que la tarification le dédupliquait déjà en silence).
+    let requested_acts = validate_and_dedupe_acts(&body.requested_acts)?;
     // #7027 : `address` doit être un objet JSON (les apps le parsent en
     // `Map<String, dynamic>`) — un scalaire/tableau accepté ici serait
     // re-servi tel quel par les GET et ferait planter le cast côté client.
@@ -245,7 +264,7 @@ pub async fn create_visit_request(
 
     // Prix affiché au patient (#6117) : même barème qu'à l'estimation
     // (`pricing::estimate_price_cents`), figé sur la demande dès la création.
-    let estimated_price_cents = pricing::estimate_price_cents(&body.requested_acts);
+    let estimated_price_cents = pricing::estimate_price_cents(&requested_acts);
 
     // Insert 'requested' (RLS visit_request_patient_insert). Doublon actif → 409.
     // #8029 : `patient_display_name` n'est PLUS pris du client (champ libre,
@@ -266,7 +285,7 @@ pub async fn create_visit_request(
     .bind(geo_lat) // $2
     .bind(geo_lng) // $3
     .bind(&body.address) // $4
-    .bind(&body.requested_acts) // $5
+    .bind(&requested_acts) // $5
     .bind(&body.notes) // $6
     .bind(estimated_price_cents) // $7
     .fetch_one(&mut *tx)
@@ -600,4 +619,51 @@ pub async fn cancel_account_visit_request(
         );
     }
     Ok(Json(visit))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_empty_acts() {
+        assert!(validate_and_dedupe_acts(&[]).is_err());
+    }
+
+    #[test]
+    fn rejects_unknown_act() {
+        let acts = vec!["acte_inconnu".to_string()];
+        assert!(validate_and_dedupe_acts(&acts).is_err());
+    }
+
+    #[test]
+    fn dedupes_while_preserving_first_occurrence_order() {
+        let acts = vec![
+            "injection".to_string(),
+            "pansement".to_string(),
+            "injection".to_string(),
+        ];
+        assert_eq!(
+            validate_and_dedupe_acts(&acts).unwrap(),
+            vec!["injection".to_string(), "pansement".to_string()]
+        );
+    }
+
+    /// #9085 : 6 copies du même acte connu ne doivent plus passer la
+    /// validation comme 6 actes distincts — la borne de taille porte
+    /// désormais sur les valeurs dédupliquées.
+    #[test]
+    fn six_copies_of_the_same_act_dedupe_to_one() {
+        let acts = vec!["injection".to_string(); 6];
+        assert_eq!(
+            validate_and_dedupe_acts(&acts).unwrap(),
+            vec!["injection".to_string()]
+        );
+    }
+
+    #[test]
+    fn accepts_all_distinct_known_acts() {
+        let acts: Vec<String> = ALLOWED_ACTS.iter().map(|a| a.to_string()).collect();
+        assert_eq!(validate_and_dedupe_acts(&acts).unwrap(), acts);
+    }
 }

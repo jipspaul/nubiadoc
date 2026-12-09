@@ -14,7 +14,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::{AppError, PatientAccountClaims};
-use crate::nurse::requests::ALLOWED_ACTS;
+use crate::nurse::requests::{validate_and_dedupe_acts, ALLOWED_ACTS};
 
 /// Frais de déplacement forfaitaire (visite à domicile), en centimes.
 const CALLOUT_FEE_CENTS: i32 = 2500;
@@ -73,22 +73,14 @@ pub async fn estimate_visit_price(
         lng = body.lng,
         "visit price estimate requested"
     );
-    if body.requested_acts.is_empty()
-        || body.requested_acts.len() > ALLOWED_ACTS.len()
-        || !body
-            .requested_acts
-            .iter()
-            .all(|a| ALLOWED_ACTS.contains(&a.as_str()))
-    {
-        return Err(AppError::ValidationError);
-    }
+    let requested_acts = validate_and_dedupe_acts(&body.requested_acts)?;
     // #7299 : endpoint jumeau de create_visit_request (#7228) — mêmes bornes
     // géographiques, sinon lat=999/lng=181 passent ici en 200.
     if !(-90.0..=90.0).contains(&body.lat) || !(-180.0..=180.0).contains(&body.lng) {
         return Err(AppError::ValidationError);
     }
     Ok(Json(EstimateVisitResponse {
-        estimated_price_cents: estimate_price_cents(&body.requested_acts),
+        estimated_price_cents: estimate_price_cents(&requested_acts),
     }))
 }
 
