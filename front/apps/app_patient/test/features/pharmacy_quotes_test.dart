@@ -264,6 +264,54 @@ void main() {
       expect(otherCard.state, NubiaCardState.static_);
     });
 
+    testWidgets(
+        '#9079 : un devis à plusieurs centaines de lignes ne repousse pas '
+        'Accepter/Refuser hors d\'écran — la carte en affiche au plus 5 et '
+        'résume le reste', (tester) async {
+      final bloc = MockPharmacyQuotesBloc();
+      final manyItemsQuote = PharmacyQuote(
+        id: 'q_big',
+        pharmacyId: 'ph1',
+        pharmacyName: 'Pharmacie du Rhône',
+        patientDisplayName: 'Marc D.',
+        orderId: 'o1',
+        items: List.generate(
+          500,
+          (i) => PharmacyQuoteItem(
+            label: 'Item $i',
+            quantity: 1,
+            unitPriceCents: 100,
+            amoPartCents: 0,
+            amcPartCents: 0,
+          ),
+        ),
+        totalCents: 50000,
+        status: PharmacyQuoteStatus.sent,
+        createdAt: DateTime(2026, 9, 5),
+        sentAt: DateTime(2026, 9, 5, 22, 36),
+      );
+      when(() => bloc.state)
+          .thenReturn(PharmacyQuotesLoaded([manyItemsQuote]));
+
+      await tester.pumpApp(
+        Scaffold(
+          body: BlocProvider<PharmacyQuotesBloc>.value(
+            value: bloc,
+            child: const PharmacyQuotesPage(),
+          ),
+        ),
+      );
+
+      expect(find.text('1 × Item 0'), findsOneWidget);
+      expect(find.text('1 × Item 4'), findsOneWidget);
+      expect(find.text('1 × Item 5'), findsNothing);
+      expect(find.text('+ 495 autres lignes'), findsOneWidget);
+      expect(
+          find.byKey(const Key('pharmacy_quote_accept_q_big')), findsOneWidget);
+      expect(
+          find.byKey(const Key('pharmacy_quote_refuse_q_big')), findsOneWidget);
+    });
+
     testWidgets('liste vide : état vide dédié', (tester) async {
       final bloc = MockPharmacyQuotesBloc();
       when(() => bloc.state).thenReturn(const PharmacyQuotesLoaded([]));
