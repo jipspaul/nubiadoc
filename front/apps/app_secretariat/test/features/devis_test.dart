@@ -2431,6 +2431,7 @@ void main() {
     late _MockDevisBloc bloc;
     late _MockCabinetQuotesRepository repo;
     late _MockCabinetPatientsRepository patientsRepo;
+    late _MockPatientDocumentsRepository documentsRepo;
 
     final quote = CabinetQuote(
       id: 'q1',
@@ -2460,6 +2461,7 @@ void main() {
       patientsRepo = _MockCabinetPatientsRepository();
       when(() => patientsRepo.getById('p1'))
           .thenAnswer((_) async => Right(patientWithPhone));
+      documentsRepo = _MockPatientDocumentsRepository();
       // Le volet (#5089) possède son propre DevisBloc (factory GetIt,
       // cf. pro_di.dart) pour ne pas interférer avec le bloc de la liste —
       // sans ça, l'ouvrir lève un GetIt StateError.
@@ -2469,9 +2471,7 @@ void main() {
           getQuote: GetCabinetQuoteUseCase(repo),
           sendQuote: SendCabinetQuoteUseCase(repo),
           remindQuote: RemindCabinetQuoteUseCase(repo),
-          getDownloadUrl: GetPatientDocumentDownloadUrlUseCase(
-            _MockPatientDocumentsRepository(),
-          ),
+          getDownloadUrl: GetPatientDocumentDownloadUrlUseCase(documentsRepo),
           createQuote: CreateCabinetQuoteUseCase(repo),
         ),
       );
@@ -2527,9 +2527,16 @@ void main() {
         find.descendant(of: sheet, matching: find.text('émis le 04/08/2026')),
         findsOneWidget,
       );
-      // #7368 : « Relancer le patient » n'apparaît que sur une facture
-      // échue (`quote.isOverdue`) — ce devis `sent` ne l'est pas.
-      expect(find.text('Relancer le patient'), findsNothing);
+      // #9103 : action primaire du pied de volet, dépendante du statut —
+      // « Relancer le patient » pour un devis `sent` (« à signer »). Distinct
+      // du bouton de relance de facture échue (#7205/#7368, `btn_relancer_
+      // patient`) : ce devis `sent` n'est pas `isOverdue`.
+      expect(
+        find.byKey(const Key('btn_devis_sheet_primary_action')),
+        findsOneWidget,
+      );
+      expect(find.text('Relancer le patient'), findsOneWidget);
+      expect(find.byKey(const Key('btn_relancer_patient')), findsNothing);
       expect(find.text('Appeler'), findsOneWidget);
       expect(
         find.byKey(const Key('devis_sheet_confidentiality_notice')),
@@ -2832,6 +2839,126 @@ void main() {
 
       verify(() => reminderRepo.send('q1')).called(1);
       verifyNever(() => repo.sendQuote(any()));
+    });
+
+    testWidgets(
+        '#9103 : devis `sent` — l\'action primaire du pied de volet '
+        '(« Relancer le patient ») déclenche la relance de signature, '
+        'pas celle de facture échue', (tester) async {
+      tester.view.physicalSize = const Size(1360, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      when(() => repo.remindQuote('q1'))
+          .thenAnswer((_) async => const Right(null));
+      when(() => bloc.state).thenReturn(DevisLoaded([quote]));
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Julie Martin'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('btn_devis_sheet_primary_action')));
+      await tester.pumpAndSettle();
+
+      verify(() => repo.remindQuote('q1')).called(1);
+      verifyNever(() => repo.sendQuote(any()));
+      expect(find.text('Relance envoyée au patient.'), findsOneWidget);
+    });
+
+    testWidgets(
+        '#9103 : devis `draft` — l\'action primaire du pied de volet '
+        '(« Envoyer ») envoie le devis au patient', (tester) async {
+      tester.view.physicalSize = const Size(1360, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final draftQuote = CabinetQuote(
+        id: 'q1',
+        quoteRef: 'q1',
+        cabinetId: 'c1',
+        patientId: 'p1',
+        patientName: 'Julie Martin',
+        totalCents: 43592,
+        patientShareCents: 14850,
+        status: CabinetQuoteStatus.draft,
+        createdAt: DateTime(2026, 8, 4),
+      );
+      when(() => repo.getById(any()))
+          .thenAnswer((_) async => Right(draftQuote));
+      when(() => repo.sendQuote('q1'))
+          .thenAnswer((_) async => const Right(CabinetQuoteStatus.sent));
+      when(() => bloc.state).thenReturn(DevisLoaded([draftQuote]));
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Julie Martin'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('btn_devis_sheet_primary_action')),
+          matching: find.text('Envoyer'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('btn_devis_sheet_primary_action')));
+      await tester.pumpAndSettle();
+
+      verify(() => repo.sendQuote('q1')).called(1);
+    });
+
+    testWidgets(
+        '#9103 : devis `signed` non échu — l\'action primaire du pied de '
+        'volet est « PDF », pas « Relancer le patient »', (tester) async {
+      tester.view.physicalSize = const Size(1360, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final signedQuote = CabinetQuote(
+        id: 'q1',
+        quoteRef: 'q1',
+        cabinetId: 'c1',
+        patientId: 'p1',
+        patientName: 'Julie Martin',
+        totalCents: 43592,
+        patientShareCents: 14850,
+        status: CabinetQuoteStatus.signed,
+        createdAt: DateTime(2026, 8, 4),
+        documentId: 'doc-1',
+      );
+      when(() => repo.getById(any()))
+          .thenAnswer((_) async => Right(signedQuote));
+      when(() => documentsRepo.getDownloadUrl('p1', 'doc-1'))
+          .thenAnswer((_) async => const Right('https://docs.example/doc-1'));
+      when(() => bloc.state).thenReturn(DevisLoaded([signedQuote]));
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Julie Martin'));
+      await tester.pumpAndSettle();
+
+      final sheet = find.byKey(const Key('devis_sheet_q1'));
+      expect(
+        find.descendant(of: sheet, matching: find.text('Relancer le patient')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('btn_devis_sheet_primary_action')),
+          matching: find.text('PDF'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('btn_devis_sheet_primary_action')));
+      await tester.pumpAndSettle();
+
+      verify(() => documentsRepo.getDownloadUrl('p1', 'doc-1')).called(1);
     });
 
     testWidgets(

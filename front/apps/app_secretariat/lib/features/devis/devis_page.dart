@@ -703,7 +703,16 @@ class _DevisSheet extends StatelessWidget {
           border: Border(left: BorderSide(color: tokens.borderSubtle)),
         ),
         child: BlocConsumer<DevisBloc, DevisState>(
-          listenWhen: (previous, current) => current is DevisSendFailure,
+          // #9103 : la relance et le PDF sont désormais déclenchables depuis
+          // le pied du volet lui-même (plus seulement depuis la ligne de la
+          // liste) — même retour visible (snackbar/ouverture d'onglet) que
+          // `DevisPage` pour ces mêmes événements.
+          listenWhen: (previous, current) =>
+              current is DevisSendFailure ||
+              current is DevisReminded ||
+              current is DevisRemindFailure ||
+              current is DevisPdfDownloadReady ||
+              current is DevisPdfDownloadFailure,
           listener: (context, state) {
             if (state is DevisSendFailure) {
               ScaffoldMessenger.of(context)
@@ -714,6 +723,43 @@ class _DevisSheet extends StatelessWidget {
                     content: Text(
                       state.message.isEmpty
                           ? 'Envoi impossible.'
+                          : state.message,
+                    ),
+                  ),
+                );
+            } else if (state is DevisReminded) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(
+                    key: Key('devis_sheet_remind_snackbar'),
+                    content: Text('Relance envoyée au patient.'),
+                  ),
+                );
+            } else if (state is DevisRemindFailure) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    key: const Key('devis_sheet_remind_error_snackbar'),
+                    content: Text(
+                      state.message.isEmpty
+                          ? 'Relance impossible.'
+                          : state.message,
+                    ),
+                  ),
+                );
+            } else if (state is DevisPdfDownloadReady) {
+              openDocumentUrl(state.url);
+            } else if (state is DevisPdfDownloadFailure) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    key: const Key('devis_sheet_pdf_error_snackbar'),
+                    content: Text(
+                      state.message.isEmpty
+                          ? 'Téléchargement impossible.'
                           : state.message,
                     ),
                   ),
@@ -735,6 +781,32 @@ class _DevisSheet extends StatelessWidget {
               return _DevisSheetBody(quote: state.quote, onClose: onClose);
             }
             if (state is DevisSent) {
+              return _DevisSheetBody(quote: state.quote, onClose: onClose);
+            }
+            if (state is DevisRemindInProgress) {
+              return _DevisSheetBody(
+                quote: state.quote,
+                onClose: onClose,
+                reminding: true,
+              );
+            }
+            if (state is DevisReminded) {
+              return _DevisSheetBody(quote: state.quote, onClose: onClose);
+            }
+            if (state is DevisRemindFailure) {
+              return _DevisSheetBody(quote: state.quote, onClose: onClose);
+            }
+            if (state is DevisPdfDownloadInProgress) {
+              return _DevisSheetBody(
+                quote: state.quote,
+                onClose: onClose,
+                downloadingPdf: true,
+              );
+            }
+            if (state is DevisPdfDownloadReady) {
+              return _DevisSheetBody(quote: state.quote, onClose: onClose);
+            }
+            if (state is DevisPdfDownloadFailure) {
               return _DevisSheetBody(quote: state.quote, onClose: onClose);
             }
             if (state is DevisDetailError) {
@@ -823,16 +895,81 @@ StatusPillVariant _sheetStatusVariant(CabinetQuoteStatus status) {
 String _formatSheetDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/'
     '${d.month.toString().padLeft(2, '0')}/${d.year}';
 
+/// Action primaire du pied du volet, dépendante du statut (maquette `.cta`
+/// primaire, #9103) — même source de vérité que `_rowActionFor` (`widgets/
+/// devis_table.dart`), avec le libellé complet de la maquette plutôt que le
+/// libellé court de la colonne Action (« Relancer le patient », pas
+/// « Relancer ») puisque le volet n'a pas la contrainte de largeur d'une
+/// cellule de tableau. Dupliquée plutôt que partagée, même convention que
+/// les mappings de statut déjà dupliqués entre les deux fichiers.
+/// `null` pour un devis annulé : aucune action de statut n'a de sens dans
+/// un volet déjà ouvert sur ce devis (contrairement à « Voir » sur la
+/// ligne, qui ouvrirait ce même volet).
+@immutable
+class _SheetPrimaryAction {
+  const _SheetPrimaryAction(
+    this.label,
+    this.icon, {
+    this.sendsQuote = false,
+    this.remindsQuote = false,
+    this.downloadsPdf = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool sendsQuote;
+  final bool remindsQuote;
+  final bool downloadsPdf;
+}
+
+_SheetPrimaryAction? _sheetPrimaryActionFor(CabinetQuoteStatus status) {
+  switch (status) {
+    case CabinetQuoteStatus.draft:
+      return const _SheetPrimaryAction('Envoyer', Icons.send, sendsQuote: true);
+    case CabinetQuoteStatus.sent:
+      return const _SheetPrimaryAction(
+        'Relancer le patient',
+        Icons.send,
+        remindsQuote: true,
+      );
+    case CabinetQuoteStatus.expired:
+      return const _SheetPrimaryAction(
+        'Réémettre',
+        Icons.refresh,
+        sendsQuote: true,
+      );
+    case CabinetQuoteStatus.signed:
+    case CabinetQuoteStatus.paid:
+      return const _SheetPrimaryAction(
+        'PDF',
+        Icons.download,
+        downloadsPdf: true,
+      );
+    case CabinetQuoteStatus.cancelled:
+      return null;
+  }
+}
+
 class _DevisSheetBody extends StatefulWidget {
   const _DevisSheetBody({
     required this.quote,
     required this.onClose,
     this.sending = false,
+    this.reminding = false,
+    this.downloadingPdf = false,
   });
 
   final CabinetQuote quote;
   final VoidCallback onClose;
   final bool sending;
+
+  /// Relance en cours (#9103) — même rôle que [sending], côté
+  /// `DevisRemindInProgress`.
+  final bool reminding;
+
+  /// Récupération du PDF en cours (#9103) — même rôle que [sending], côté
+  /// `DevisPdfDownloadInProgress`.
+  final bool downloadingPdf;
 
   @override
   State<_DevisSheetBody> createState() => _DevisSheetBodyState();
@@ -878,6 +1015,9 @@ class _DevisSheetBodyState extends State<_DevisSheetBody> {
     final textTheme = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final hasItems = quote.items != null && quote.items!.isNotEmpty;
+    final primaryAction = _sheetPrimaryActionFor(quote.status);
+    final primaryActionInProgress =
+        widget.sending || widget.reminding || widget.downloadingPdf;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -998,8 +1138,41 @@ class _DevisSheetBodyState extends State<_DevisSheetBody> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          // `stretch` (#9103) : sans ça, chaque `NubiaButton` ne prend que la
+          // largeur de son contenu (il n'est pas plein largeur par défaut,
+          // cf. `nubia_button.dart` — `SizedBox(height: …)`, pas `width:
+          // double.infinity`), rendu en pastille au lieu des deux boutons
+          // pleine largeur de la maquette.
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Action primaire dépendante du statut (#9103, maquette
+              // panneau de droite, argument n°5) : jusque-là absente du
+              // volet, l'action du devis restait exclusivement accessible
+              // depuis la ligne de la liste.
+              if (primaryAction != null) ...[
+                NubiaButton(
+                  key: const Key('btn_devis_sheet_primary_action'),
+                  label: primaryAction.label,
+                  icon: primaryAction.icon,
+                  size: NubiaButtonSize.lg,
+                  isLoading: primaryActionInProgress,
+                  onPressed: primaryActionInProgress
+                      ? null
+                      : primaryAction.sendsQuote
+                          ? () => context
+                              .read<DevisBloc>()
+                              .add(DevisSendRequested(quote.id))
+                          : primaryAction.remindsQuote
+                              ? () => context
+                                  .read<DevisBloc>()
+                                  .add(DevisRemindRequested(quote.id))
+                              : () => context
+                                  .read<DevisBloc>()
+                                  .add(DevisDownloadPdfRequested(quote.id)),
+                ),
+                const SizedBox(height: 8),
+              ],
               NubiaButton(
                 key: const Key('btn_call_devis_secretariat'),
                 label: 'Appeler',
