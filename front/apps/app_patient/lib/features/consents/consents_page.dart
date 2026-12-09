@@ -1234,19 +1234,28 @@ class _ConsentWithdrawalSheetState extends State<_ConsentWithdrawalSheet> {
           ? context.read<ConsentsCubit>().pendingPharmacyOrderRef()
           : Future.value(null);
   bool _submitting = false;
+  String? _errorMessage;
 
   Future<void> _confirm() async {
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _errorMessage = null;
+    });
     final cubit = context.read<ConsentsCubit>();
     await cubit.toggle(widget.purpose, false);
     if (!mounted) return;
     final state = cubit.state;
-    // Échec (hors ligne, etc.) : le SnackBar `toggleError` de la page
-    // s'affiche déjà via son propre listener (#5215) — ici on ne fait que
-    // garder la feuille ouverte et redonner la main, plutôt que la fermer
-    // comme si le retrait avait réussi (#6488).
+    // Échec (hors ligne, etc.) : la feuille reste ouverte plutôt que de se
+    // fermer comme si le retrait avait réussi (#6488). Le SnackBar
+    // `toggleError` de la page (#5215) est inatteignable tant que cette
+    // feuille modale occupe l'écran — recouvert visuellement et exclu de
+    // l'arbre Semantics par la route modale (#9120) — donc affiché ici,
+    // dans la feuille elle-même, plutôt que sur la page en dessous.
     if (state is ConsentsLoaded && state.toggleError != null) {
-      setState(() => _submitting = false);
+      setState(() {
+        _submitting = false;
+        _errorMessage = state.toggleError;
+      });
       return;
     }
     Navigator.of(context).pop();
@@ -1306,6 +1315,13 @@ class _ConsentWithdrawalSheetState extends State<_ConsentWithdrawalSheet> {
             items: impact.unchanged,
           ),
           const SizedBox(height: 24),
+          if (_errorMessage case final error?) ...[
+            NubiaInlineError(
+              key: const Key('pharmacy_withdrawal_error'),
+              message: error,
+            ),
+            const SizedBox(height: 8),
+          ],
           NubiaButton(
             key: const Key('pharmacy_withdrawal_confirm_button'),
             label: 'Retirer ce consentement',
