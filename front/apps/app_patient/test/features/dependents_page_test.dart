@@ -1279,4 +1279,47 @@ void main() {
 
     expect(find.byKey(const Key('dependent_first_name')), findsOneWidget);
   });
+
+  testWidgets(
+      '« DEMANDES REÇUES »/« DEMANDES ENVOYÉES » précèdent « COMPTES QUE '
+      'VOUS GÉREZ », atteignables sans défiler 81 tuiles (#9102)',
+      (tester) async {
+    final manyDependents = List.generate(
+      81,
+      (i) => Dependent(
+        id: 'dep-many-$i',
+        firstName: 'Prénom$i',
+        lastName: 'Nom$i',
+        relationship: DependentRelationship.autre,
+      ),
+    );
+    whenListen(
+      cubit,
+      const Stream<DependentsState>.empty(),
+      initialState: DependentsLoaded(
+        manyDependents,
+        receivedAccessRequests: const [_receivedPending],
+        sentAccessRequests: [_pendingRequest],
+      ),
+    );
+
+    await _pump(tester, cubit);
+
+    // Pas de défilement : les deux en-têtes de demande doivent déjà être
+    // dans l'arbre, avant la section des 81 comptes gérés.
+    expect(find.text('DEMANDES REÇUES'), findsOneWidget);
+    expect(find.text('DEMANDES ENVOYÉES'), findsOneWidget);
+    expect(find.byKey(const Key('received_request_ar-10')), findsOneWidget);
+    expect(find.byKey(const Key('sent_request_ar-1')), findsOneWidget);
+
+    final receivedTop = tester.getTopLeft(find.text('DEMANDES REÇUES')).dy;
+    final sentTop = tester.getTopLeft(find.text('DEMANDES ENVOYÉES')).dy;
+    expect(receivedTop, lessThan(sentTop));
+
+    // La `ListView` virtualise : l'en-tête « COMPTES QUE VOUS GÉREZ »,
+    // désormais après les 2 sections de demandes, n'est donc plus construit
+    // tant qu'on n'a pas défilé jusqu'à lui — la preuve qu'il ne précède
+    // plus les demandes dans l'ordre de l'arbre.
+    expect(find.text('COMPTES QUE VOUS GÉREZ'), findsNothing);
+  });
 }
