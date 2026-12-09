@@ -54,12 +54,19 @@ class ModifyRdvLoaded extends ModifyRdvState {
   ];
 }
 
-/// #9090 : les trois causes de blocage de `Appointment.canModify` sont
-/// structurellement distinctes (statut non requested/confirmed, RDV déjà
-/// passé, préavis de 24h) et appellent chacune un message différent — les
-/// confondre fait annoncer « a lieu dans moins de 24h » à un RDV annulé il y
-/// a six ans.
-enum ModifyRdvBlockReason { past, cancelled, within24h }
+/// #9090/#9098 : les causes de blocage de `Appointment.canModify` sont
+/// structurellement distinctes (RDV déjà passé, préavis de 24h, et — pour un
+/// statut non requested/confirmed — annulé, honoré, absence, ou consultation
+/// en cours) et appellent chacune un message différent — les confondre fait
+/// annoncer « annulé » à un RDV pourtant honoré (#9098, suite de #9090).
+enum ModifyRdvBlockReason {
+  past,
+  cancelled,
+  within24h,
+  completed,
+  noShow,
+  inProgress,
+}
 
 /// RDV source non reprogrammable : toute reprogrammation est refusée par le
 /// back (préavis source, `appointments_actions.rs:161`) quel que soit le

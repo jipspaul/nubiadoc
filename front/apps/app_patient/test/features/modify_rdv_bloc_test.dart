@@ -195,4 +195,147 @@ void main() {
       verifyNever(() => searchSlots(providerId: any(named: 'providerId')));
     },
   );
+
+  // #9098 : suite de #9090, qui repliait `completed`/`noShow`/`checkedIn`/
+  // `inProgress` sur le motif "cancelled" — un RDV honoré ne doit pas
+  // s'entendre dire qu'il est annulé.
+  blocTest<ModifyRdvBloc, ModifyRdvState>(
+    'RDV completed : motif "completed", pas "cancelled"',
+    build: buildBloc,
+    setUp: () {
+      when(() => getAppointment(any())).thenAnswer(
+        (_) async => Right(
+          Appointment(
+            id: 'appt-1',
+            cabinetId: 'cab-1',
+            practitionerName: 'Dr Test',
+            practitionerSpecialty: 'Dentiste',
+            startsAt: DateTime.utc(2021, 3, 15, 10),
+            duration: const Duration(minutes: 30),
+            motif: 'Contrôle',
+            status: AppointmentStatus.completed,
+            type: AppointmentType.inPerson,
+            practitionerId: 'prac-1',
+          ),
+        ),
+      );
+    },
+    act: (bloc) => bloc.add(const ModifyRdvLoadRequested('appt-1')),
+    expect: () => [
+      isA<ModifyRdvLoading>(),
+      isA<ModifyRdvTooLate>().having(
+        (s) => s.reason,
+        'reason',
+        ModifyRdvBlockReason.completed,
+      ),
+    ],
+    verify: (_) {
+      verifyNever(() => searchSlots(providerId: any(named: 'providerId')));
+    },
+  );
+
+  blocTest<ModifyRdvBloc, ModifyRdvState>(
+    'RDV noShow : motif "noShow", pas "cancelled"',
+    build: buildBloc,
+    setUp: () {
+      when(() => getAppointment(any())).thenAnswer(
+        (_) async => Right(
+          Appointment(
+            id: 'appt-1',
+            cabinetId: 'cab-1',
+            practitionerName: 'Dr Test',
+            practitionerSpecialty: 'Dentiste',
+            startsAt: DateTime.utc(2020, 1, 13, 9),
+            duration: const Duration(minutes: 30),
+            motif: 'Contrôle',
+            status: AppointmentStatus.noShow,
+            type: AppointmentType.inPerson,
+            practitionerId: 'prac-1',
+          ),
+        ),
+      );
+    },
+    act: (bloc) => bloc.add(const ModifyRdvLoadRequested('appt-1')),
+    expect: () => [
+      isA<ModifyRdvLoading>(),
+      isA<ModifyRdvTooLate>().having(
+        (s) => s.reason,
+        'reason',
+        ModifyRdvBlockReason.noShow,
+      ),
+    ],
+    verify: (_) {
+      verifyNever(() => searchSlots(providerId: any(named: 'providerId')));
+    },
+  );
+
+  blocTest<ModifyRdvBloc, ModifyRdvState>(
+    'RDV checkedIn : motif "inProgress", pas "cancelled"',
+    build: buildBloc,
+    setUp: () {
+      when(() => getAppointment(any())).thenAnswer(
+        (_) async => Right(
+          Appointment(
+            id: 'appt-1',
+            cabinetId: 'cab-1',
+            practitionerName: 'Dr Test',
+            practitionerSpecialty: 'Dentiste',
+            startsAt: DateTime.now(),
+            duration: const Duration(minutes: 30),
+            motif: 'Contrôle',
+            status: AppointmentStatus.checkedIn,
+            type: AppointmentType.inPerson,
+            practitionerId: 'prac-1',
+          ),
+        ),
+      );
+    },
+    act: (bloc) => bloc.add(const ModifyRdvLoadRequested('appt-1')),
+    expect: () => [
+      isA<ModifyRdvLoading>(),
+      isA<ModifyRdvTooLate>().having(
+        (s) => s.reason,
+        'reason',
+        ModifyRdvBlockReason.inProgress,
+      ),
+    ],
+    verify: (_) {
+      verifyNever(() => searchSlots(providerId: any(named: 'providerId')));
+    },
+  );
+
+  blocTest<ModifyRdvBloc, ModifyRdvState>(
+    'RDV inProgress : motif "inProgress", pas "cancelled"',
+    build: buildBloc,
+    setUp: () {
+      when(() => getAppointment(any())).thenAnswer(
+        (_) async => Right(
+          Appointment(
+            id: 'appt-1',
+            cabinetId: 'cab-1',
+            practitionerName: 'Dr Test',
+            practitionerSpecialty: 'Dentiste',
+            startsAt: DateTime.now(),
+            duration: const Duration(minutes: 30),
+            motif: 'Contrôle',
+            status: AppointmentStatus.inProgress,
+            type: AppointmentType.inPerson,
+            practitionerId: 'prac-1',
+          ),
+        ),
+      );
+    },
+    act: (bloc) => bloc.add(const ModifyRdvLoadRequested('appt-1')),
+    expect: () => [
+      isA<ModifyRdvLoading>(),
+      isA<ModifyRdvTooLate>().having(
+        (s) => s.reason,
+        'reason',
+        ModifyRdvBlockReason.inProgress,
+      ),
+    ],
+    verify: (_) {
+      verifyNever(() => searchSlots(providerId: any(named: 'providerId')));
+    },
+  );
 }
