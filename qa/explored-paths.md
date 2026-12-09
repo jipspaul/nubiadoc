@@ -37,6 +37,17 @@
 | `file-attente-rdv-sortie-et-concurrence` | 2026-12-09T08:49Z | **OK — aucun cul-de-sac** | **La machine à états de la salle d'attente est SORTABLE de bout en bout**, ce qui referme en live la famille historique #3478 (« `call_next_patient` passe le RDV en `in_progress` SANS créer de `consultation_session` ; or `start_consultation` l'exige → cul-de-sac »). Séquence réellement jouée sur `f4ae0ed2-…` : salle d'attente → `checked_in` (attente 64 min affichée, initiales `MD`, `motif` visible) ; `POST /cabinet/waiting-room/call-next` → **200** `{called:true, patient_display_name:"Marc Dubois"}`, statut `in_consultation` ; `POST /cabinet/appointments/:id/start` → **200** avec **création d'une consultation** (`consultation_id:"70b6df30-…"`, `status:"in_progress"`) ; `POST /cabinet/consultations/:id/complete` → **200** `{next_step:"no_action"}`, consultation relue `completed` — et **le patient SORT de la file dans les deux vues** (praticien **0**, secrétariat **0**). Gardes : `complete` rejoué → **409** ; depuis `in_consultation`, `no-show` et `cancel` → **409 invalid_status** (transitions interdites refusées) ; `/cabinet/appointments/:id/complete` → **404** (la clôture est portée par la consultation, pas par le RDV). **Concurrence (famille #8735/#8743)** : **5 `call-next` simultanés** sur un patient déjà appelé → **5 × 409 `invalid_status`**, `called_at` et statut **inchangés** — aucune double-prise. RBAC : `call-next` ouvert au praticien **et** au secrétariat (200/200), refusé au patient (**403**), comme `GET /cabinet/waiting-room` (**403** patient). |
 | `interop-fhir-www-authenticate` | 2026-12-09T07:45Z | **bug (#9087) — 1re couverture du domaine** | Les `401` des 4 ressources FHIR ne portent **aucun** `WWW-Authenticate`, avec ou sans jeton, alors que `interop/error.rs:74-75` revendique RFC 6749/6750 (§3 = `MUST`). Le reste de la surface est **conforme** : `metadata` → 200 CapabilityStatement 4.0.1 ; `oauth/token` en form-urlencoded → `unsupported_grant_type` / `invalid_client` / `invalid_request` conformes, **anti-énumération tenue** (escalade de scope sur client inconnu indiscernable d'un mauvais secret), injection SQL dans `client_id` rejetée ; **cloisonnement bon** — aucun jeton applicatif (patient/pro/pharma) n'atteint les ressources FHIR. |
 
+### Re-vérification de clôture des correctifs déployés pendant la ronde (2026-12-09T08:52Z)
+
+| finding | assertion de clôture | mesure |
+|---|---|---|
+| #9073 | l'historique complet d'ordonnances est de retour, sans borne de page | **6 pages de curseur** suivies, **aucune** `limit` envoyée, **14 radios** rendus |
+| #9075 | la barre de recherche accepte la frappe et filtre | `input.value = "Lefèvre"`, radios **14 → 2** |
+| #9079 | les contrôles de décision sont atteignables sans défilement | **4 contrôles** `Accepter`/`Refuser` présents d'emblée, le premier à **y=562** (contre ~48 000 px avant) |
+| #9081 | les échéances sont formatées et les dates aberrantes filtrées | **73 libellés**, tous en `JJ/MM/AAAA`, plus aucun `-0001-01-01` ni `0001-01-01` |
+
+*(#9085, #9086 et #9087 sont mergés mais pas encore déployés — commentaires d'ordonnancement posés sur les trois issues.)*
+
 ### Scénarios re-prouvés CLEAN (preuve HTTP complète dans le journal de ronde)
 
 | scénario | last_check ISO | last_status | brief |
