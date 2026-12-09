@@ -477,6 +477,7 @@ void _registerUseCases(GetIt gi) {
     // account
     ..registerFactory(() => GetAccountUseCase(gi()))
     ..registerFactory(() => AddDependentUseCase(gi()))
+    ..registerFactory(() => UpdateDependentUseCase(gi()))
     ..registerFactory(() => DeleteDependentUseCase(gi()))
     ..registerFactory(() => SetConsentUseCase(gi()))
     ..registerFactory(() => GetAvatarUseCase(gi()))

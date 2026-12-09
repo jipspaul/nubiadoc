@@ -210,6 +210,7 @@ void registerPatient(GetIt gi) {
       getUpcomingAppointments: gi<GetUpcomingAppointmentsUseCase>(),
       getAccount: gi<GetAccountUseCase>(),
       add: gi<AddDependentUseCase>(),
+      update: gi<UpdateDependentUseCase>(),
       remove: gi<DeleteDependentUseCase>(),
       sendAccessRequest: gi<SendAccessRequestUseCase>(),
       resendAccessRequest: gi<ResendAccessRequestUseCase>(),

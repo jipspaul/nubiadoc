@@ -133,6 +133,42 @@ class AccountRepositoryImpl implements AccountRepository {
   }
 
   @override
+  Future<Either<Failure, Dependent>> updateDependent(
+    String id, {
+    String? firstName,
+    String? lastName,
+    DateTime? birthDate,
+    DependentRelationship? relationship,
+  }) async {
+    try {
+      final body = <String, dynamic>{
+        if (firstName != null) 'first_name': firstName,
+        if (lastName != null) 'last_name': lastName,
+        if (birthDate != null)
+          'birth_date': birthDate.toIso8601String().substring(0, 10),
+        if (relationship != null)
+          'relationship': _relationshipToString(relationship),
+      };
+      final dto = await _api.updateDependent(id, body);
+      return Right(dto.toDomain());
+    } on DioException catch (e) {
+      final apiCode = e.response?.data is Map
+          ? (e.response!.data as Map)['code'] as String?
+          : null;
+      if (e.response?.statusCode == 422 && apiCode == 'adult_requires_consent') {
+        return const Left(ValidationFailure(
+          message: "Ce proche est désormais majeur : vous ne pouvez plus "
+              'modifier ses informations sans son accord. Invitez-le comme '
+              'proche adulte pour obtenir un accès.',
+        ));
+      }
+      return Left(_mapError(e));
+    } catch (e) {
+      return const Left(ParseFailure());
+    }
+  }
+
+  @override
   Future<Either<Failure, void>> deleteDependent(String id) async {
     try {
       await _api.deleteDependent(id);

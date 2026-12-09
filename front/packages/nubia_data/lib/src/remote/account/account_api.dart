@@ -66,6 +66,13 @@ class AccountApi {
     return DependentDto.fromJson(response.data!);
   }
 
+  Future<DependentDto> updateDependent(
+      String id, Map<String, dynamic> body) async {
+    final response = await _dio
+        .patch<Map<String, dynamic>>('/account/dependents/$id', data: body);
+    return DependentDto.fromJson(response.data!);
+  }
+
   Future<void> deleteDependent(String id) async {
     await _dio.delete<void>('/account/dependents/$id');
   }

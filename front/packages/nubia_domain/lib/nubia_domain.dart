@@ -175,6 +175,7 @@ export 'src/repositories/user_settings_repository.dart';
 export 'src/usecases/account/get_account_use_case.dart';
 export 'src/usecases/account/add_dependent_use_case.dart';
 export 'src/usecases/account/delete_dependent_use_case.dart';
+export 'src/usecases/account/update_dependent_use_case.dart';
 export 'src/usecases/account/get_avatar_use_case.dart';
 export 'src/usecases/account/get_referring_doctor_use_case.dart';
 export 'src/usecases/account/set_referring_doctor_use_case.dart';
