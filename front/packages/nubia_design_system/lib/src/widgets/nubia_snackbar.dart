@@ -1,6 +1,7 @@
 // lib/presentation/widgets/nubia_snackbar.dart
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:nubia_design_system/src/theme/nubia_tokens.dart';
 
 /// Variants sémantiques du [NubiaSnackbar].
@@ -99,4 +100,21 @@ class NubiaSnackbar {
     messenger.hideCurrentSnackBar();
     return messenger.showSnackBar(snackBar);
   }
+}
+
+/// À appeler quand une tentative d'appel téléphonique (`callPhoneNumber` de
+/// `nubia_core`) a échoué — typiquement aucun gestionnaire `tel:` enregistré,
+/// cas par défaut d'un Chrome/Chromium desktop (#9078, même défaut que
+/// #9041/#9058 pour `mailto:`). Retombe sur un snackbar donnant le numéro à
+/// recopier : un appui sur « Appeler » doit toujours produire un retour
+/// observable, jamais rien du tout.
+void showCallFailureSnackbar(BuildContext context, String phoneNumber) {
+  NubiaSnackbar.show(
+    context: context,
+    message: "Aucune application d'appel détectée sur cet appareil. "
+        'Composez $phoneNumber.',
+    variant: NubiaSnackbarVariant.error,
+    actionLabel: 'Copier le numéro',
+    onAction: () => Clipboard.setData(ClipboardData(text: phoneNumber)),
+  );
 }

@@ -126,7 +126,12 @@ class PharmacyCard extends StatelessWidget {
                       label: 'Appeler',
                       icon: Icons.call,
                       variant: NubiaButtonVariant.secondary,
-                      onPressed: () => callPhoneNumber(pharmacy.phone!),
+                      onPressed: () async {
+                        final called = await callPhoneNumber(pharmacy.phone!);
+                        if (!called && context.mounted) {
+                          showCallFailureSnackbar(context, pharmacy.phone!);
+                        }
+                      },
                     ),
                   ),
               ],

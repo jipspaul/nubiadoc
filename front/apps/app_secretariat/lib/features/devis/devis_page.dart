@@ -1011,7 +1011,12 @@ class _DevisSheetBodyState extends State<_DevisSheetBody> {
                 // réellement indisponible, jamais en dur.
                 onPressed: (_patientPhone == null || _patientPhone!.isEmpty)
                     ? null
-                    : () => callPhoneNumber(_patientPhone!),
+                    : () async {
+                        final called = await callPhoneNumber(_patientPhone!);
+                        if (!called && context.mounted) {
+                          showCallFailureSnackbar(context, _patientPhone!);
+                        }
+                      },
               ),
             ],
           ),
