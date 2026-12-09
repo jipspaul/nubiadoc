@@ -158,28 +158,12 @@ class _DependentsBody extends StatelessWidget {
             children: [
               if (state.account != null)
                 _SelfAccountCard(account: state.account!),
-              if (state.dependents.isNotEmpty) ...[
-                const _SectionHeader('COMPTES QUE VOUS GÉREZ'),
-                // #9083 : les tuiles sont des enfants directs de la
-                // `ListView` (plus de `Column` intermédiaire) pour que
-                // la virtualisation s'applique — même motif que
-                // `send_prescription_page.dart` (#9066).
-                for (final dependent in state.dependents) ...[
-                  _DependentTile(
-                    dependent: dependent,
-                    disabled: state.mutating,
-                    nextAppointmentAt:
-                        state.nextAppointmentByDependentId[dependent.id],
-                  ),
-                  const Divider(height: 1),
-                ],
-                if (state.dependents
-                    .any((d) => d.relationship == DependentRelationship.enfant))
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    child: _MajorityNotice(),
-                  ),
-              ],
+              // #9102 : les demandes sont une file d'attente d'action
+              // (Relancer/Annuler/Répondre/Retirer l'accès), pas un
+              // archivage — elles passent donc AVANT « COMPTES QUE VOUS
+              // GÉREZ » pour rester atteignables quel que soit le nombre
+              // de proches gérés (l'en-tête les compte, cf. #9083 qui
+              // n'avait épinglé que le bouton d'ajout).
               if (state.receivedAccessRequests.isNotEmpty) ...[
                 const _SectionHeader('DEMANDES REÇUES'),
                 for (final request in state.receivedAccessRequests)
@@ -205,6 +189,28 @@ class _DependentsBody extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: _ExpiryNotice(),
+                  ),
+              ],
+              if (state.dependents.isNotEmpty) ...[
+                const _SectionHeader('COMPTES QUE VOUS GÉREZ'),
+                // #9083 : les tuiles sont des enfants directs de la
+                // `ListView` (plus de `Column` intermédiaire) pour que
+                // la virtualisation s'applique — même motif que
+                // `send_prescription_page.dart` (#9066).
+                for (final dependent in state.dependents) ...[
+                  _DependentTile(
+                    dependent: dependent,
+                    disabled: state.mutating,
+                    nextAppointmentAt:
+                        state.nextAppointmentByDependentId[dependent.id],
+                  ),
+                  const Divider(height: 1),
+                ],
+                if (state.dependents
+                    .any((d) => d.relationship == DependentRelationship.enfant))
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    child: _MajorityNotice(),
                   ),
               ],
             ],
