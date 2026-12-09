@@ -1,6 +1,6 @@
-## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **76 audits d'écran, 1 478 contrôles inventoriés, 1 424 activés et jugés** (1 390 OK · **0 mort** · 5 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 29 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, patient audité aux DEUX viewports (390×844 et 1280×800)
+## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **81 audits d'écran, 1 545 contrôles inventoriés, 1 491 activés et jugés** (1 456 OK · **0 mort** · 5 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 30 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, **les 5 apps auditées aux DEUX viewports** (390×844 et 1280×800)
 
-> **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 424 activations.**
+> **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 491 activations.**
 
 > **Les 3 « cassés » bruts, dépouillés :**
 > - `patient /financial` ×2 — le clic sur un devis SIGNÉ déclenche `GET /v1/quotes/:id/attestation → 404`.
@@ -161,6 +161,26 @@
 > contre-épreuve exécutée (« Appeler suivant » : réactivé dès qu'un patient est en salle d'attente ;
 > « Envoyer » : `disabled=true` champ vide → `disabled=false` à la première frappe), les 27 autres
 > par lecture du code et/ou du contrat d'API.
+
+
+### Complément R216 (4e vague) — app praticien au viewport MOBILE 390×844 (dernière combinaison app×viewport manquante)
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | non activés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|
+| praticien | `/` | 390 | 13 | 13 | 13 | 0 | 0 | 0 | 0 | 2026-12-09T21:30:00Z |
+| praticien | `/agenda` | 390 | 10 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-09T21:30:00Z |
+| praticien | `/waiting-room` | 390 | 4 | 3 | 3 | 0 | 0 | 1 | 0 | 2026-12-09T21:30:00Z |
+| praticien | `/patients` | 390 | 19 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-09T21:30:00Z |
+| praticien | `/consultation` | 390 | 21 | 21 | 21 | 0 | 0 | 0 | 0 | 2026-12-09T21:30:00Z |
+| **TOTAL 4e vague** | **5 écrans** | 390 | 67 | 66 | 66 | 0 | 0 | 1 | 1 | 2026-12-09T21:30:00Z |
+
+> Le désactivé est « Appeler suivant » (file vide à cet instant) — même contrôle, même raison, déjà
+> contre-éprouvé plus haut. L'app praticien, conçue pour tablette/PC, **reste utilisable à 390 px** :
+> aucun contrôle mort, aucun débordement, la salle d'attente se réduit à sa liste.
+
+> **TOTAL DÉFINITIF DE LA RONDE R216 : 81 audits d'écran · 1 545 contrôles inventoriés · 1 491 activés
+> et jugés · 1 456 OK · 0 MORT · 0 CASSÉ CONFIRMÉ · 30 désactivés tous prouvés · 54 non activés
+> (destructifs, volontairement épargnés).** Les 5 apps aux DEUX viewports + le tunnel SSR.
 
 
 ---
