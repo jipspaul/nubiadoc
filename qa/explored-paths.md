@@ -1,4 +1,4 @@
-## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **3 findings** (#9116 P1, #9118 P1, #9120 P1) — **5/5 apps parcourues + le tunnel SSR**, **89 audits d'écran (1 614 contrôles activés → 0 contrôle mort ou cassé confirmé)**, **10 écrans comparés à leur maquette (15 mécaniques exécutées)**, **les 12 lignes cross-app exercées (X1→X12)**, **0 doublon skippé**
+## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **3 findings** (#9116 P1, #9118 P1, #9120 P1) — **5/5 apps parcourues + le tunnel SSR**, **89 audits d'écran (1 614 contrôles activés → 0 contrôle mort ou cassé confirmé)**, **11 écrans comparés à leur maquette (15 mécaniques exécutées)**, **les 12 lignes cross-app exercées (X1→X12)**, **0 doublon skippé**
 
 > **Ciblage diff-driven (Étape 1bis).** 4 merges depuis le dernier commit de registre (`ab4f7d18..b2ceb979`),
 > tous des correctifs de la ronde R215 : #9109 (pied « Exporter en PDF » du passeport implantaire),
