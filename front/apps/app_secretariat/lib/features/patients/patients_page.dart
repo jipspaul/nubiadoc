@@ -1274,8 +1274,12 @@ class _PatientSheetState extends State<_PatientSheet> {
                 // « Nouveau … » malgré une largeur de volet suffisante pour
                 // les trois boutons. On pondère la répartition selon la
                 // longueur des libellés plutôt que de la diviser à l'égal.
+                // #9060 — #8518 avait donné le même poids (flex: 2) à
+                // « Encaisser » (9 car.) et « Appeler » (7 car.), qui ne
+                // pèsent pas pareil : seul « Encaisser » débordait. Poids
+                // proportionnels aux trois libellés (11 / 9 / 7 car.).
                 Expanded(
-                  flex: 3,
+                  flex: 9,
                   child: NubiaButton(
                     key: const Key('patient_sheet_new_appointment'),
                     label: 'Nouveau RDV',
@@ -1286,7 +1290,7 @@ class _PatientSheetState extends State<_PatientSheet> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  flex: 2,
+                  flex: 8,
                   child: NubiaButton(
                     key: const Key('patient_sheet_collect_payment'),
                     label: 'Encaisser',
@@ -1298,7 +1302,7 @@ class _PatientSheetState extends State<_PatientSheet> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  flex: 2,
+                  flex: 7,
                   child: NubiaButton(
                     key: const Key('patient_sheet_call'),
                     label: 'Appeler',
