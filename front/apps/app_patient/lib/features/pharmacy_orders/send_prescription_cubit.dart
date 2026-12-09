@@ -106,19 +106,22 @@ class SendPrescriptionCubit extends Cubit<SendPrescriptionState> {
     PharmacyOrderStatus.pickedUp,
   };
 
-  /// Borne la requête à une seule page API plutôt que de suivre le curseur
-  /// jusqu'à épuisement de tout l'historique (#9066 : 6 allers-retours
-  /// séquentiels, 9,5 s, pour ne garder au final qu'un sous-ensemble
-  /// éligible) — même logique bornée que [ListMyPrescriptionsUseCase.count]
-  /// (#8279).
-  static const _prescriptionsPageLimit = 100;
-
   /// [prescriptionId] présélectionne l'ordonnance d'une commande refusée
   /// que le patient renvoie à une autre pharmacie (#5351).
+  ///
+  /// Suit le curseur jusqu'à épuisement de tout l'historique (pas de
+  /// `limit`) : l'API trie par `created_at DESC`, donc bornée à une seule
+  /// page (#9066/#9069) l'écran ne voyait plus que les ordonnances les plus
+  /// récentes — si ce sont justement celles déjà transmises, toutes les
+  /// ordonnances éligibles plus anciennes devenaient inatteignables alors
+  /// que l'API les accepte toujours (#9073). Contrairement à
+  /// [ListMyPrescriptionsUseCase.count] (#8279), qui ne rend qu'un total
+  /// indépendant de la pagination, ici le contenu exact de chaque page
+  /// compte : une borne ne peut pas être posée sans retirer un choix réel au
+  /// patient.
   Future<void> load({String? prescriptionId}) async {
     emit(const SendPrescriptionLoading());
-    final prescriptionsResult =
-        await _listPrescriptions(limit: _prescriptionsPageLimit);
+    final prescriptionsResult = await _listPrescriptions();
     final ordersResult = await _listPharmacyOrders();
     final pharmacyResult = await _getMyPharmacy();
 
