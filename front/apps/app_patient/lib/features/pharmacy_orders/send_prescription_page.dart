@@ -72,16 +72,48 @@ class SendPrescriptionBody extends StatelessWidget {
   }
 }
 
-class _ReadyView extends StatelessWidget {
+class _ReadyView extends StatefulWidget {
   const _ReadyView({required this.state});
 
   final SendPrescriptionReady state;
+
+  @override
+  State<_ReadyView> createState() => _ReadyViewState();
+}
+
+class _ReadyViewState extends State<_ReadyView> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Filtre par praticien ou date affichée — #9066 : jusqu'à 76 ordonnances
+  /// empilées sans aucun moyen de restreindre la liste avant de choisir.
+  List<PatientPrescription> _filtered(
+    List<PatientPrescription> prescriptions,
+    MaterialLocalizations locale,
+  ) {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) return prescriptions;
+    return prescriptions.where((prescription) {
+      final date = locale
+          .formatShortDate(prescription.createdAt.toLocal())
+          .toLowerCase();
+      final prescriber = prescription.prescriberName?.toLowerCase() ?? '';
+      return date.contains(query) || prescriber.contains(query);
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cubit = context.read<SendPrescriptionCubit>();
     final locale = MaterialLocalizations.of(context);
+    final state = widget.state;
 
     if (state.prescriptions.isEmpty) {
       return const NubiaEmptyState(
@@ -92,70 +124,109 @@ class _ReadyView extends StatelessWidget {
       );
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('1. Choisissez l\'ordonnance',
-              style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          for (final prescription in state.prescriptions)
-            ListRow(
-              key: Key('prescription_${prescription.id}'),
-              title: prescription.prescriberName != null
-                  ? 'Ordonnance du '
-                      '${locale.formatShortDate(prescription.createdAt.toLocal())} '
-                      '— ${prescription.prescriberName}'
-                  : 'Ordonnance du ${locale.formatShortDate(prescription.createdAt.toLocal())}',
-              subtitle: [
-                if (prescription.lineCount > 0)
-                  '${prescription.lineCount} ligne'
-                      '${prescription.lineCount > 1 ? 's' : ''}',
-                prescription.status == PrescriptionStatus.sent
-                    ? 'Déjà transmise une fois'
-                    : 'Signée',
-              ].join(' · '),
-              trailing: state.selectedPrescription?.id == prescription.id
-                  ? const Icon(Icons.check_circle)
-                  : null,
-              selected: state.selectedPrescription?.id == prescription.id,
-              inMutuallyExclusiveGroup: true,
-              onTap: () => cubit.selectPrescription(prescription),
-            ),
-          const SizedBox(height: 24),
-          Text('2. Pharmacie destinataire', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          if (state.pharmacy != null)
-            PharmacyCard(pharmacy: state.pharmacy!)
-          else
-            const NubiaCard(
-              child: Text('Aucune pharmacie déclarée — choisissez-en une.'),
-            ),
-          const SizedBox(height: 8),
-          NubiaButton(
-            key: const Key('choose_other_pharmacy'),
-            label: state.pharmacy == null
-                ? 'Choisir une pharmacie'
-                : 'Choisir une autre pharmacie',
-            variant: NubiaButtonVariant.secondary,
-            onPressed: () async {
-              final pharmacy = await context
-                  .push<Pharmacy>('/pharmacy/search?selection=true');
-              if (pharmacy != null) {
-                cubit.selectPharmacy(pharmacy);
-              }
-            },
+    final filtered = _filtered(state.prescriptions, locale);
+
+    return Column(
+      children: [
+        Expanded(
+          // #9066 : une `Column` dans un `SingleChildScrollView` construit
+          // et met en page la liste entière d'un coup (76 lignes mesurées,
+          // 5 306 px) ; la `ListView` ne met en page que les lignes visibles.
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text('1. Choisissez l\'ordonnance',
+                  style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              NubiaSearchBar(
+                key: const Key('send_prescription_search'),
+                controller: _searchController,
+                hint: 'Rechercher par praticien ou date…',
+                onChanged: (value) => setState(() => _query = value),
+              ),
+              const SizedBox(height: 8),
+              if (filtered.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    'Aucune ordonnance ne correspond à '
+                    '« ${_query.trim()} ».',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                )
+              else
+                for (final prescription in filtered)
+                  ListRow(
+                    key: Key('prescription_${prescription.id}'),
+                    title: prescription.prescriberName != null
+                        ? 'Ordonnance du '
+                            '${locale.formatShortDate(prescription.createdAt.toLocal())} '
+                            '— ${prescription.prescriberName}'
+                        : 'Ordonnance du ${locale.formatShortDate(prescription.createdAt.toLocal())}',
+                    subtitle: [
+                      if (prescription.lineCount > 0)
+                        '${prescription.lineCount} ligne'
+                            '${prescription.lineCount > 1 ? 's' : ''}',
+                      prescription.status == PrescriptionStatus.sent
+                          ? 'Déjà transmise une fois'
+                          : 'Signée',
+                    ].join(' · '),
+                    trailing: state.selectedPrescription?.id == prescription.id
+                        ? const Icon(Icons.check_circle)
+                        : null,
+                    selected: state.selectedPrescription?.id == prescription.id,
+                    inMutuallyExclusiveGroup: true,
+                    onTap: () => cubit.selectPrescription(prescription),
+                  ),
+              const SizedBox(height: 24),
+              Text('2. Pharmacie destinataire',
+                  style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              if (state.pharmacy != null)
+                PharmacyCard(pharmacy: state.pharmacy!)
+              else
+                const NubiaCard(
+                  child: Text('Aucune pharmacie déclarée — choisissez-en une.'),
+                ),
+              const SizedBox(height: 8),
+              NubiaButton(
+                key: const Key('choose_other_pharmacy'),
+                label: state.pharmacy == null
+                    ? 'Choisir une pharmacie'
+                    : 'Choisir une autre pharmacie',
+                variant: NubiaButtonVariant.secondary,
+                onPressed: () async {
+                  final pharmacy = await context
+                      .push<Pharmacy>('/pharmacy/search?selection=true');
+                  if (pharmacy != null) {
+                    cubit.selectPharmacy(pharmacy);
+                  }
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          NubiaButton(
-            key: const Key('send_prescription_submit'),
-            label: 'Transmettre à la pharmacie',
-            isLoading: state.submitting,
-            onPressed: state.canSubmit ? cubit.submit : null,
+        ),
+        // #9066 : action de validation épinglée hors de la zone
+        // défilable — toujours visible, quel que soit le nombre
+        // d'ordonnances (même motif que le pied « Ajouter un document »
+        // de `DocumentsPage`, #8806).
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: NubiaButton(
+                key: const Key('send_prescription_submit'),
+                label: 'Transmettre à la pharmacie',
+                isLoading: state.submitting,
+                onPressed: state.canSubmit ? cubit.submit : null,
+              ),
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
