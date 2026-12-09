@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nubia_core/nubia_core.dart';
 import 'package:nubia_design_system/nubia_design_system.dart';
 import 'package:nubia_domain/nubia_domain.dart';
 
@@ -17,10 +18,11 @@ class TaskRow extends StatelessWidget {
   final bool showDivider;
 
   String? get _subtitle {
+    final dueDateLabel = NubiaDate.dueDateShort(task.dueDate);
     final parts = <String>[
       if (task.assigneeDisplayName != null) 'Pour ${task.assigneeDisplayName}',
       if (task.patientDisplayName != null) task.patientDisplayName!,
-      if (task.dueDate != null) 'Échéance ${task.dueDate}',
+      if (dueDateLabel != null) 'Échéance $dueDateLabel',
     ];
     return parts.isEmpty ? null : parts.join(' · ');
   }

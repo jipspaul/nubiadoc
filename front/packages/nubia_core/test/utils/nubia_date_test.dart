@@ -20,6 +20,31 @@ void main() {
     });
   });
 
+  group('NubiaDate.dueDateShort', () {
+    test('formate une échéance ISO en date courte française', () {
+      expect(NubiaDate.dueDateShort('2027-01-15'), '15/01/2027');
+    });
+
+    test('retourne null pour une entrée nulle', () {
+      expect(NubiaDate.dueDateShort(null), isNull);
+    });
+
+    test('retourne null pour une entrée non parsable', () {
+      expect(NubiaDate.dueDateShort('pas-une-date'), isNull);
+    });
+
+    test('retourne null pour une année aberrante antérieure à 1900 (#9081)',
+        () {
+      expect(NubiaDate.dueDateShort('-0001-01-01'), isNull);
+      expect(NubiaDate.dueDateShort('0001-01-01'), isNull);
+      expect(NubiaDate.dueDateShort('1800-01-01'), isNull);
+    });
+
+    test('accepte la borne basse 1900', () {
+      expect(NubiaDate.dueDateShort('1900-01-01'), '01/01/1900');
+    });
+  });
+
   group('NubiaDate.monthsSince', () {
     test('compte les mois pleins écoulés entre deux dates', () {
       expect(
