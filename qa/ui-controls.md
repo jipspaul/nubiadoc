@@ -107,6 +107,7 @@
 | secretariat | `/reprise-donnees` | 1280x800 | 27 | 21 | 18 | 3 | 0 | 1 | 1 | 2026-12-09T13:45Z |
 | secretariat | `/salle-attente` | 1280x800 | 25 | 21 | 21 | 0 | 0 | 1 | 1 | 2026-12-09T13:45Z |
 | secretariat | `/tasks` | 1280x800 | 5 | 4 | 4 | 0 | 0 | 0 | 0 | 2026-12-09T13:45Z |
+| secretariat | `/devis` (après le fix #9105, 1280×800) | 1280x800 | 58 | — | — | — | — | — | — | 2026-12-09T14:10Z |
 | **TOTAL R215** | **64 écrans** | 390×844 + 1280×800 | **1525** | **1152** | **1039** | **83 (0 réel)** | **30 (0 réel)** | **5** | **45** | 2026-12-09T13:45Z |
 
 ### Contrôles pilotés à la main en plus du harnais (parcours métier complets)
