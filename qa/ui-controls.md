@@ -1,6 +1,6 @@
-## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **64 audits d'écran, 1 378 contrôles inventoriés, 1 327 activés et jugés** (1 296 OK · **0 mort** · 5 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 26 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, patient audité aux DEUX viewports (390×844 et 1280×800)
+## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **76 audits d'écran, 1 478 contrôles inventoriés, 1 424 activés et jugés** (1 390 OK · **0 mort** · 5 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 29 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, patient audité aux DEUX viewports (390×844 et 1280×800)
 
-> **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 327 activations.**
+> **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 424 activations.**
 
 > **Les 3 « cassés » bruts, dépouillés :**
 > - `patient /financial` ×2 — le clic sur un devis SIGNÉ déclenche `GET /v1/quotes/:id/attestation → 404`.
@@ -127,6 +127,40 @@
 > - `secretariat /team-messages` ×1 et `praticien /team-messages` ×1 — bouton « Envoyer ».
 >   **Contre-épreuve exécutée** : `disabled = true` champ vide → `disabled = false` dès la première
 >   frappe. Légitime.
+
+
+### Complément R216 (3e vague) — 12 écrans : derniers écrans patient jamais audités + app infirmière au viewport PC
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | non activés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|
+| patient | `/messaging` | 390 | 15 | 15 | 15 | 0 | 0 | 0 | 0 | 2026-12-09T21:20:00Z |
+| patient | `/pharmacy` | 390 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-09T21:20:00Z |
+| patient | `/pharmacy/send` | 390 | 17 | 17 | 16 | 0 | 0 | 1 | 0 | 2026-12-09T21:20:00Z |
+| patient | `/home-care/new` | 390 | 13 | 13 | 11 | 0 | 0 | 2 | 0 | 2026-12-09T21:20:00Z |
+| patient | `/cgu` | 390 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-09T21:20:00Z |
+| patient | `/oubliettes` | 390 | 11 | 11 | 11 | 0 | 0 | 0 | 0 | 2026-12-09T21:20:00Z |
+| patient | `/reviews` | 390 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-09T21:20:00Z |
+| patient | `/implant-passport` | 390 | 7 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-09T21:20:00Z |
+| infirmiere | `/#Disponibilité` | 1280 | 11 | 10 | 10 | 0 | 0 | 0 | 1 | 2026-12-09T21:20:00Z |
+| infirmiere | `/#Offres` | 1280 | 7 | 6 | 6 | 0 | 0 | 0 | 1 | 2026-12-09T21:20:00Z |
+| infirmiere | `/#Ma visite` | 1280 | 7 | 6 | 6 | 0 | 0 | 0 | 1 | 2026-12-09T21:20:00Z |
+| infirmiere | `/notification-preferences` | 1280 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 2026-12-09T21:20:00Z |
+| **TOTAL 3e vague** | **12 écrans** | 390 + 1280 | 100 | 96 | 93 | 0 | 0 | 3 | 4 | 2026-12-09T21:20:00Z |
+
+| **TOTAL DÉFINITIF R216** | **76 écrans** | 390 + 1280 | **1478** | **1424** | **1390** | **0** | **0 réel** (5 bruts) | **29** | **54** | 2026-12-09T21:20:00Z |
+
+> **Les 3 désactivés de cette vague, prouvés dans le code :**
+> - `patient /pharmacy/send` ×1 — `onPressed: state.canSubmit ? cubit.submit : null`
+>   (`send_prescription_page.dart:235`) : tant qu'aucune ordonnance ni pharmacie n'est choisie.
+> - `patient /home-care/new` ×2 — « Estimer » bloqué si `_selectedActs.isEmpty`
+>   (`home_care_request_page.dart:155`) et « Demander la visite » bloquée tant que
+>   `state is! HomeCareRequestEstimated` (`:174`). **Cohérent avec l'API** : `POST
+>   /v1/account/visit-requests/estimate` rend `422` sur une liste d'actes vide.
+>
+> **Les 29 contrôles désactivés de la ronde sont donc TOUS justifiés** — deux l'ont été par
+> contre-épreuve exécutée (« Appeler suivant » : réactivé dès qu'un patient est en salle d'attente ;
+> « Envoyer » : `disabled=true` champ vide → `disabled=false` à la première frappe), les 27 autres
+> par lecture du code et/ou du contrat d'API.
 
 
 ---
