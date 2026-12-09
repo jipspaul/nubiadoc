@@ -56,14 +56,7 @@ class ModifyRdvBloc extends Bloc<ModifyRdvEvent, ModifyRdvState>
       // joignable en URL directe sans passer par ce menu (#6842) — sans ce
       // garde-fou ici, on proposerait un cul-de-sac garanti.
       if (!appointment.canModify) {
-        // #9090 : `canModify` confond trois causes derrière un seul booléen
-        // — on les redistingue ici pour que l'écran affiche le bon motif.
-        final reason = !appointment.canModifyStatus
-            ? ModifyRdvBlockReason.cancelled
-            : appointment.startsAt.isBefore(DateTime.now())
-                ? ModifyRdvBlockReason.past
-                : ModifyRdvBlockReason.within24h;
-        safeEmit(ModifyRdvTooLate(appointment, reason));
+        safeEmit(ModifyRdvTooLate(appointment, _blockReason(appointment)));
         return;
       }
       final slotsResult = await _searchSlots(
@@ -123,6 +116,27 @@ class ModifyRdvBloc extends Bloc<ModifyRdvEvent, ModifyRdvState>
       );
     }
   }
+
+  /// #9098 : suite de #9090, qui ne distinguait que 3 motifs (`past`,
+  /// `cancelled`, `within24h`) et repliait les 4 autres statuts bloquants
+  /// (`completed`, `noShow`, `checkedIn`, `inProgress`) sur `cancelled` —
+  /// un RDV honoré ou une absence s'entendaient alors dire « ce rendez-vous
+  /// est annulé ». Chaque statut non requested/confirmed a désormais son
+  /// propre motif ; seuls requested/confirmed, encore modifiables côté
+  /// statut, dépendent du préavis (`past`/`within24h`).
+  ModifyRdvBlockReason _blockReason(Appointment appointment) =>
+      switch (appointment.status) {
+        AppointmentStatus.cancelled => ModifyRdvBlockReason.cancelled,
+        AppointmentStatus.completed => ModifyRdvBlockReason.completed,
+        AppointmentStatus.noShow => ModifyRdvBlockReason.noShow,
+        AppointmentStatus.checkedIn ||
+        AppointmentStatus.inProgress => ModifyRdvBlockReason.inProgress,
+        AppointmentStatus.requested ||
+        AppointmentStatus.confirmed =>
+          appointment.startsAt.isBefore(DateTime.now())
+              ? ModifyRdvBlockReason.past
+              : ModifyRdvBlockReason.within24h,
+      };
 
   /// #4532 : le back rejette (409 `too_late`) tout déplacement vers un
   /// créneau à moins de 24 h — mais la recherche de créneaux (partagée avec

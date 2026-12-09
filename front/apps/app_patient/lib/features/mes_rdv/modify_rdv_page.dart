@@ -196,6 +196,20 @@ class _TooLateView extends StatelessWidget {
         subtitle =
             'Ce rendez-vous a lieu dans moins de 24 h : il ne peut plus '
             'être déplacé. Annulez-le ou contactez le cabinet.';
+      case ModifyRdvBlockReason.completed:
+        title = 'Rendez-vous déjà effectué';
+        subtitle =
+            'Ce rendez-vous a déjà eu lieu : il ne peut plus être déplacé.';
+      case ModifyRdvBlockReason.noShow:
+        title = 'Rendez-vous non honoré';
+        subtitle =
+            'Ce rendez-vous est marqué comme absence : il ne peut plus '
+            'être déplacé.';
+      case ModifyRdvBlockReason.inProgress:
+        title = 'Consultation en cours';
+        subtitle =
+            'Cette consultation est en cours : elle ne peut plus être '
+            'déplacée.';
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
