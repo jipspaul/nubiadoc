@@ -5,8 +5,9 @@ import 'package:nubia_test_harness/nubia_test_harness.dart';
 
 import 'package:app_pharmacie/features/stock/widgets/stock_table.dart';
 
-StockRequest _request(StockRequestStatus status) => StockRequest(
-      id: 's1',
+StockRequest _request(StockRequestStatus status, {String id = 's1'}) =>
+    StockRequest(
+      id: id,
       pharmacyId: 'p1',
       cabinetName: 'Cabinet Lyon',
       items: const [
@@ -62,5 +63,48 @@ void main() {
       expect(node.label, contains('Reçue'));
       handle.dispose();
     });
+  });
+
+  group('StockTableRow (#9138)', () {
+    // Régression #9138 : le correctif #9137 ne portait que sur une ligne
+    // isolée. En production, les onglets terminaux (refusée/annulée/
+    // honorée) d'une liste à plusieurs lignes continuaient à exposer 0 nœud
+    // nommé pour chaque ligne malgré ce même code. Ce test construit une
+    // liste de plusieurs lignes, toutes à statut terminal (comme un onglet
+    // « Refusées »/« Annulées »/« Honorées »), et vérifie qu'un nœud nommé
+    // existe par ligne — pas seulement pour une ligne seule.
+    for (final status in [
+      StockRequestStatus.rejected,
+      StockRequestStatus.cancelled,
+      StockRequestStatus.fulfilled,
+    ]) {
+      testWidgets(
+          'onglet terminal multi-lignes (${status.name}) — chaque ligne '
+          'expose un nom accessible', (tester) async {
+        final requests = List.generate(
+          5,
+          (i) => _request(status, id: 's$i'),
+        );
+        await tester.pumpApp(
+          Scaffold(
+            body: StockTable(
+              requests: requests,
+              onRequestTap: (_) {},
+              onAccept: (_) {},
+              onReject: (_) {},
+            ),
+          ),
+        );
+
+        final handle = tester.ensureSemantics();
+        for (final request in requests) {
+          final node = tester.getSemantics(
+            find.byKey(Key('stock_request_${request.id}')),
+          );
+          expect(node.label, contains('Cabinet Lyon'));
+        }
+        handle.dispose();
+      });
+    }
   });
 }
