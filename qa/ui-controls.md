@@ -1,3 +1,80 @@
+## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **21 audits d'écran au harnais (398 contrôles inventoriés, 145 activés et jugés)** + **14 parcours métier pilotés à la main** ; **5/5 apps parcourues + le tunnel SSR en 200**, DEUX viewports (390×844 et 1280×800)
+
+> **1 contrôle réellement défaillant trouvé cette ronde : « Épingler » (messagerie interne, secrétariat ET praticien) → #9122 (P1).**
+> Les 4 findings de la ronde : **#9122 (P1)**, **#9124 (P2)**, **#9126 (P2)**, **#9128 (P2)**.
+> Le bouton s'arme correctement (variant primary + tooltip Semantics « Le prochain message envoyé sera épinglé. »)
+> mais **tue la saisie clavier du composeur pour le reste de la session** : plus un seul caractère n'atteint le
+> `TextEditingController`, « Envoyer » reste grisé, aucun message d'erreur. Contre-épreuve : un clic sur
+> « Mentionner » (qui ne touche que le controller, sans rebuild d'ancêtre) **rétablit la saisie** — ce qui isole
+> la cause au `setState` d'ancêtre de `_handleTogglePin`. Reproduit 3/3 sur secrétariat, 1/1 sur praticien.
+
+> **Les 9 « morts » et 8 « cassés » BRUTS du harnais, dépouillés un par un — 0 défaut réel au-delà de #9122 :**
+> - **4 « morts »** sur `patient /profile/referring-doctor/search` : les 4 praticiens aux rangs 13-16 sont
+>   à `y = 851…1046` dans un viewport de **844 px** — clic hors écran, pas un contrôle inerte.
+>   (Le harnais filtre désormais les rects hors viewport : `audit.js --skipx` + borne `y+h <= height`.)
+> - **3 « morts »** (`infirmiere /` onglet « Disponibilité », `pharmacie /stock` chip « À répondre (15) »,
+>   `pharmacie /devis` chip « Tous 295 », `secretariat /conformite` chip « À venir / échu ») : ce sont
+>   à chaque fois **l'onglet/le filtre DÉJÀ actif** — un clic sans effet y est le comportement correct.
+> - **5 « cassés »** sur `patient /financial` : l'ouverture d'un devis émet `GET /v1/quotes/:id/attestation → 404`.
+>   C'est le contrat documenté du handler (`api/src/quote_attestation.rs`, `.ok_or(AppError::NotFound)` quand
+>   aucune attestation n'est déposée) ; le détail du devis se rend intégralement et **juste** (DEV-4547 :
+>   450 € − 63 € AMO − 0 € mutuelle = **387 € de reste à charge**, recalculé et vérifié). Faux positif de sonde.
+> - **1 « cassé »** sur `pharmacie /orders/:id/pickup` : code de retrait bidon → `POST /pharmacy/orders/pickup-scan → 404`
+>   → l'écran affiche **« Code inconnu / Revérifiez le code sur l'ordonnance et réessayez. » + « Réessayer »**.
+>   Erreur digne, donc **conforme** (capture `qa/screenshots/pharmacie/pharma_pickup_bad_code.png`).
+> - **1 « cassé »** (`secretariat /conformite`, bouton « Retour ») : `GET /v1/cabinet/audit-log → 403`.
+>   C'est la **sonde de rôle volontaire** d'`AuditLogAccessCubit` (`audit_log_access_cubit.dart:12-32`) qui
+>   masque l'entrée « Journal d'accès » quand un 403 confirme le non-admin. Comportement voulu et documenté.
+
+> **Cas adversariaux joués cette ronde (Étape 2f) — tous propres sauf #9122 :**
+> | cas | écran | résultat |
+> |---|---|---|
+> | double-clic « Transmettre à la pharmacie » | patient `/pharmacy/send` | **1 seul POST** `.../order`, écran de succès « Ordonnance transmise » ✅ |
+> | double-clic « Accepter » (offre de visite) | infirmière `/` | **1 seul POST** `/nurse/visits/:id/accept` ✅ |
+> | double-clic « Je suis arrivé·e » (régression #9067) | infirmière `/` | **1 seul POST** `/arrived`, la visite N'est PAS clôturée ✅ |
+> | double-clic « Visite terminée » | infirmière `/` | **1 seul POST** `/done` ✅ |
+> | double-clic « Ajouter » (acte de séance) | praticien `/consultation` | **1 seul POST** `/acts` ✅ |
+> | double-clic « Terminer la séance » | praticien `/consultation` | **1 seul POST** `/complete` ✅ |
+> | BACK navigateur au milieu du tunnel de réservation | patient `/appointments` → `/appointments/slots` → BACK | retour propre sur la liste des 17 praticiens, état complet restauré, 0 écran blanc ✅ |
+> | coupure réseau (`route.abort` sur `*/v1/*`) pendant une écriture | patient `/profile/consents` (retrait RGPD) | bandeau **« Erreur réseau. Vérifiez votre connexion. »** DANS la feuille + bouton réarmé — **#9120 re-mesuré, le correctif tient** ✅ |
+> | texte très long (200+ car.) dans un champ libre | patient `/messaging/:id` | bulle repliée sur 9 lignes, aucun débordement ✅ |
+> | saisie invalide via l'UI | pharmacie `/orders/:id/pickup` (code `XXXX-YYYY`) | refus propre, message explicite, 0 × 5xx ✅ |
+
+| app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 390x844 | 12 | 9 | 8 | 1 | 0 | 2026-12-10T01:5x:00Z |
+| infirmiere | `/notification-preferences` | 390x844 | 5 | 3 | 3 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| patient | `/financial` | 1280x800 | 9 | 6 | 1 | 0 | 5 | 2026-12-10T01:5x:00Z |
+| patient | `/home-care/f6b45289-6125-4b1d-bf90-d4cca02b9419` | 390x844 | 2 | 1 | 1 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| patient | `/implant-passport/f4d2bade-054a-44de-a385-14f6fcc0544d` | 390x844 | 4 | 3 | 3 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| patient | `/oubliettes` | 1280x800 | 12 | 10 | 10 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| patient | `/pharmacy/quotes` | 390x844 | 8 | 5 | 5 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| patient | `/profile/referring-doctor/search` | 390x844 | 18 | 17 | 13 | 4 | 0 | 2026-12-10T01:5x:00Z |
+| patient | `/rdv/4214dd1a-ba07-44e5-b95e-588f4bc2402c/prepare` | 390x844 | 3 | 2 | 2 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| patient | `/reviews` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| patient | `/treatment-plans/9a120d61-8170-4c79-bd16-9499afb8e534` | 390x844 | 2 | 1 | 1 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| pharmacie | `/` | 390x844 | 32 | 10 | 9 | 1 | 0 | 2026-12-10T01:5x:00Z |
+| pharmacie | `/devis` | 1280x800 | 42 | 4 | 3 | 0 | 1 | 2026-12-10T01:5x:00Z |
+| pharmacie | `/devis` | 390x844 | 36 | 7 | 6 | 1 | 0 | 2026-12-10T01:5x:00Z |
+| pharmacie | `/orders/dc0dfccf-f06a-4648-b5ea-97f092464d28/pickup` | 1280x800 | 4 | 3 | 1 | 1 | 1 | 2026-12-10T01:5x:00Z |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/periodontal-chart` | 1280x800 | 60 | 11 | 11 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| secretariat | `/audit-log` | 1280x800 | 27 | 13 | 13 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| secretariat | `/conformite` | 1280x800 | 4 | 4 | 2 | 1 | 1 | 2026-12-10T01:5x:00Z |
+| secretariat | `/correspondents` | 1280x800 | 70 | 18 | 18 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| secretariat | `/devis/b6891138-ae72-48c9-b5d8-5440310197c0` | 1280x800 | 24 | 14 | 14 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| secretariat | `/liste-attente` | 1280x800 | 23 | 3 | 3 | 0 | 0 | 2026-12-10T01:5x:00Z |
+
+> **Parcours métier pilotés à la main en plus du harnais** (contrôles activés hors ledger ci-dessus) :
+> patient `/pharmacy/send` (sélection + transmission), patient `/home-care/new` (6 cases + 4 champs + devis + confirmation),
+> patient `/profile/consents` (bascule + feuille + confirmation), patient `/messaging/:id`, patient `/appointments` (tunnel 2 étapes),
+> patient `/pharmacy/orders/:id`, patient `/financial` (détail de devis), infirmière `/` (3 onglets + cycle complet de visite),
+> praticien `/consultation` (favori CCAM → dialogue → dent → montant → ajout → acquittement de risque → clôture),
+> praticien `/patients/:id` (1280 et 1440), praticien `/lab-work-orders`, secrétariat `/team-messages` (pin/mention/envoi),
+> secrétariat palette ⌘K (ouverture, saisie, ↓, Entrée), pharmacie `/messages` (fil + 2 réponses rapides).
+
+
+---
+
 ## Ronde R216 — 2026-12-09 (18:00–21:4x UTC) — **89 audits d'écran, 1 673 contrôles inventoriés, 1 614 activés et jugés** (1 579 OK · **0 mort** · 5 « cassés » BRUTS → **dépouillés un par un : 0 défaut réel** · 32 désactivés **tous prouvés légitimes**) ; **5/5 apps parcourues + le tunnel SSR**, **les 5 apps auditées aux DEUX viewports** (390×844 et 1280×800)
 
 > **Résultat sur ce ledger : aucun contrôle mort ni cassé confirmé sur 1 614 activations.**
