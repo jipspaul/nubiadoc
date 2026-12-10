@@ -1,3 +1,60 @@
+## Ronde R218 — 2026-12-10 (06:00–09:1x UTC) — **19 audits d'écran au harnais (393 contrôles inventoriés, 101 activés et jugés)**, **5/5 apps parcourues**, viewports 390×844 / 1280×800 / 1440×900
+
+> **1 contrôle réellement défaillant trouvé cette ronde : « Épingler » (messagerie interne, secrétariat ET praticien) → #9132 (P1)** — le bouton s'arme bien (variante primaire + tooltip) mais **tue la saisie clavier du composeur**. Second finding sur le même écran, côté affichage : le bloc « ÉPINGLÉ » n'avance jamais → **#9133 (P1)**.
+> Les 2 findings de la ronde : **#9132 (P1)**, **#9133 (P1)**.
+
+### Contrôles dont l'état DÉSACTIVÉ a été prouvé légitime (Étape 2c)
+
+| écran | contrôle | preuve de légitimité |
+|---|---|---|
+| secretariat `/team-messages` | « Envoyer » | `aria-disabled="true"` tant que le composeur est vide ; **clic → 0 écriture**, aucun 5xx, aucun submit silencieux. Se réactive dès la 1re frappe. |
+| secretariat `/cabinet-payouts` | « Exporter (CSV) » | Grisé en **décembre 2026** (0 virement) et **ACTIF en juillet 2026** (3 virements) — l'état est piloté par la donnée, pas figé. Prescription §7 de la maquette respectée. |
+| secretariat `/cabinet-payouts` | « Connecter Stripe » | Grisé **avec la raison affichée** (tooltip « Connexion Stripe indisponible pour l'instant. ») — choix documenté `cabinet_payouts_page.dart:383-396` (#6702) : mieux qu'un bouton actif qui n'afficherait qu'un « à venir ». |
+
+### Faux positifs écartés cette ronde (mesurés, puis infirmés — NON rapportés)
+
+| suspicion | ce que la mesure a montré |
+|---|---|
+| Lanceur ⌘K « MORT » sur 3 écrans secrétariat/praticien | **Faux positif de l'heuristique.** Le clic ouvre bien la palette « Recherche globale » : `role=dialog` apparaît, 13 contrôles, « **Demander à Nubia** » en 1er, la frappe « mar » déclenche `GET /cabinet/patients?limit=200&q=mar`, `↓↓` + `Entrée` **navigue réellement** `/` → `/patients`, `Échap` referme (blanc 0,278 → 0,678). |
+| Infirmière `/` : ratio de blanc **0,956** (> seuil 0,92) | **Pas un canvas vide** : écran mobile volontairement aéré — 9 contrôles rendus, `flutter-view` + canvas présents, les 3 onglets peints. Capture à l'appui. |
+| Infirmière : commutateurs « En ligne » / « Référencement » et curseur « Rayon » déclarés MORTS par le harnais | **Tous les trois fonctionnent.** `PATCH /v1/nurse/availability {"is_online":false}` puis `{"is_online":true}`, `{"is_listed":false}` puis `true`, et un clic sur la piste du curseur → `{"service_radius_m":43000}` ; `aria-checked` suit à chaque fois. Le curseur porte bien `role=slider` + `input[type=range]` et est **atteignable au 5e `Tab`**. État restauré (20 000 m, en ligne, référencée). |
+| `403 GET /v1/cabinet/audit-log` sur chaque écran secrétariat | **1 seule occurrence par chargement** sur les 7 routes mesurées (`/`, `/agenda`, `/patients`, `/devis`, `/messages`, `/team-messages`, `/stock`) — sonde de capacité, pas une boucle de retry. |
+| Coupure réseau pendant l'envoi d'un message d'équipe : aucun message d'erreur dans l'arbre Semantics | **Le retour existe bien** : SnackBar « **Impossible d'envoyer le message.** » rendu au canvas (capture `R218_coupure_t1200.png`), texte saisi **conservé**, bouton réarmé. Seule l'absence du SnackBar dans l'arbre d'accessibilité explique l'angle mort de la sonde. |
+
+### Cas adversariaux joués (Étape 2f) — sur la surface fraîchement mergée (#9131)
+
+| cas | écran / action | résultat |
+|---|---|---|
+| **Envoi à vide** | secretariat `/team-messages` — « Envoyer » | Bouton `aria-disabled="true"`, **0 écriture**, aucun crash. ✅ |
+| **Double-clic à 120 ms** | secretariat `/team-messages` — « Envoyer » | **1 seul** `POST /v1/cabinet/messages`. ✅ |
+| **Texte très long (320 car.)** | secretariat `/team-messages` — composeur | 320/320 caractères saisis, `scrollWidth == clientWidth == 1280`, **0 contrôle hors viewport**. ✅ |
+| **Coupure réseau** (`route.abort('**/v1/cabinet/messages')`) | secretariat `/team-messages` — envoi | SnackBar « Impossible d'envoyer le message. », écran conservé (28 contrôles, blanc 0,589), **texte préservé**. ✅ |
+| **BACK navigateur en plein flux** | secretariat `/team-messages` → `/agenda` → retour | Retour sur `/team-messages` **peuplé et cohérent** (28 contrôles, blanc 0,639). ✅ |
+| **Dialogue de refus annulé** | pharmacie `/stock` — « Refuser » puis « Annuler » | **0 écriture** émise. ✅ |
+
+### Ledger — écrans audités cette ronde
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | last_check |
+|---|---|---|---|---|---|---|---|---|
+| secretariat | `/team-messages` (× 6 passes : pin, mention, joindre, envoi, adversarial, 403) | 1280×800 | 28 | 31 | 30 | **1 (« Épingler » → #9132)** | 0 | 2026-12-10T07:58Z |
+| praticien | `/team-messages` | 1280×800 | 26 | 14 | 13 | **1 (« Épingler » → #9132)** | 0 | 2026-12-10T06:13Z |
+| secretariat | `/cabinet-payouts` (décembre **et** juillet 2026 + volet de détail) | 1280×800 | 29 | 11 | 11 | 0 | 0 | 2026-12-10T07:12Z |
+| secretariat | `/` tableau de bord | 1440×900 | 38 | 1 | 1 | 0 | 0 | 2026-12-10T07:08Z |
+| secretariat | `/correspondents`, `/appointment-motifs`, `/liste-attente` | 1280×800 | 97 | 3 | 3 | 0 | 0 | 2026-12-10T08:05Z |
+| secretariat | palette ⌘K (clic + clavier + Échap) | 1280×800 | 13 | 9 | 9 | 0 | 0 | 2026-12-10T08:30Z |
+| praticien | `/patients`, `/ordonnances/new`, `/stock-inventory`, `/mes-conges` | 1280×800 | 109 | 7 | 7 | 0 | 0 | 2026-12-10T08:05Z |
+| pharmacie | `/` (file), `/orders/:id`, `/devis`, `/stock` (+ filtres + dialogue de refus) | 1280×800 | 97 | 14 | 14 | 0 | 0 | 2026-12-10T07:20Z |
+| patient | `/profile/dependents` (défilement complet), `/notifications`, `/reviews`, `/oubliettes` | 390×844 | 39 | 13 | 13 | 0 | 0 | 2026-12-10T08:05Z |
+| infirmiere | `/` (**les 3 onglets** Disponibilité / Offres / Ma visite) + `/notification-preferences` | 390×844 | 12 | 20 | 20 | 0 | 0 | 2026-12-10T07:35Z |
+| **TOTAL** | **19 audits d'écran distincts** | — | **393** | **101** | **99** | **2 → 1 défaut réel (le même bouton dans 2 apps) = #9132** | **0** | — |
+
+> **Les 5 apps, pas 4.** L'app infirmière a été parcourue en entier (3 onglets + préférences), et ses trois
+> réglages de disponibilité ont été **exercés contre le serveur puis restaurés** — c'est aussi la preuve
+> cross-app X11 (voir `explored-paths.md`). Aucun front n'a été injoignable cette ronde : les 5 domaines
+> ont répondu et les 5 connexions ont abouti.
+
+---
+
 ## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **25 audits d'écran au harnais (451 contrôles inventoriés, 179 activés et jugés)** + **14 parcours métier pilotés à la main** ; **5/5 apps parcourues + le tunnel SSR en 200**, DEUX viewports (390×844 et 1280×800)
 
 > **1 contrôle réellement défaillant trouvé cette ronde : « Épingler » (messagerie interne, secrétariat ET praticien) → #9122 (P1).**
