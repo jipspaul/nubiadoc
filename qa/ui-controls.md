@@ -1,5 +1,7 @@
 ## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **53 audits d'écran au harnais (921 contrôles inventoriés, 220 activés et jugés)**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1440×900
 
+> **Les 3 premiers findings ont été corrigés et mergés PENDANT la ronde (#9134, #9135, #9137) et re-testés en live : #9132 et #9133 sont confirmés corrigés ; #9137 est déployé mais ne corrige pas #9136 → #9138.**
+>
 > **Findings de la ronde : #9132 (P1), #9133 (P1), #9136 (P2 — accessibilité : sur les onglets terminaux de `pharmacie /stock`, 48 lignes peintes et 0 nœud nommé dans l'arbre Semantics).**
 >
 > **1 contrôle réellement défaillant trouvé cette ronde : « Épingler » (messagerie interne, secrétariat ET praticien) → #9132 (P1)** — le bouton s'arme bien (variante primaire + tooltip) mais **tue la saisie clavier du composeur**. Second finding sur le même écran, côté affichage : le bloc « ÉPINGLÉ » n'avance jamais → **#9133 (P1)**.
