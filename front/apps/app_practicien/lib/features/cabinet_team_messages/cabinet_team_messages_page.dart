@@ -1279,15 +1279,27 @@ class _ComposerState extends State<_Composer> {
   }
 
   /// Affordance « Épingler » (#8863, correction #8874, correction #9122,
-  /// correction de fond #9130) : `onTogglePin` ne porte plus de `setState`
+  /// #9130, régression #9131) : `onTogglePin` ne porte plus de `setState`
   /// de l'État ancêtre — il écrit dans un `ValueNotifier` écouté localement
-  /// par le bouton (`pinNextListenable`) — donc plus aucun rebuild du volet
-  /// de fil ni du `_Composer` ne survient ici. Comme pour `_insertMention`,
-  /// qui a le même profil (aucun rebuild d'ancêtre), `requestFocus` peut
-  /// être appelé directement, sans attendre de frame.
+  /// par le bouton (`pinNextListenable`), donc ni le volet de fil ni le
+  /// `_Composer` ne se reconstruisent ici. Mais, contrairement à
+  /// `_insertMention`, le bouton LUI-MÊME change de variante (secondaire →
+  /// primaire), donc de type de widget (`OutlinedButton` → `FilledButton`) :
+  /// son hôte DOM est détruit et recréé à la frame suivante, ce qui lui
+  /// permet de voler le focus qu'on vient de poser sur le composeur si
+  /// `requestFocus` est appelé avant que cette frame n'ait eu lieu (#9131).
+  /// Comme pour la reconstruction de tout le volet (#8874 → #9122), il faut
+  /// laisser passer une frame entière de plus que la seule reconstruction du
+  /// bouton avant de redemander le focus.
   void _handleTogglePin() {
     widget.onTogglePin();
-    _composerFocusNode.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _composerFocusNode.requestFocus();
+      });
+    });
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
