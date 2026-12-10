@@ -264,6 +264,40 @@ void main() {
     verify(() => sendMessage('Bonjour')).called(1);
   });
 
+  testWidgets(
+      'double ⏎ instantané (sans délai) → un seul envoi, pas de doublon '
+      '(#9151)', (tester) async {
+    when(() => listMessages())
+        .thenAnswer((_) async => const Right(<CabinetTeamMessage>[]));
+    final completer = Completer<Either<Failure, String>>();
+    when(() => sendMessage(any())).thenAnswer((_) => completer.future);
+
+    await tester.pumpWidget(buildPage());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('team_message_input')));
+    await tester.enterText(
+      find.byKey(const Key('team_message_input')),
+      'QA220 adv double-submit',
+    );
+    await tester.pump();
+
+    // Les deux ⏎ sont envoyés sans aucun `pump()` entre eux : le cubit
+    // n'a pas encore eu l'occasion de reconstruire `widget.enabled` à
+    // `false` au moment du second appui, exactement comme en QA (0 ms
+    // d'écart entre les deux ⏎).
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+
+    verify(() => sendMessage('QA220 adv double-submit')).called(1);
+
+    completer.complete(const Right('m1'));
+    await tester.pumpAndSettle();
+
+    verifyNoMoreInteractions(sendMessage);
+  });
+
   testWidgets('rappels clavier ⏎ envoyer / ⇧⏎ nouvelle ligne affichés',
       (tester) async {
     when(() => listMessages())
