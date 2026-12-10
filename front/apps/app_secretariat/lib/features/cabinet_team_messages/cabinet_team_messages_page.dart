@@ -1310,11 +1310,21 @@ class _ComposerState extends State<_Composer> {
   /// méthode unique, toute réassertion différée se désiste dès qu'une
   /// demande plus récente a démarré : seule la dernière séquence lancée va
   /// jusqu'au bout, quel que soit l'ordre ou le chevauchement des clics.
+  ///
+  /// Pas de `requestFocus` immédiat ici (régression #9142) : dès qu'on
+  /// l'appelle une première fois, `FocusNode`/`FocusManager` considère ce
+  /// nœud comme le focus primaire côté framework. Si le focus DOM réel part
+  /// ensuite ailleurs sans passer par ce `FocusNode` (clic natif sur un
+  /// bouton, hôte DOM détruit/recréé par un changement de variante), le
+  /// framework ne voit aucun changement à réappliquer et le second appel,
+  /// différé de deux frames pour laisser l'hôte DOM se stabiliser, devient
+  /// un no-op : le focus reste perdu indéfiniment (#9131/#9135 corrigeait
+  /// `_handleTogglePin` justement en n'appelant `requestFocus` qu'une seule
+  /// fois, après ce délai).
   int _focusRequestGeneration = 0;
 
   void _requestComposerFocus() {
     final generation = ++_focusRequestGeneration;
-    _composerFocusNode.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _focusRequestGeneration) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
