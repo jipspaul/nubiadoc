@@ -1,4 +1,4 @@
-## Ronde R219 — 2026-12-10 (12:00–15:30 UTC) — **37 passes d'audit d'écran** (25 au harnais générique + 12 ciblées) — **1 196 contrôles inventoriés cumulés, 412 activés et jugés, 0 cassé, 2 réellement défaillants**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1360×812 / 1440×900
+## Ronde R219 — 2026-12-10 (12:00–15:30 UTC) — **49 passes d'audit d'écran** (27 au harnais générique + 22 ciblées) — **1 565 contrôles inventoriés cumulés, 538 activés et jugés, 0 cassé, 2 réellement défaillants**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1360×812 / 1440×900
 
 > **Ciblage Étape 1bis.** Le seul merge depuis le dernier commit de registre (`6f78c774..7eee4201`) est
 > **#9141** (`cabinet_team_messages_page.dart`, **les deux apps**, correctif de #9139). Build déployé vérifié
@@ -121,6 +121,16 @@
 ### Erreur de sonde consignée (aucun finding)
 
 `/lab-work` et `/inventaire` ont été sondées sur l'app praticien et rendent un écran quasi vide (1 contrôle, blanc 0,992) : **ces routes n'existent pas**. Les vraies sont `/lab-work-orders` et `/stock-inventory` (`app_router.dart:73-74`). Mauvaise URL de ma part, pas un défaut produit — consigné pour que la ronde suivante ne re-tombe pas dedans.
+
+
+### Dernière passe — activation profonde des 2 écrans les plus riches (fin de ronde)
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | non activés | blanc | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| secretariat | `/agenda` (passe profonde, 30 contrôles visés) | 1280×800 | 97 | 29 | 28 | 1 (auto-sélection) | 0 | 0 | 1 | 0.615 | 2026-12-10T14:30:00Z |
+| secretariat | `/salle-attente` (passe profonde) | 1280×800 | 25 | 21 | 21 | 0 | 0 | **1 (légitime : « Appeler suivant » grisé sur file vide)** | 1 | 0.745 | 2026-12-10T14:31:00Z |
+
+**Totaux définitifs R219** : **49 passes d'audit** sur 31 écrans distincts, **1 565 contrôles inventoriés cumulés**, **538 activés et jugés**, **0 cassé**, **2 réellement défaillants** (« Épingler » → #9142 puis #9146, **toujours ouvert après 2 correctifs** ; « Joindre » → #9144, **corrigé et re-vérifié**).
 
 ---
 
