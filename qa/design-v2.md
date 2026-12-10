@@ -1,4 +1,4 @@
-## Ronde R219 — 2026-12-10 (12:00–15:30 UTC) — **10 écrans comparés à LEUR maquette**, **20 mécaniques prescrites exécutées en direct**, **8 conformes · 2 divergents (le même écran dans les 2 apps)**, **0 écran sur l'ancienne charte**, 2 issues design-v2 ouvertes (#9142 P1 mécanique, #9144 P2 mécanique)
+## Ronde R219 — 2026-12-10 (12:00–15:30 UTC) — **11 écrans comparés à LEUR maquette**, **23 mécaniques prescrites exécutées en direct**, **9 conformes · 2 divergents (le même écran dans les 2 apps)**, **0 écran sur l'ancienne charte**, 2 issues design-v2 ouvertes (#9142 P1 mécanique, #9144 P2 mécanique)
 
 > **Sélection.** Étape 1bis d'abord : le seul merge depuis le dernier commit de registre (`6f78c774..7eee4201`)
 > est **#9141** (`cabinet_team_messages_page.dart`, **les deux apps**) → **`Secretariat Messagerie interne v2.html`
@@ -7,7 +7,7 @@
 > `Patient Invitation proche adulte` (12-09T13:00), `Secretariat Navigation v2` (12-09T13:20),
 > `Praticien Consultation PC` (12-09T13:28), `Patient Facturation v2` (12-09T14:10),
 > `Pharmacie Delivrance v2` (12-09T20:12), `Patient Suivi de commande v2` (12-10T01:14, repris parce que
-> la chaîne X3 était en main), `Secretariat Agenda v2` (12-10T01:55), `Patient Mes RDV v2` (12-09T19:05).
+> la chaîne X3 était en main), `Secretariat Agenda v2` (12-10T01:55), `Patient Mes RDV v2` (12-09T19:05), `Patient Accueil v2` (12-09T21:48).
 
 > **Les 2 divergences sont sur le MÊME écran (dans ses 2 apps) et sont DEUX défauts de code distincts :**
 > - **#9142 (P1, mécanique)** — le geste §2 (« j'arme l'épinglage **puis** j'écris la consigne ») est **de
@@ -37,6 +37,8 @@
 
 | patient | `/mes-rdv` — onglets « À venir » et « Historique » (390×844) | `Patient Mes RDV v2.html` | **conforme (rendu + 3 mécaniques)** | **§1 la date est devenue un repère visuel** : rail `JEU / 10 / 16:54` sur chaque carte et **en-têtes de journée** (« AUJOURD'HUI », « VENDREDI 11 DÉCEMBRE », puis « JANVIER 2030 / DÉCEMBRE 2027 » côté historique). **§2 une action primaire + un menu — le défaut central est corrigé** : chaque carte porte **« Questionnaire médical »** (ou « Reprendre RDV » en historique) **et un seul « Plus d'actions »**, au lieu des 4 `NubiaButton` de même poids dénoncés par la maquette. Pastilles de statut (`Confirmé` / `En attente` / `Annulé` / `Terminé`), lieu sous le titre, barre d'onglets à 5 entrées avec badge Messages. **Mécaniques exécutées** : bascule « À venir (57) » ⟷ « **Historique (1829)** » (l'arbre change entièrement) ✅ ; le tri « Plus proche d'abord » ⟷ « **Plus récent d'abord** » **réordonne réellement** (`labels` et `checks` changent) ✅. *Des RDV datés 2027-2030 figurent dans l'historique : comportement **documenté** (`appointment_time_guards.rs` — « un RDV `done` dont `starts_at` est encore futur doit rester visible dans l'onglet passés »), ce sont des RDV de test annulés/clos des rondes antérieures.* | 2026-12-10T13:40:00Z |
 
+| patient | `/` Accueil (390×844) | `Patient Accueil v2.html` | **conforme (rendu + 3 mécaniques)** | **§1 le prochain RDV est le héros** : carte pleine largeur « **Aujourd'hui · Jeudi 10 décembre · 16:54** · Dr Hugo Marin · motif · 12 rue de la Republique, 69002 Lyon » — une **date en clair**, pas un compteur — avec ses **deux actions tactiles mesurées à 153×48 px** (la maquette exige 48). **Les deux sont vivantes** : « Préparer » navigue vers `/rdv/:id/prepare` ; « Itinéraire » ouvre réellement Google Maps (`window.open` intercepté : `…/maps/dir/?api=1&destination=12+rue+de+la+Republique,+69002+Lyon`). Le CTA de repli « Prendre un rendez-vous » est présent sous la carte. **§2 « À faire » porte les montants, pas des compteurs** : « Reste à charge · Factures en attente de règlement. · **86 057 571,93 €** » en rouge, à côté de « Devis à signer · 276 » et « Message du cabinet · 1 ». **§3 les wedges d'accès rapide sont visibles** : Mes ordonnances (583 actives), Mes documents (1 097 fichiers), Ma pharmacie (Pharmacie du Rhône), Mes proches (83 comptes liés), **Soins à domicile**, **Documents récents**. Bloc « Mon suivi · Plan de traitement · 0 / 1 étape · Prochaine étape ». 0 débordement horizontal. | 2026-12-10T14:22:00Z |
+
 > **`Praticien Plan de traitement v2.html` (la plus ancienne du ledger, 2026-12-07) n'a PAS été re-comparée
 > cette ronde** : elle a déjà été jugée **conforme deux fois** (12-06 et 12-07, 7 des 9 points en place, les 2
 > autres déclarés « non constructibles en l'état » par la maquette elle-même), et le budget a été reporté sur
@@ -50,7 +52,12 @@
 > - `Secretariat Messagerie interne v2.html` **§2 « armer puis écrire »** → **mécanique encore MORTE une fois
 >   sur deux** : 14 réussites sur 24 essais (secrétariat 9/12, praticien 5/12). Le correctif #9143 rend l'échec
 >   intermittent au lieu de systématique, mais le geste prescrit reste impraticable de façon fiable → **#9146 (P1)**.
->   Le verdict de l'écran reste donc **DIVERGENT** dans les deux apps.
+>   **Un second correctif (#9147, « retry sur 8 frames ») a été mergé puis déployé pendant la ronde (build
+>   14:11) et NE corrige PAS davantage** : **5 réussites sur 12** (secrétariat 3/6, praticien 2/6) contre
+>   14/24 sur le build précédent. Réitérer `requestFocus()` ne peut pas marcher — l'appel est un no-op dès la
+>   1re tentative. Le verdict de l'écran reste **DIVERGENT** dans les deux apps ; #9146 reste ouverte avec
+>   deux pistes documentées (forcer une vraie transition via `unfocus()`, ou supprimer la cause comme #9145
+>   l'a fait pour « Joindre » — stable 2/2 encore sur le build 14:11).
 
 ---
 
