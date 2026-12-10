@@ -1,4 +1,4 @@
-## Ronde R220 — 2026-12-10 (18:00–21:20 UTC) — **750 contrôles inventoriés, 513 activés et jugés** sur **33 écrans** des **5 apps**, viewports **1280×800** et **390×844** — **0 contrôle réellement MORT**, **1 contrôle réellement défaillant (#9149)**, **1 défaut de double-soumission (#9151)**
+## Ronde R220 — 2026-12-10 (18:00–21:00 UTC) — **956 contrôles inventoriés, 635 activés et jugés** sur **44 écrans** des **5 apps** + le tunnel SSR, viewports **1280×800** et **390×844** — **0 contrôle réellement MORT**, **1 contrôle réellement défaillant (#9149)**, **1 défaut de double-soumission (#9151)**
 
 > **Lecture des colonnes.** `morts` et `cassés` sont les verdicts **bruts du harnais générique**
 > (heuristique : pas de changement d'URL, pas de changement de l'arbre Semantics, pas de requête `/v1/`
@@ -16,8 +16,18 @@
 | secretariat | `/team-messages /devis (2e viewport)` | 390×844 | 28 | 2 | 2 | 0 | 0 | 2026-12-10T21:20Z |
 | pharmacie | `/ /devis /stock /messages /notification-preferences (5 écrans)` | 1280×800 | 112 | 65 | 54 | 11 | 0 | 2026-12-10T21:20Z |
 | infirmiere | `/ /notification-preferences (2 écrans)` | 390×844 | 12 | 10 | 7 | 2 | 1 | 2026-12-10T21:20Z |
+| secretariat | `/correspondents /conges /liste-attente /cabinet-payouts /admin-membres` (5 écrans jamais audités) | 1280×800 | 157 | 86 | 55 | 31 | 0 | 2026-12-10T20:35Z |
+| patient | `/appointments /profile/dependents /profile/consents /implant-passport /messaging /reviews` (6 écrans jamais audités) | 390×844 | 49 | 30 | 27 | 3 | 0 | 2026-12-10T20:35Z |
 
-**Total : 750 inventoriés · 513 activés et jugés (19 via sondages ciblés) · 361 OK · 0 mort réel · 1 défaillant réel.**
+**Total : 956 inventoriés · 635 activés et jugés (25 via sondages ciblés) · 443 OK · 0 mort réel · 1 défaillant réel (#9149) + 1 double-soumission (#9151).**
+
+> Les 2 passes ajoutées en fin de ronde portent sur **11 écrans jamais audités jusqu'ici**. Leurs 34 « MORT »
+> relèvent tous des familles déjà documentées (entrée de navigation active, section repliable du rail, champ
+> de recherche). Deux DÉSACTIVÉS y méritent d'être signalés comme **légitimes et exemplaires** :
+> `secretariat /conges` grise ses 12 boutons de validation en portant la raison dans le libellé accessible
+> (« Validation réservée aux administrateurs ») — **et le serveur refuse bien ces mêmes actions en 403**,
+> y compris au praticien ; `secretariat /cabinet-payouts` grise « Exporter (CSV) » (table vide) et
+> « Connecter Stripe » (compte non connecté). `patient /profile/consents` grise 2 consentements socles.
 
 ### Les 108 « MORT » du harnais, tous MESURÉS puis INFIRMÉS (non rapportés)
 
