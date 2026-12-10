@@ -401,8 +401,9 @@ pub struct ListPinnedCabinetTeamMessagesResponse {
 /// pratique.
 ///
 /// Tout membre du staff (`ProSecretaryPlusClaims`) — patient → 403.
-/// `cabinet_id` extrait du JWT. Tri chronologique croissant, comme `data`
-/// de `GET /v1/cabinet/messages`.
+/// `cabinet_id` extrait du JWT. Tri par `pinned_at` décroissant : le front
+/// affiche désormais chaque épinglage (#9133, plus seulement `.first`), et
+/// l'épinglage le plus récent — la consigne en cours — doit arriver en tête.
 pub async fn list_pinned_cabinet_team_messages(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -427,7 +428,7 @@ pub async fn list_pinned_cabinet_team_messages(
          LEFT JOIN provider prov ON prov.practitioner_id = p.id AND prov.cabinet_id = cm.cabinet_id \
          LEFT JOIN cabinet_membership cmb ON cmb.user_id = cm.sender_id AND cmb.cabinet_id = cm.cabinet_id \
          WHERE cm.cabinet_id = $1 AND cm.deleted_at IS NULL AND cm.pinned = true \
-         ORDER BY cm.created_at ASC, cm.id ASC",
+         ORDER BY cm.pinned_at DESC, cm.id DESC",
     )
     .bind(claims.cabinet_id)
     .fetch_all(&mut *tx)
