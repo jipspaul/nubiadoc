@@ -36,14 +36,14 @@
 | B4 consultation + actes (garde clinique #4057 / acquittement #7911) | 2026-12-10T01:36:00Z | OK | Ajout de `HBLD001` à une séance d'un patient **sous AVK** → **409 `clinical_risk_warning`** avec le message métier complet ; l'UI affiche « Alerte clinique » + « Compris » → **re-POST acquitté → acte créé** (`600,00 €`, dent 36). `complete` verrouille la séance (« Consultation terminée. Les actes ont été enregistrés. »). |
 | rate-limit login (B10) | 2026-12-10T00:03:00Z | OK | 7 logins consécutifs depuis la même IP → **`429 too_many_requests`** (plafond IP 5/60 s, `login.rs:27-47`). Contourné pour la suite de la ronde par la **rotation de refresh tokens** (`/auth/refresh`), qui fonctionne et rend bien un couple access+refresh neuf à chaque appel. |
 
-> **Boucle complète dans la ronde : 3 des 4 premiers findings ont été corrigés, mergés, déployés ET re-mesurés en live.**
+> **Boucle complète dans la ronde : les 4 premiers findings ont été corrigés, mergés, déployés ET re-mesurés en live — 3 tiennent, 1 ne tient qu'à moitié.**
 >
 > | finding | correctif mergé | bundle déployé | re-mesure LIVE | verdict |
 > |---|---|---|---|---|
 > | #9122 | PR #9123 `ec1b5bd4` (01:10) — 2e `addPostFrameCallback` imbriqué dans `_handleTogglePin`, les DEUX apps | `main.dart.js` `last-modified 02:02:45 GMT` | Armer le pin puis **taper sans cliquer** → « zz » s'affiche, caret visible ✅. Mais armer puis **cliquer dans le champ** puis taper → les 9 caractères sont perdus ❌. Contrôle sans pin : 2 clics + 2 saisies → « AAABBB » ✅. | ⚠️ **corrigé à moitié → #9130 (P1)** |
 > | #9124 | PR #9125 `1a857460` (01:33) — libellé « Mutuelle » qui ne colle plus à une valeur longue | praticien `main.dart.js` `02:01:50 GMT` | Carte « Administratif » : « Mutuelle » est de nouveau un libellé à gauche, la valeur de 41 caractères **se replie sur 2 lignes à droite** sans coller ni déborder. Capture `qa/screenshots/praticien/prac_dossier_fix9124.png`. | ✅ **corrigé, vérifié** |
 > | #9126 | PR #9127 `41ba8145` (01:56) — chronologie horodatée du suivi de visite patient | patient `main.dart.js` `02:00:47 GMT` | « Suivi de la visite » affiche les **5 jalons horodatés** : Demande envoyée 02:10 · Infirmière assignée 02:13 · Infirmière en route 02:14 · Infirmière sur place 02:15 · **Visite terminée 02:16** (heures locales Paris, cohérentes avec les `*_at` de l'API). Capture `qa/screenshots/patient/pat_homecare_fix9126.png`. | ✅ **corrigé, vérifié** |
-> | #9128 | PR #9129 `0c8170b7` (02:23) | **pas encore déployé** (pharmacie `main.dart.js` `02:03:36 GMT` < 02:23) | re-mesure impossible dans la ronde — à faire au prochain passage | ⏳ |
+> | #9128 | PR #9129 `0c8170b7` (02:23) — le sous-titre recompte des commandes | pharmacie `main.dart.js` `02:30:37 GMT` | Panneau « À traiter » : le sous-titre lit désormais **« 39 commandes concernées »** (au lieu de « 39 patients concernés »), la pastille `[39]` est inchangée. Capture `qa/screenshots/pharmacie/pharma_fix9128.png`. | ✅ **corrigé, vérifié** |
 
 > **État de l'environnement à la clôture** — rien de bloqué : salle d'attente **vide**, **0 consultation `in_progress`**,
 > aucune visite infirmière active ni demande ouverte, infirmière **en ligne + listée, rayon 26 km** (restauré après
