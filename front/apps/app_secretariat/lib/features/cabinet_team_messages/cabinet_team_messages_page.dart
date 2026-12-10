@@ -1346,31 +1346,56 @@ class _ComposerState extends State<_Composer> {
   /// #9135 corrigeait `_handleTogglePin` justement en n'appelant
   /// `requestFocus` qu'une seule fois, après délai).
   ///
-  /// Un délai fixe de deux frames ne suffit pas non plus (régression #9142,
-  /// confirmée #9146) : le remplacement du bouton (`OutlinedButton` →
-  /// `FilledButton`, [_handleTogglePin]) qui détruit et recrée l'hôte DOM
-  /// n'est pas garanti terminé en deux frames précisément. [_requestFocusUntilStable]
-  /// réitère `requestFocus` sur plusieurs frames consécutives plutôt qu'une
-  /// unique fois à délai fixe, pour couvrir cette variance.
+  /// Un délai fixe de deux frames ne suffit pas non plus (régression #9142),
+  /// et réitérer un `requestFocus` isolé sur plusieurs frames ne corrige
+  /// rien de plus (#9143, mesuré insuffisant par la QA → #9146, 14/24 puis
+  /// 12/24 : aucun gain) : dans `FocusManager._markNextFocus`, une demande
+  /// de focus sur un nœud déjà `_primaryFocus` est silencieusement
+  /// abandonnée **sans même planifier de mise à jour** — dès le 1er appel
+  /// réussi, tous les suivants sont des no-op, y compris si le focus DOM
+  /// réel est reparti ailleurs sans que le framework ne l'ait vu (hôte DOM
+  /// du bouton voisin détruit après coup par le changement de variante).
+  ///
+  /// [_forceComposerFocusResync] force à la place une vraie transition :
+  /// `unfocus()` fait sortir le composeur du focus primaire (notifie
+  /// `EditableText`, referme sa connexion d'entrée), puis `requestFocus()`
+  /// une frame plus tard l'y fait réellement rentrer et rouvre la connexion
+  /// côté plateforme — ce qu'un `requestFocus` répété seul ne déclenche
+  /// jamais une fois le nœud considéré focus. Elle n'est jouée qu'une
+  /// fois, et seulement après un tampon de 3 frames suivant la 1re demande
+  /// (donc ≥5 frames après le clic) : assez tard pour ne jamais interférer
+  /// avec le cas courant, déjà résolu par cette 1re demande (ni avec une
+  /// frappe immédiate, cf. le test associé à #9122), mais sans attendre une
+  /// action de l'utilisateur pour rattraper le focus DOM volé par la
+  /// recréation du bouton.
   int _focusRequestGeneration = 0;
 
-  static const _focusRetryFrameCount = 8;
+  static const _focusResyncBufferFrames = 3;
 
   void _requestComposerFocus() {
     final generation = ++_focusRequestGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _focusRequestGeneration) return;
-      _requestFocusUntilStable(generation, _focusRetryFrameCount);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || generation != _focusRequestGeneration) return;
+        _composerFocusNode.requestFocus();
+        _forceComposerFocusResync(generation, _focusResyncBufferFrames);
+      });
     });
   }
 
-  void _requestFocusUntilStable(int generation, int remainingFrames) {
+  void _forceComposerFocusResync(int generation, int remainingBufferFrames) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _focusRequestGeneration) return;
-      _composerFocusNode.requestFocus();
-      if (remainingFrames > 1) {
-        _requestFocusUntilStable(generation, remainingFrames - 1);
+      if (remainingBufferFrames > 0) {
+        _forceComposerFocusResync(generation, remainingBufferFrames - 1);
+        return;
       }
+      _composerFocusNode.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || generation != _focusRequestGeneration) return;
+        _composerFocusNode.requestFocus();
+      });
     });
   }
 
