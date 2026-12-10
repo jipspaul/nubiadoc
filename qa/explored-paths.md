@@ -1,4 +1,4 @@
-## Ronde R220 — 2026-12-10 (18:00–21:00 UTC) — **2 findings** (#9149 P1, #9151 P2) — **#9148 mesuré CORRIGÉ (24/24 sur les deux apps)** — **5/5 apps parcourues**, **750 contrôles inventoriés, 513 activés et jugés**, **5 écrans comparés à leur maquette**, **X1→X12 : 9 lignes exercées**, **0 doublon skippé**
+## Ronde R220 — 2026-12-10 (18:00–21:10 UTC) — **2 findings** (#9149 P1, #9151 P2), **tous deux corrigés, déployés ET re-vérifiés dans la ronde** (#9150, #9152) — **#9148 mesuré CORRIGÉ (24/24 sur les deux apps)** — **5/5 apps parcourues**, **750 contrôles inventoriés, 513 activés et jugés**, **5 écrans comparés à leur maquette**, **X1→X12 : 9 lignes exercées**, **0 doublon skippé**
 
 > **Ciblage diff-driven (Étape 1bis).** Un seul merge depuis le dernier commit de registre
 > (`2f44bd4f..de25ced3`) : **#9148** — `cabinet_team_messages_page.dart` dans **app_practicien ET
@@ -66,6 +66,31 @@
 > (volet droit « Marc Dubois », Nouveau RDV / Encaisser / Appeler, étiquettes, documents). *Réserve sans
 > gravité, non rapportée : l'ouverture pagine `GET /cabinet/patients?limit=200` **4 fois** (782 patients)
 > et affiche ~8 s de squelettes avant d'afficher la fiche, alors que l'`id` du patient est connu.*
+
+
+> ## ⭐ Les DEUX findings de la ronde ont été corrigés, déployés ET re-vérifiés DANS la ronde
+>
+> **#9150** (correctif de #9149) et **#9152** (correctif de #9151) ont été mergés pendant la ronde, et le
+> build servi est passé de `15:2x` à **`20:01:51` (secrétariat) / `20:00:59` (praticien)**. Les deux ont
+> été re-mesurés **sur le build servi**, à deux viewports, et **les deux tiennent** :
+>
+> | sujet | avant | après | viewports |
+> |---|---|---|---|
+> | #9149 « Joindre » → **annulation (Échap)** | 0/6 secr · 0/6 prat | **10/10 secr · 10/10 prat** | 1280×800, 1440×900 |
+> | #9149 non-régression → **attachement réel** | 5/5 secr | **8/8 secr · 8/8 prat** | 1280×800 |
+> | #9151 **double ⏎** | 4 doublons/5 secr · 2/2 prat | **0 doublon sur 10 secr · 0/10 prat** | 1280×800, 1440×900 |
+> | #9148 témoin « Épingler » | 24/24 | **5/5** (toujours sain) | 1280×800, 1440×900 |
+>
+> **Fausse alerte écartée avant publication.** Une première passe donnait la voie *attachement* à **0/8 sur
+> praticien** contre 8/8 sur secrétariat — de quoi conclure à une régression de #9150 sur une seule app.
+> **Vérification faite : c'était mon harnais.** Le dialogue praticien a un onglet de plus (« Bon de labo »),
+> donc une géométrie décalée, et ma sélection « premier bouton sous y>280 » tombait sur le **bouton
+> d'effacement 26×26 du champ de recherche** ; le clic était d'ailleurs refusé (`ok:false, why:"occulte"`),
+> le dialogue restait ouvert et la frappe partait dans le champ de recherche. En sélectionnant la ligne
+> **par son libellé** (`/Dossier administratif/`) : **8/8 OK sur praticien**. Aucune régression — et
+> `_pickReference` est d'ailleurs **byte-identique** dans les deux apps. *Leçon consignée pour la
+> verify-loop : dans ce dialogue, viser par libellé, jamais par position.*
+
 
 ### Compléments de fin de ronde R220 (blocs joués après la première écriture du registre)
 
