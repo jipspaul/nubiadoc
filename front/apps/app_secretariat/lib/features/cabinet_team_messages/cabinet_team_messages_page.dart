@@ -206,11 +206,21 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
   /// que celui documenté sur [_pinNext] (#9130).
   final _attachedReference = ValueNotifier<CabinetTeamMessageReference?>(null);
 
+  /// Compteur de fermetures du dialogue « Joindre un patient, un devis… »
+  /// (#9149) : incrémenté à CHAQUE fermeture, annulation comprise — là où
+  /// [_attachedReference] ne notifie que si la référence effectivement
+  /// choisie diffère de la précédente. #9145 redemandait le focus du
+  /// composeur en écoutant [_attachedReference], donc seulement sur une
+  /// sélection réelle ; annuler (Échap) laisse sa valeur inchangée (souvent
+  /// déjà `null`), aucune notification ne part et le focus reste perdu.
+  final _attachDialogClosed = ValueNotifier<int>(0);
+
   @override
   void dispose() {
     _controller.dispose();
     _pinNext.dispose();
     _attachedReference.dispose();
+    _attachDialogClosed.dispose();
     super.dispose();
   }
 
@@ -218,7 +228,9 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
 
   Future<void> _pickReference(BuildContext context) async {
     final reference = await showAttachReferenceDialog(context);
-    if (reference == null || !mounted) return;
+    if (!mounted) return;
+    _attachDialogClosed.value++;
+    if (reference == null) return;
     _attachedReference.value = reference;
   }
 
@@ -299,6 +311,7 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
               pinNextListenable: _pinNext,
               onTogglePin: _togglePinNext,
               attachedReferenceListenable: _attachedReference,
+              attachDialogClosedListenable: _attachDialogClosed,
               onAttachReference: () => _pickReference(context),
               onRemoveAttachedReference: _removeAttachedReference,
             ),
@@ -1265,6 +1278,7 @@ class _Composer extends StatefulWidget {
     required this.pinNextListenable,
     required this.onTogglePin,
     required this.attachedReferenceListenable,
+    required this.attachDialogClosedListenable,
     required this.onAttachReference,
     required this.onRemoveAttachedReference,
   });
@@ -1286,6 +1300,10 @@ class _Composer extends StatefulWidget {
   /// [_ComposerState._requestComposerFocus].
   final ValueListenable<CabinetTeamMessageReference?>
       attachedReferenceListenable;
+
+  /// Fermetures du dialogue « Joindre un patient, un devis… » (#9149),
+  /// annulation comprise — cf. [_handleAttachDialogClosed].
+  final ValueListenable<int> attachDialogClosedListenable;
   final VoidCallback onAttachReference;
   final VoidCallback onRemoveAttachedReference;
 
@@ -1300,15 +1318,15 @@ class _ComposerState extends State<_Composer> {
   void initState() {
     super.initState();
     widget.controller.addListener(_handleTextChanged);
-    widget.attachedReferenceListenable
-        .addListener(_handleAttachedReferenceChanged);
+    widget.attachDialogClosedListenable
+        .addListener(_handleAttachDialogClosed);
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_handleTextChanged);
-    widget.attachedReferenceListenable
-        .removeListener(_handleAttachedReferenceChanged);
+    widget.attachDialogClosedListenable
+        .removeListener(_handleAttachDialogClosed);
     _composerFocusNode.dispose();
     super.dispose();
   }
@@ -1316,15 +1334,20 @@ class _ComposerState extends State<_Composer> {
   void _handleTextChanged() => setState(() {});
 
   /// Affordance « Joindre un patient, un devis… » (#5131/#8228, régression
-  /// #9144) : contrairement à « Épingler »/« Mentionner », le bouton qui
-  /// déclenche ce changement (`onAttachReference`) ouvre un dialogue modal et
-  /// rend la main de façon asynchrone depuis l'État ancêtre — ce `_Composer`
-  /// n'a donc aucune occasion de redemander le focus en retour d'un
-  /// callback synchrone comme [_insertMention]/[_handleTogglePin]. En
-  /// écoutant directement [_Composer.attachedReferenceListenable], la
-  /// fermeture du dialogue (quel que soit l'appelant) redemande toujours le
-  /// focus du composeur.
-  void _handleAttachedReferenceChanged() => _requestComposerFocus();
+  /// #9144, régression #9149) : contrairement à « Épingler »/« Mentionner »,
+  /// le bouton qui déclenche ce changement (`onAttachReference`) ouvre un
+  /// dialogue modal et rend la main de façon asynchrone depuis l'État
+  /// ancêtre — ce `_Composer` n'a donc aucune occasion de redemander le
+  /// focus en retour d'un callback synchrone comme
+  /// [_insertMention]/[_handleTogglePin]. #9145 écoutait
+  /// [_Composer.attachedReferenceListenable], qui ne notifie que si la
+  /// référence effectivement choisie change — annuler le dialogue (Échap)
+  /// sans rien choisir ne déclenchait donc jamais la redemande de focus. En
+  /// écoutant à la place [_Composer.attachDialogClosedListenable], qui
+  /// s'incrémente à CHAQUE fermeture du dialogue (sélection ou annulation),
+  /// la fermeture du dialogue (quel que soit l'appelant) redemande toujours
+  /// le focus du composeur.
+  void _handleAttachDialogClosed() => _requestComposerFocus();
 
   /// Compteur de générations de demande de focus (#9139) : `_insertMention`
   /// et `_handleTogglePin` redemandent chacun le focus du composeur de façon
