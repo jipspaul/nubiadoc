@@ -438,8 +438,11 @@ class _TeamAside extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (pinnedMessages.isNotEmpty) ...[
-                    _PinnedNotice(message: pinnedMessages.first),
-                    const SizedBox(height: 20),
+                    for (final pinned in pinnedMessages) ...[
+                      _PinnedNotice(message: pinned),
+                      const SizedBox(height: 8),
+                    ],
+                    const SizedBox(height: 12),
                   ],
                   if (teamMembers.isNotEmpty || staffCount > 0) ...[
                     Row(
@@ -643,6 +646,10 @@ String _formatPinnedDate(DateTime d) =>
 /// Bloc « Épinglé » (#5130) : garde visible en tête de l'aside une consigne
 /// durable (fermeture exceptionnelle, changement d'horaire) plutôt que de la
 /// laisser se noyer dans le fil. Teinte ambre `warn`, verbatim maquette.
+///
+/// #9133 : un bloc par message épinglé (plus seulement `pinnedMessages.first`)
+/// — clés dérivées de `message.id` pour rester distinctes quand plusieurs
+/// épinglages sont affichés simultanément.
 class _PinnedNotice extends StatelessWidget {
   const _PinnedNotice({required this.message});
 
@@ -651,7 +658,7 @@ class _PinnedNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      key: const Key('team_messages_pinned_notice'),
+      key: Key('team_messages_pinned_notice_${message.id}'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: NubiaColors.warningBg,
@@ -679,7 +686,7 @@ class _PinnedNotice extends StatelessWidget {
               Tooltip(
                 message: 'Désépingler',
                 child: IconButton(
-                  key: const Key('team_messages_unpin_button'),
+                  key: Key('team_messages_unpin_button_${message.id}'),
                   icon: const Icon(Icons.close,
                       size: 16, color: NubiaColors.warningFg),
                   padding: EdgeInsets.zero,

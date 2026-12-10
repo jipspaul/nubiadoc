@@ -462,7 +462,7 @@ void main() {
       await tester.pumpWidget(buildPage());
       await tester.pumpAndSettle();
 
-      final notice = find.byKey(const Key('team_messages_pinned_notice'));
+      final notice = find.byKey(const Key('team_messages_pinned_notice_m3'));
       expect(notice, findsOneWidget);
       expect(
         find.descendant(of: notice, matching: find.text('ÉPINGLÉ')),
@@ -482,7 +482,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byKey(const Key('team_messages_pinned_notice')),
+        find.byKey(const Key('team_messages_pinned_notice_m3')),
         findsNothing,
       );
     });
@@ -507,7 +507,10 @@ void main() {
       await tester.pumpWidget(buildPage());
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('team_messages_pinned_notice')), findsOneWidget);
+      expect(
+        find.byKey(const Key('team_messages_pinned_notice_m3')),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -528,13 +531,57 @@ void main() {
       await tester.pumpWidget(buildPage());
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('team_messages_pinned_notice')), findsOneWidget);
+      expect(
+        find.byKey(const Key('team_messages_pinned_notice_m3')),
+        findsOneWidget,
+      );
 
-      await tester.tap(find.byKey(const Key('team_messages_unpin_button')));
+      await tester
+          .tap(find.byKey(const Key('team_messages_unpin_button_m3')));
       await tester.pumpAndSettle();
 
       verify(() => unpinMessage('m3')).called(1);
-      expect(find.byKey(const Key('team_messages_pinned_notice')), findsNothing);
+      expect(
+        find.byKey(const Key('team_messages_pinned_notice_m3')),
+        findsNothing,
+      );
+    });
+
+    testWidgets(
+        'desktop → plusieurs messages épinglés (#9133) sont TOUS affichés, '
+        'pas seulement le plus ancien', (tester) async {
+      final secondPinnedMessage = CabinetTeamMessage(
+        id: 'm4',
+        senderId: 'u2',
+        senderName: 'Sonia Accueil',
+        body: 'R218 praticien pin-apres-saisie',
+        createdAt: DateTime(2026, 12, 10),
+        pinned: true,
+        pinnedBy: 'u2',
+        pinnedAt: DateTime(2026, 12, 10),
+      );
+      when(() => listMessages())
+          .thenAnswer((_) async => Right([_message1, pinnedMessage]));
+      when(() => listPinnedMessages()).thenAnswer(
+        (_) async => Right([pinnedMessage, secondPinnedMessage]),
+      );
+
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('team_messages_pinned_notice_m3')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('team_messages_pinned_notice_m4')),
+        findsOneWidget,
+      );
     });
   });
 

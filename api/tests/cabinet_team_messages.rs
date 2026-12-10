@@ -956,6 +956,88 @@ async fn pinned_endpoint_returns_only_pinned_messages() {
     cleanup_fixtures(&db, &f).await;
 }
 
+// ── Test 8b (#9133) : plusieurs épinglages sur le même cabinet sont TOUS
+// renvoyés par GET /v1/cabinet/messages/pinned, le plus récent en tête ────
+
+#[tokio::test]
+async fn pinned_endpoint_returns_all_pins_most_recent_first() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = insert_fixtures(&db).await;
+    let token = make_pro_token(f.user_id, f.cabinet_id, "secretary");
+
+    let mut pinned_ids = Vec::new();
+    for body in ["QA-9133-pin-1", "QA-9133-pin-2", "QA-9133-pin-3"] {
+        let post_resp = app(make_state(app_pool().await))
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/cabinet/messages")
+                    .header("content-type", "application/json")
+                    .header("Authorization", format!("Bearer {}", token))
+                    .body(Body::from(json!({ "body": body }).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(post_resp.status(), StatusCode::CREATED);
+        let bytes = axum::body::to_bytes(post_resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let message_id: String = serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let pin_resp = app(make_state(app_pool().await))
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/v1/cabinet/messages/{}/pin", message_id))
+                    .header("Authorization", format!("Bearer {}", token))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(pin_resp.status(), StatusCode::OK);
+        pinned_ids.push(message_id);
+    }
+
+    let get_resp = app(make_state(app_pool().await))
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/v1/cabinet/messages/pinned")
+                .header("Authorization", format!("Bearer {}", token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(get_resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(get_resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let data = v["data"].as_array().unwrap();
+    assert_eq!(
+        data.len(),
+        3,
+        "les 3 épinglages doivent être renvoyés, pas seulement le plus ancien"
+    );
+    let returned_ids: Vec<&str> = data.iter().map(|m| m["id"].as_str().unwrap()).collect();
+    let expected_ids: Vec<&str> = pinned_ids.iter().rev().map(String::as_str).collect();
+    assert_eq!(
+        returned_ids, expected_ids,
+        "le plus récent épinglage doit arriver en tête"
+    );
+
+    cleanup_fixtures(&db, &f).await;
+}
+
 // ── Test 9 (#8205) : un message épinglé plus ancien que la fenêtre des 100
 // derniers messages reste visible via GET /v1/cabinet/messages/pinned ─────
 
