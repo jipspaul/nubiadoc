@@ -89,6 +89,9 @@
 | `rbac-collections-cabinet` | 2026-12-10T20:40Z | **OK** | Balayage de 10 collections, doctrine confirmée : **opérationnel ouvert au secrétariat** — `tasks` (127), `briefs/day`, `correspondents` (17), `equipment` (18), `stock-locations` (6), `opportunities` → 200/200/403 ; **clinique réservé au praticien** — `lab-work-orders` (77), `consent-templates` (34), `cr-templates` (12), `prescription-templates` (21) → **200 praticien / 403 secrétariat / 403 patient**. |
 
 
+| `x10-visite-domicile-pilotee-en-UI` | 2026-12-10T20:45Z | **OK — et #9067 confirmé corrigé EN UI** | **Le parcours infirmier joué entièrement au doigt dans l'app**, pas en curl. Onglet « Offres » : carte d'offre correcte et minimisée — « Marc D. · **40,00 €** · Pansement · Lyon 69003 · QA220 parcours UI » (40,00 € = 2 500 de déplacement + 1 500 pour `pansement`, conforme au barème). « **Accepter** » → `POST …/accept`, puis l'écran enchaîne les bons libellés métier : « **Je pars** » → `…/en-route`, « **Je suis arrivé·e** » → `…/arrived`, « **Visite terminée** » → `…/done`, et l'écran retombe sur son état vide sans bouton d'action résiduel. **#9067 (un double-appui sur « Je suis arrivé·e » CLÔTURAIT la visite) est corrigé** : un **double-clic immédiat (60 ms)** sur ce bouton n'émet qu'**UN SEUL** `POST …/arrived` — mesuré sur le réseau. **La vue PATIENT porte toute la progression** : `status: done`, `nurse_display_name: "Camille Infirmière"`, `estimated_price_cents: 4000`, et les cinq horodatages `offered_at / accepted_at / en_route_at / arrived_at / done_at` renseignés dans l'ordre. *Profil infirmière laissé en ligne, référencé, rayon 20 km.* |
+
+
 > **Deux signaux TRANSITOIRES observés puis infirmés (ne pas rouvrir sans nouvelle mesure).** Pendant
 > une passe d'audit, la console a montré (a) un **502 sur le handshake WebSocket** `wss://…/v1/ws` avec
 > une `WebSocketChannelException` non capturée, et (b) des **erreurs CORS** « No 'Access-Control-Allow-Origin'
