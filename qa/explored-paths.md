@@ -1,4 +1,4 @@
-## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **5 findings** (#9122 P1, #9124 P2, #9126 P2, #9128 P2, #9130 P1) — **5/5 apps parcourues + le tunnel SSR**, **23 audits d'écran au harnais (169 contrôles activés) + 14 parcours métier pilotés à la main**, **13 écrans comparés à leur maquette (16 mécaniques exécutées)**, **les 12 lignes cross-app exercées (X1→X12)**, **0 doublon skippé**
+## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **5 findings** (#9122 P1, #9124 P2, #9126 P2, #9128 P2, #9130 P1) — **5/5 apps parcourues + le tunnel SSR**, **24 audits d'écran au harnais (175 contrôles activés) + 14 parcours métier pilotés à la main**, **13 écrans comparés à leur maquette (16 mécaniques exécutées)**, **les 12 lignes cross-app exercées (X1→X12)**, **0 doublon skippé**
 
 > **Ciblage diff-driven (Étape 1bis).** Un seul merge depuis le dernier commit de registre
 > (`45199db7..54a81246`) : **#9121** (`app_patient/features/consents/consents_page.dart`, correctif de #9120 —

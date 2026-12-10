@@ -1,4 +1,4 @@
-## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **23 audits d'écran au harnais (433 contrôles inventoriés, 169 activés et jugés)** + **14 parcours métier pilotés à la main** ; **5/5 apps parcourues + le tunnel SSR en 200**, DEUX viewports (390×844 et 1280×800)
+## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **24 audits d'écran au harnais (447 contrôles inventoriés, 175 activés et jugés)** + **14 parcours métier pilotés à la main** ; **5/5 apps parcourues + le tunnel SSR en 200**, DEUX viewports (390×844 et 1280×800)
 
 > **1 contrôle réellement défaillant trouvé cette ronde : « Épingler » (messagerie interne, secrétariat ET praticien) → #9122 (P1).**
 > Les 5 findings de la ronde : **#9122 (P1)**, **#9124 (P2)**, **#9126 (P2)**, **#9128 (P2)**, **#9130 (P1, #9123 ne corrige #9122 qu'à moitié)**.
@@ -42,27 +42,30 @@
 
 | app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
 |---|---|---|---|---|---|---|---|---|
-| infirmiere | `/` | 390x844 | 12 | 9 | 8 | 1 | 0 | 2026-12-10T01:5x:00Z |
-| infirmiere | `/notification-preferences` | 390x844 | 5 | 3 | 3 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| patient | `/financial` | 1280x800 | 9 | 6 | 1 | 0 | 5 | 2026-12-10T01:5x:00Z |
-| patient | `/home-care/f6b45289-6125-4b1d-bf90-d4cca02b9419` | 390x844 | 2 | 1 | 1 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| patient | `/implant-passport/f4d2bade-054a-44de-a385-14f6fcc0544d` | 390x844 | 4 | 3 | 3 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| patient | `/oubliettes` | 1280x800 | 12 | 10 | 10 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| patient | `/pharmacy/quotes` | 390x844 | 8 | 5 | 5 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| patient | `/profile/referring-doctor/search` | 390x844 | 18 | 17 | 13 | 4 | 0 | 2026-12-10T01:5x:00Z |
-| patient | `/rdv/4214dd1a-ba07-44e5-b95e-588f4bc2402c/prepare` | 390x844 | 3 | 2 | 2 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| patient | `/reviews` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| patient | `/treatment-plans/9a120d61-8170-4c79-bd16-9499afb8e534` | 390x844 | 2 | 1 | 1 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| pharmacie | `/` | 390x844 | 32 | 10 | 9 | 1 | 0 | 2026-12-10T01:5x:00Z |
-| pharmacie | `/devis` | 1280x800 | 42 | 4 | 3 | 0 | 1 | 2026-12-10T01:5x:00Z |
-| pharmacie | `/devis` | 390x844 | 36 | 7 | 6 | 1 | 0 | 2026-12-10T01:5x:00Z |
-| pharmacie | `/orders/dc0dfccf-f06a-4648-b5ea-97f092464d28/pickup` | 1280x800 | 4 | 3 | 1 | 1 | 1 | 2026-12-10T01:5x:00Z |
-| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/periodontal-chart` | 1280x800 | 60 | 11 | 11 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| secretariat | `/audit-log` | 1280x800 | 27 | 13 | 13 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| secretariat | `/conformite` | 1280x800 | 4 | 4 | 2 | 1 | 1 | 2026-12-10T01:5x:00Z |
-| secretariat | `/correspondents` | 1280x800 | 70 | 18 | 18 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| secretariat | `/devis/b6891138-ae72-48c9-b5d8-5440310197c0` | 1280x800 | 24 | 14 | 14 | 0 | 0 | 2026-12-10T01:5x:00Z |
-| secretariat | `/liste-attente` | 1280x800 | 23 | 3 | 3 | 0 | 0 | 2026-12-10T01:5x:00Z |
+| infirmiere | `/` | 390x844 | 12 | 9 | 8 | 1 | 0 | 2026-12-10T02:4x:00Z |
+| infirmiere | `/notification-preferences` | 390x844 | 5 | 3 | 3 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| patient | `/financial` | 1280x800 | 9 | 6 | 1 | 0 | 5 | 2026-12-10T02:4x:00Z |
+| patient | `/home-care/f6b45289-6125-4b1d-bf90-d4cca02b9419` | 390x844 | 2 | 1 | 1 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| patient | `/implant-passport/f4d2bade-054a-44de-a385-14f6fcc0544d` | 390x844 | 4 | 3 | 3 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| patient | `/notifications` | 390x844 | 22 | 14 | 14 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| patient | `/oubliettes` | 1280x800 | 12 | 10 | 10 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| patient | `/pharmacy/quotes` | 390x844 | 8 | 5 | 5 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| patient | `/prescriptions` | 390x844 | 13 | 10 | 8 | 0 | 2 | 2026-12-10T02:4x:00Z |
+| patient | `/profile/referring-doctor/search` | 390x844 | 18 | 17 | 13 | 4 | 0 | 2026-12-10T02:4x:00Z |
+| patient | `/rdv/4214dd1a-ba07-44e5-b95e-588f4bc2402c/prepare` | 390x844 | 3 | 2 | 2 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| patient | `/reviews` | 1280x800 | 1 | 1 | 1 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| patient | `/treatment-plans/9a120d61-8170-4c79-bd16-9499afb8e534` | 390x844 | 2 | 1 | 1 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| pharmacie | `/` | 390x844 | 32 | 10 | 9 | 1 | 0 | 2026-12-10T02:4x:00Z |
+| pharmacie | `/devis` | 1280x800 | 42 | 4 | 3 | 0 | 1 | 2026-12-10T02:4x:00Z |
+| pharmacie | `/devis` | 390x844 | 36 | 7 | 6 | 1 | 0 | 2026-12-10T02:4x:00Z |
+| pharmacie | `/orders/dc0dfccf-f06a-4648-b5ea-97f092464d28/pickup` | 1280x800 | 4 | 3 | 1 | 1 | 1 | 2026-12-10T02:4x:00Z |
+| praticien | `/` | 390x844 | 14 | 6 | 5 | 1 | 0 | 2026-12-10T02:4x:00Z |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/periodontal-chart` | 1280x800 | 60 | 11 | 11 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| secretariat | `/audit-log` | 1280x800 | 27 | 13 | 13 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| secretariat | `/conformite` | 1280x800 | 4 | 4 | 2 | 1 | 1 | 2026-12-10T02:4x:00Z |
+| secretariat | `/correspondents` | 1280x800 | 70 | 18 | 18 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| secretariat | `/devis/b6891138-ae72-48c9-b5d8-5440310197c0` | 1280x800 | 24 | 14 | 14 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| secretariat | `/liste-attente` | 1280x800 | 23 | 3 | 3 | 0 | 0 | 2026-12-10T02:4x:00Z |
 
 > **Parcours métier pilotés à la main en plus du harnais** (contrôles activés hors ledger ci-dessus) :
 > patient `/pharmacy/send` (sélection + transmission), patient `/home-care/new` (6 cases + 4 champs + devis + confirmation),
