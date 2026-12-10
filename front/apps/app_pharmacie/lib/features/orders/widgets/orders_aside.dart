@@ -133,7 +133,11 @@ _AsideEntry? _waitingEntry(List<PharmacyOrder> orders, NubiaTokens tokens) {
     // lignes (#8255). Trois lignes évitent de tronquer la seule info
     // chiffrée.
     titleMaxLines: 3,
-    subtitle: '$count ${pluralize(count, 'patient concerné', 'patients concernés')}',
+    // `count` est un nombre de commandes : le DTO `OrderDto` ne porte aucune
+    // clé d'identité patient (`patient_display_name` est minimisé et non
+    // unique, #8029) — on ne peut donc pas dérouler un décompte de patients
+    // distincts côté client (#9128).
+    subtitle: '$count ${pluralize(count, 'commande concernée', 'commandes concernées')}',
     badgeCount: count,
     badgeVariant: NubiaBadgeVariant.error,
   );

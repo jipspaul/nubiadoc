@@ -114,7 +114,7 @@ void main() {
       expect(find.byKey(const Key('orders_aside')), findsOneWidget);
       expect(find.text('À traiter'), findsOneWidget);
       expect(find.text('Commandes en attente > 2 h'), findsOneWidget);
-      expect(find.text('2 patients concernés'), findsOneWidget);
+      expect(find.text('2 commandes concernées'), findsOneWidget);
       expect(find.text('Messages du cabinet'), findsOneWidget);
       expect(find.text('Nubia Opéra · non lus'), findsOneWidget);
       expect(find.text('Demandes de stock'), findsOneWidget);
@@ -297,7 +297,7 @@ void main() {
 
       for (final text in [
         'Commandes en attente > 2 h',
-        '1 patient concerné',
+        '1 commande concernée',
         'Messages du cabinet',
         'Marc D. · non lus',
         'Demandes de stock',
