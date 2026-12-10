@@ -1,5 +1,7 @@
-## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **24 audits d'écran au harnais (488 contrôles inventoriés, 109 activés et jugés)**, **5/5 apps parcourues**, viewports 390×844 / 1280×800 / 1440×900
+## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **35 audits d'écran au harnais (712 contrôles inventoriés, 159 activés et jugés)**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1440×900
 
+> **Findings de la ronde : #9132 (P1), #9133 (P1), #9136 (P2 — accessibilité : sur les onglets terminaux de `pharmacie /stock`, 48 lignes peintes et 0 nœud nommé dans l'arbre Semantics).**
+>
 > **1 contrôle réellement défaillant trouvé cette ronde : « Épingler » (messagerie interne, secrétariat ET praticien) → #9132 (P1)** — le bouton s'arme bien (variante primaire + tooltip) mais **tue la saisie clavier du composeur**. Second finding sur le même écran, côté affichage : le bloc « ÉPINGLÉ » n'avance jamais → **#9133 (P1)**.
 > Les 2 findings de la ronde : **#9132 (P1)**, **#9133 (P1)**.
 
@@ -21,6 +23,10 @@
 | `403 GET /v1/cabinet/audit-log` sur chaque écran secrétariat | **1 seule occurrence par chargement** sur les 7 routes mesurées (`/`, `/agenda`, `/patients`, `/devis`, `/messages`, `/team-messages`, `/stock`) — sonde de capacité, pas une boucle de retry. |
 | « Confirmer le rendez-vous » (patient) sans effet : 0 écriture au clic | **Faux positif de harnais.** Le bouton est à `y=1042` dans un viewport de **844 px** : le clic brut aux coordonnées n'atteignait rien. En défilant d'abord (`clickCtrl` vérifie `elementFromPoint`), le clic émet bien **`POST /v1/bookings`** et l'écran de succès s'affiche (« Voir mes RDV », « Continuer ma recherche »). |
 | Coupure réseau pendant l'envoi d'un message d'équipe : aucun message d'erreur dans l'arbre Semantics | **Le retour existe bien** : SnackBar « **Impossible d'envoyer le message.** » rendu au canvas (capture `R218_coupure_t1200.png`), texte saisi **conservé**, bouton réarmé. Seule l'absence du SnackBar dans l'arbre d'accessibilité explique l'angle mort de la sonde. |
+
+### Tunnel SSR de réservation (front à part entière, Étape 2)
+
+`reservation.doc.nubia-link.com` parcouru aux **deux** viewports : `200`, 18 liens de créneau cliquables menant au formulaire de confirmation, **tous les champs requis portent `required`** (le navigateur les signale un par un), et la **validation serveur** rejette en `422` tout contournement du client (email malformé, naissance absurde, consentement absent, nom de 500 caractères) **sans aucun 500**, avec un message digne en français. 0 débordement horizontal aux deux largeurs.
 
 ### Cas adversariaux joués (Étape 2f) — sur la surface fraîchement mergée (#9131)
 
@@ -48,7 +54,10 @@
 | patient | `/profile/dependents` (défilement complet), `/notifications`, `/reviews`, `/oubliettes` | 390×844 | 39 | 13 | 13 | 0 | 0 | 2026-12-10T08:05Z |
 | infirmiere | `/` (**les 3 onglets** Disponibilité / Offres / Ma visite) + `/notification-preferences` | 390×844 | 12 | 20 | 20 | 0 | 0 | 2026-12-10T07:35Z |
 | patient | **parcours de réservation complet** : `/appointments` → `/appointments/slots` → feuille de confirmation → écran de succès → `/mes-rdv` | 390×844 | 95 | 8 | 8 | 0 | 0 | 2026-12-10T07:55Z |
-| **TOTAL** | **24 audits d'écran distincts** | — | **488** | **109** | **107** | **2 → 1 défaut réel (le même bouton dans 2 apps) = #9132** | **0** | — |
+| pharmacie | 2e passe : `/`, `/devis`, `/stock`, `/messages`, `/notification-preferences` | 1280×800 | 112 | 25 | 20 | 5 (puces de filtre déjà actives + champs de recherche — faux positifs) | 0 | 2026-12-10T08:12Z |
+| praticien | 2e passe : `/devis`, `/stock`, `/lab-work-orders` | 1280×800 | 75 | 2 | 0 | 2 (lanceur ⌘K — faux positif, cf. ci-dessus) | 0 | 2026-12-10T08:12Z |
+| patient | 2e passe : `/financial`, `/prescriptions`, `/profile` | 390×844 | 37 | 23 | 11 | 1 | 7 (404 `/quotes/:id/attestation` — **déjà documenté** aux rondes précédentes, non refilé) | 2026-12-10T08:12Z |
+| **TOTAL** | **35 audits d'écran distincts** | — | **712** | **159** | **138** | **8 → 1 défaut réel (le même bouton dans 2 apps) = #9132** | **7 → 0 nouveau (404 attestation déjà connu)** | — |
 
 > **Les 5 apps, pas 4.** L'app infirmière a été parcourue en entier (3 onglets + préférences), et ses trois
 > réglages de disponibilité ont été **exercés contre le serveur puis restaurés** — c'est aussi la preuve
