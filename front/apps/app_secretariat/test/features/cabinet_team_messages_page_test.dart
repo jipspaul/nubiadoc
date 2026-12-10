@@ -1455,6 +1455,28 @@ void main() {
     });
 
     testWidgets(
+        'tap « Épingler » → le composeur garde le focus clavier (#9131/#9132)',
+        (tester) async {
+      when(() => listMessages())
+          .thenAnswer((_) async => const Right(<CabinetTeamMessage>[]));
+
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('team_message_pin_button')));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.descendant(
+        of: find.byKey(const Key('team_message_input')),
+        matching: find.byType(TextField),
+      ));
+      // #9131 : un `requestFocus` appelé avant que le bouton n'ait fini de
+      // changer de variante (secondaire → primaire, donc de type de widget)
+      // se faisait voler le focus par la frame suivante.
+      expect(field.focusNode?.hasFocus, isTrue);
+    });
+
+    testWidgets(
         'tap « Épingler » → écrit juste après sans régression de frappe '
         '(#9122, une frame de rebuild ancêtre ne suffit pas à elle seule)',
         (tester) async {
