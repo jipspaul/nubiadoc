@@ -1,4 +1,4 @@
-## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **24 audits d'écran au harnais (447 contrôles inventoriés, 175 activés et jugés)** + **14 parcours métier pilotés à la main** ; **5/5 apps parcourues + le tunnel SSR en 200**, DEUX viewports (390×844 et 1280×800)
+## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **25 audits d'écran au harnais (451 contrôles inventoriés, 179 activés et jugés)** + **14 parcours métier pilotés à la main** ; **5/5 apps parcourues + le tunnel SSR en 200**, DEUX viewports (390×844 et 1280×800)
 
 > **1 contrôle réellement défaillant trouvé cette ronde : « Épingler » (messagerie interne, secrétariat ET praticien) → #9122 (P1).**
 > Les 5 findings de la ronde : **#9122 (P1)**, **#9124 (P2)**, **#9126 (P2)**, **#9128 (P2)**, **#9130 (P1, #9123 ne corrige #9122 qu'à moitié)**.
@@ -61,6 +61,7 @@
 | pharmacie | `/orders/dc0dfccf-f06a-4648-b5ea-97f092464d28/pickup` | 1280x800 | 4 | 3 | 1 | 1 | 1 | 2026-12-10T02:4x:00Z |
 | praticien | `/` | 390x844 | 14 | 6 | 5 | 1 | 0 | 2026-12-10T02:4x:00Z |
 | praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/periodontal-chart` | 1280x800 | 60 | 11 | 11 | 0 | 0 | 2026-12-10T02:4x:00Z |
+| praticien | `/waiting-room` | 390x844 | 4 | 4 | 3 | 0 | 0 | 2026-12-10T02:4x:00Z |
 | secretariat | `/audit-log` | 1280x800 | 27 | 13 | 13 | 0 | 0 | 2026-12-10T02:4x:00Z |
 | secretariat | `/conformite` | 1280x800 | 4 | 4 | 2 | 1 | 1 | 2026-12-10T02:4x:00Z |
 | secretariat | `/correspondents` | 1280x800 | 70 | 18 | 18 | 0 | 0 | 2026-12-10T02:4x:00Z |
