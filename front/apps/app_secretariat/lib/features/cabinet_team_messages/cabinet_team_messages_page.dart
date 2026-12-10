@@ -1,6 +1,7 @@
 //! Écran de messagerie interne d'équipe (#4156) — fil unique du cabinet,
 //! staff↔staff, distinct de la messagerie patient (cabinet_messaging).
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -188,7 +189,15 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
   /// notion de message sélectionné, seulement du prochain message à
   /// expédier — épingler s'applique donc à l'envoi qui suit, pas à un
   /// message déjà posté.
-  bool _pinNext = false;
+  ///
+  /// `ValueNotifier` plutôt que `setState` (#9130) : un `setState` ici
+  /// reconstruit tout le volet de fil, y compris le `_Composer` — sur
+  /// Flutter web ce rebuild ré-attache l'hôte d'édition DOM du `TextField`
+  /// et laisse l'ancien hôte orphelin dans le DOM, prêt à récupérer les
+  /// `keydown` au prochain clic. Un `ValueListenableBuilder` local au
+  /// bouton « Épingler » n'affecte que lui et ne touche jamais le
+  /// `TextField`.
+  final _pinNext = ValueNotifier<bool>(false);
 
   /// Objet du produit joint au prochain message envoyé (#5131/#8228), même
   /// mécanique que [_pinNext] : le composeur n'a pas de notion de message
@@ -198,10 +207,11 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
   @override
   void dispose() {
     _controller.dispose();
+    _pinNext.dispose();
     super.dispose();
   }
 
-  void _togglePinNext() => setState(() => _pinNext = !_pinNext);
+  void _togglePinNext() => _pinNext.value = !_pinNext.value;
 
   Future<void> _pickReference(BuildContext context) async {
     final reference = await showAttachReferenceDialog(context);
@@ -221,15 +231,13 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
     final text = _controller.text.trim();
     if (text.isEmpty || isBareMentionSigil(text)) return;
     final cubit = context.read<CabinetTeamMessagesCubit>();
-    await cubit.send(text, pin: _pinNext, reference: _attachedReference);
+    await cubit.send(text, pin: _pinNext.value, reference: _attachedReference);
     if (!mounted) return;
     final state = cubit.state;
     if (state is CabinetTeamMessagesLoaded && state.sendError == null) {
       _controller.clear();
-      setState(() {
-        _pinNext = false;
-        _attachedReference = null;
-      });
+      _pinNext.value = false;
+      setState(() => _attachedReference = null);
     }
   }
 
@@ -282,7 +290,7 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
               controller: _controller,
               enabled: state is CabinetTeamMessagesLoaded && !state.sending,
               onSend: () => _send(context),
-              pinNext: _pinNext,
+              pinNextListenable: _pinNext,
               onTogglePin: _togglePinNext,
               attachedReference: _attachedReference,
               onAttachReference: () => _pickReference(context),
@@ -1241,7 +1249,7 @@ class _Composer extends StatefulWidget {
     required this.controller,
     required this.enabled,
     required this.onSend,
-    required this.pinNext,
+    required this.pinNextListenable,
     required this.onTogglePin,
     required this.attachedReference,
     required this.onAttachReference,
@@ -1252,8 +1260,11 @@ class _Composer extends StatefulWidget {
   final bool enabled;
   final VoidCallback onSend;
 
-  /// Le prochain message envoyé sera-t-il épinglé (#5130/#8181) ?
-  final bool pinNext;
+  /// Le prochain message envoyé sera-t-il épinglé (#5130/#8181) ? Porté par
+  /// un `ValueListenable` (#9130) plutôt qu'un `bool` simple pour que seul
+  /// le bouton « Épingler » se reconstruise à son changement, jamais le
+  /// `TextField` du composeur.
+  final ValueListenable<bool> pinNextListenable;
   final VoidCallback onTogglePin;
 
   /// Objet du produit joint au prochain message envoyé (#5131/#8228).
@@ -1326,27 +1337,16 @@ class _ComposerState extends State<_Composer> {
     _composerFocusNode.requestFocus();
   }
 
-  /// Affordance « Épingler » (#8863, correction #8874, correction #9122) :
-  /// `onTogglePin` porte un `setState` de l'État ancêtre (`_togglePinNext`),
-  /// qui reconstruit tout le volet de fil — contrairement à `_insertMention`,
-  /// qui ne touche que le `TextEditingController` et ne déclenche aucun
-  /// rebuild d'ancêtre. Sur Flutter web, ce rebuild ré-attache l'hôte
-  /// d'édition DOM, et cette ré-attache n'est pas terminée à la fin de la
-  /// frame qui exécute le rebuild (#8874 s'y arrêtait) : un seul
-  /// `addPostFrameCallback` y court encore et perd la main sur le focus.
-  /// Il faut laisser passer une frame ENTIÈRE de plus — d'où les deux
-  /// callbacks imbriqués — avant de redemander le focus, sous peine de le
-  /// voir posé visuellement (liseré) sans que la frappe clavier ne soit
-  /// routée vers le composeur.
+  /// Affordance « Épingler » (#8863, correction #8874, correction #9122,
+  /// correction de fond #9130) : `onTogglePin` ne porte plus de `setState`
+  /// de l'État ancêtre — il écrit dans un `ValueNotifier` écouté localement
+  /// par le bouton (`pinNextListenable`) — donc plus aucun rebuild du volet
+  /// de fil ni du `_Composer` ne survient ici. Comme pour `_insertMention`,
+  /// qui a le même profil (aucun rebuild d'ancêtre), `requestFocus` peut
+  /// être appelé directement, sans attendre de frame.
   void _handleTogglePin() {
     widget.onTogglePin();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _composerFocusNode.requestFocus();
-      });
-    });
+    _composerFocusNode.requestFocus();
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
@@ -1394,19 +1394,22 @@ class _ComposerState extends State<_Composer> {
                           widget.enabled ? widget.onAttachReference : null,
                     ),
                     const SizedBox(width: 8),
-                    Tooltip(
-                      message: widget.pinNext
-                          ? 'Le prochain message envoyé sera épinglé.'
-                          : 'Épingler le prochain message envoyé.',
-                      child: NubiaButton(
-                        key: const Key('team_message_pin_button'),
-                        label: 'Épingler',
-                        icon: Icons.push_pin,
-                        variant: widget.pinNext
-                            ? NubiaButtonVariant.primary
-                            : NubiaButtonVariant.secondary,
-                        size: NubiaButtonSize.sm,
-                        onPressed: widget.enabled ? _handleTogglePin : null,
+                    ValueListenableBuilder<bool>(
+                      valueListenable: widget.pinNextListenable,
+                      builder: (context, pinNext, _) => Tooltip(
+                        message: pinNext
+                            ? 'Le prochain message envoyé sera épinglé.'
+                            : 'Épingler le prochain message envoyé.',
+                        child: NubiaButton(
+                          key: const Key('team_message_pin_button'),
+                          label: 'Épingler',
+                          icon: Icons.push_pin,
+                          variant: pinNext
+                              ? NubiaButtonVariant.primary
+                              : NubiaButtonVariant.secondary,
+                          size: NubiaButtonSize.sm,
+                          onPressed: widget.enabled ? _handleTogglePin : null,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
