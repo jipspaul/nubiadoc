@@ -1,4 +1,4 @@
-## Ronde R219 — 2026-12-10 (12:00–15:30 UTC) — **49 passes d'audit d'écran** (27 au harnais générique + 22 ciblées) — **1 565 contrôles inventoriés cumulés, 538 activés et jugés, 0 cassé, 2 réellement défaillants**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1360×812 / 1440×900
+## Ronde R219 — 2026-12-10 (12:00–15:30 UTC) — **55 passes d'audit d'écran** (33 au harnais générique + 22 ciblées) — **1 779 contrôles inventoriés cumulés, 598 activés et jugés, 0 cassé réel, 2 réellement défaillants** — **les 3 apps pro re-parcourues au second viewport (390×844), 0 débordement**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1360×812 / 1440×900
 
 > **Ciblage Étape 1bis.** Le seul merge depuis le dernier commit de registre (`6f78c774..7eee4201`) est
 > **#9141** (`cabinet_team_messages_page.dart`, **les deux apps**, correctif de #9139). Build déployé vérifié
@@ -131,6 +131,24 @@
 | secretariat | `/salle-attente` (passe profonde) | 1280×800 | 25 | 21 | 21 | 0 | 0 | **1 (légitime : « Appeler suivant » grisé sur file vide)** | 1 | 0.745 | 2026-12-10T14:31:00Z |
 
 **Totaux définitifs R219** : **49 passes d'audit** sur 31 écrans distincts, **1 565 contrôles inventoriés cumulés**, **538 activés et jugés**, **0 cassé**, **2 réellement défaillants** (« Épingler » → #9142 puis #9146, **toujours ouvert après 2 correctifs** ; « Joindre » → #9144, **corrigé et re-vérifié**).
+
+
+### Passe « second viewport » — les 3 apps pro à 390×844 (exigence « les DEUX viewports »)
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | blanc | débordement | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|
+| pharmacie | `/` | **390×844** | 32 | 10 | 10 | 0 | 0 | 0.610 | **non** | 2026-12-10T14:36:00Z |
+| pharmacie | `/stock` | **390×844** | 54 | 10 | 9 | 1 (auto-sélection) | 0 | 0.893 | **non** | 2026-12-10T14:37:00Z |
+| secretariat | `/` | **390×844** | 17 | 10 | 10 | 0 | 0 | 0.829 | **non** | 2026-12-10T14:38:00Z |
+| secretariat | `/agenda` | **390×844** | 77 | 10 | 10 | 0 | 0 | 0.800 | **non** | 2026-12-10T14:39:00Z |
+| praticien | `/` | **390×844** | 14 | 10 | 10 | 0 | 0 | 0.933 | **non** | 2026-12-10T14:40:00Z |
+| praticien | `/patients` | **390×844** | 20 | 10 | 5 | 0 | 5 (*voir ci-dessous*) | 0.889 | **non** | 2026-12-10T14:41:00Z |
+
+Les trois back-offices se plient au viewport mobile **sans un seul débordement horizontal** (`scrollWidth == clientWidth == 390` sur les 6 écrans) et sans canvas vide. La grille semaine de l'agenda reste rendue (77 contrôles à 390 px contre 97 à 1280).
+
+**Les 5 « CASSÉ » de `praticien /patients` ne sont pas un défaut** : ce sont 5 fiches de patients que le Dr Marin n'a **jamais suivis**, et l'ouverture déclenche les `403` attendus sur `notes` / `medical-record` / `treatment-plans` / `orthodontics` / `prescriptions` — la **garde de relation de soin** documentée (`clinical.rs:969-981`, R.4127-72), que l'écran rend explicitement (badge « 🔒 Dossier non accessible »). Comportement déjà qualifié en R218 ; re-constaté, **non rapporté**.
+
+**Totaux R219, second viewport inclus** : **55 passes d'audit**, **1 779 contrôles inventoriés cumulés**, **598 activés et jugés**, **0 cassé réel**, **2 réellement défaillants**.
 
 ---
 
