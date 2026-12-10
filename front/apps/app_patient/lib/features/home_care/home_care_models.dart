@@ -94,6 +94,14 @@ class VisitAddress extends Equatable {
   List<Object?> get props => [line1, postalCode, city];
 }
 
+/// Décode un horodatage RFC3339 sans jamais lever — une valeur absente ou
+/// mal formée donne `null` plutôt qu'une `FormatException` qui ferait
+/// échouer tout le décodage de la visite (même garde que [VisitAddress]).
+DateTime? _tryParseDate(Object? raw) {
+  if (raw is! String || raw.isEmpty) return null;
+  return DateTime.tryParse(raw);
+}
+
 /// Une demande de visite infirmière à domicile
 /// (`/v1/account/visit-requests*`).
 class VisitRequest extends Equatable {
@@ -104,6 +112,12 @@ class VisitRequest extends Equatable {
     required this.estimatedPriceCents,
     this.address,
     this.nurseDisplayName,
+    this.requestedAt,
+    this.offeredAt,
+    this.acceptedAt,
+    this.enRouteAt,
+    this.arrivedAt,
+    this.doneAt,
   });
 
   final String id;
@@ -118,6 +132,17 @@ class VisitRequest extends Equatable {
   /// Nom affiché de l'infirmière assignée, dès qu'une offre a été acceptée
   /// (`null` avant, symétrique de `patient_display_name` côté infirmière).
   final String? nurseDisplayName;
+
+  /// Horodatages du cycle de la visite (`requested→offered→accepted→
+  /// en_route→arrived→done`), servis par l'API — `null` tant que l'étape
+  /// correspondante n'est pas franchie (hors `requestedAt`, toujours posé à
+  /// la création). Alimentent la chronologie affichée au patient (#9126).
+  final DateTime? requestedAt;
+  final DateTime? offeredAt;
+  final DateTime? acceptedAt;
+  final DateTime? enRouteAt;
+  final DateTime? arrivedAt;
+  final DateTime? doneAt;
 
   /// Décodage tolérant : seul `id` est indispensable (lève une
   /// [FormatException] s'il manque ou n'est pas une chaîne — la ligne est
@@ -141,6 +166,12 @@ class VisitRequest extends Equatable {
       address: VisitAddress.tryParse(j['address']),
       estimatedPriceCents: price is num ? price.toInt() : 0,
       nurseDisplayName: nurse is String && nurse.isNotEmpty ? nurse : null,
+      requestedAt: _tryParseDate(j['requested_at']),
+      offeredAt: _tryParseDate(j['offered_at']),
+      acceptedAt: _tryParseDate(j['accepted_at']),
+      enRouteAt: _tryParseDate(j['en_route_at']),
+      arrivedAt: _tryParseDate(j['arrived_at']),
+      doneAt: _tryParseDate(j['done_at']),
     );
   }
 
