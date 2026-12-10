@@ -48,7 +48,7 @@
 > - `Secretariat Messagerie interne v2.html` **§1 « Joindre »** → **mécanique RÉTABLIE** : la frappe arrive
 >   sans reclic après l'attachement de la référence (secrétariat 3/3, praticien 2/2). #9144 **corrigé** par #9145.
 > - `Secretariat Messagerie interne v2.html` **§2 « armer puis écrire »** → **mécanique encore MORTE une fois
->   sur deux** : 11 réussites sur 19 essais (secrétariat 9/12, praticien 2/7). Le correctif #9143 rend l'échec
+>   sur deux** : 14 réussites sur 24 essais (secrétariat 9/12, praticien 5/12). Le correctif #9143 rend l'échec
 >   intermittent au lieu de systématique, mais le geste prescrit reste impraticable de façon fiable → **#9146 (P1)**.
 >   Le verdict de l'écran reste donc **DIVERGENT** dans les deux apps.
 
