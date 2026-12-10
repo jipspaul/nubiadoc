@@ -1085,6 +1085,37 @@ void main() {
     });
 
     testWidgets(
+        'tap « Épingler » → écrit juste après sans régression de frappe '
+        '(#9122, une frame de rebuild ancêtre ne suffit pas à elle seule)',
+        (tester) async {
+      when(() => listMessages())
+          .thenAnswer((_) async => const Right(<CabinetTeamMessage>[]));
+
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('team_message_pin_button')));
+      await tester.pump();
+      await tester.pump();
+
+      await tester.enterText(
+        find.byKey(const Key('team_message_input')),
+        'QA217 pin test C',
+      );
+      await tester.pump();
+
+      expect(find.text('QA217 pin test C'), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byKey(const Key('team_message_send_button')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets(
         'tap « Épingler » puis envoi → épingle le message créé (#8181)',
         (tester) async {
       when(() => listMessages())
