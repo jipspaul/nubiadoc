@@ -344,10 +344,23 @@ class StockTableRow extends StatelessWidget {
           ),
           child: Material(
             color: Colors.transparent,
-            child: InkWell(
-              key: Key('stock_request_${request.id}'),
-              onTap: onTap,
-              child: row,
+            child: Semantics(
+              // Nom accessible explicite de la ligne : sans action en
+              // dernière colonne (statuts honorée/refusée/annulée), la ligne
+              // ne doit pas dépendre de la présence d'un bouton d'action
+              // pour rester lisible au lecteur d'écran (#9136).
+              container: true,
+              label: _rowSemanticLabel(
+                request: request,
+                delay: delay,
+                articles: articles,
+                lineCount: lineCount,
+              ),
+              child: InkWell(
+                key: Key('stock_request_${request.id}'),
+                onTap: onTap,
+                child: row,
+              ),
             ),
           ),
         ),
@@ -429,6 +442,24 @@ class _StockRowAction extends StatelessWidget {
         return const SizedBox.shrink();
     }
   }
+}
+
+/// Nom accessible d'une ligne du tableau (#9136) : date, cabinet, articles,
+/// lignes et statut, indépendamment de la présence d'un bouton d'action en
+/// dernière colonne — restaure l'accessibilité des statuts terminaux
+/// (honorée/refusée/annulée), où [_StockRowAction] ne rend rien.
+String _rowSemanticLabel({
+  required StockRequest request,
+  required StockDelay delay,
+  required ({String main, String sub}) articles,
+  required int lineCount,
+}) {
+  final date = _formatShortDate(request.createdAt);
+  final cabinet = request.cabinetName ?? 'Cabinet';
+  final status = stockStatusLabel(request.status);
+  final linesLabel = lineCount > 1 ? 'lignes' : 'ligne';
+  return '$date, $cabinet, ${articles.main}, $lineCount $linesLabel, '
+      '$status, ${delay.label}';
 }
 
 String _formatShortDate(DateTime d) {
