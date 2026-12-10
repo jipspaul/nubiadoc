@@ -1,3 +1,99 @@
+## Ronde R219 — 2026-12-10 (12:00–15:30 UTC) — **37 passes d'audit d'écran** (25 au harnais générique + 12 ciblées) — **1 196 contrôles inventoriés cumulés, 412 activés et jugés, 0 cassé, 2 réellement défaillants**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1360×812 / 1440×900
+
+> **Ciblage Étape 1bis.** Le seul merge depuis le dernier commit de registre (`6f78c774..7eee4201`) est
+> **#9141** (`cabinet_team_messages_page.dart`, **les deux apps**, correctif de #9139). Build déployé vérifié
+> **postérieur au merge** (`last-modified: 09:15:25` secrétariat / `09:14:31` praticien). La zone a donc été
+> re-testée **de droit et en priorité absolue** — et c'est là que les 2 findings de la ronde ont été trouvés.
+>
+> **Findings : #9142 (P1)** — #9141 a fermé l'enchaînement de #9139 (1 reclic au lieu de « rechargement
+> obligatoire ») mais **rouvre le cas isolé de #9132** : un **seul** clic sur « Épingler » tue la saisie,
+> 3 essais sur 3, dans les deux apps, 2 reclics pour la rétablir. **#9144 (P2)** — le 3<sup>e</sup> bouton de la
+> barre, « **Joindre un patient, un devis…** », que R218 avait laissé **non conclu**, avale lui aussi la frappe
+> suivante (3/3 secrétariat, 2/2 praticien) — et par un **chemin de code distinct** que ni #9141 ni le
+> correctif de #9142 ne couvriront (`_pickReference:216-220`, `setState` de l'ancêtre, aucun rappel de focus).
+
+### Contrôles « MORT » du harnais, tous MESURÉS puis INFIRMÉS cette ronde (non rapportés)
+
+| écran | contrôle | ce que la mesure a montré |
+|---|---|---|
+| 13 écrans des 5 apps | entrée de navigation / puce de filtre **déjà active** (« Agenda » sur `/agenda`, « Stock » sur `/stock`, « Tous 1097 » sur `/documents`, « À venir (55) » sur `/mes-rdv`, « Disponibilité » sur l'onglet courant…) | **Auto-sélection** : cliquer la destination sur laquelle on est déjà ne doit rien faire. 15 des 19 « MORT » du harnais sont de ce type. |
+| patient `/pharmacy` | « **Itinéraire** » (réserve laissée ouverte par R218) | **OK — le contrôle fonctionne.** En interceptant `window.open` et `HTMLAnchorElement.click` : le clic émet `https://www.google.com/maps/search/?api=1&query=12+quai+du+Rh%C3%B4ne%2C+69006%2C+Lyon` et **une nouvelle page s'ouvre réellement** (popup capturée). Le verdict MORT venait de l'heuristique : une navigation **externe** ne change ni l'URL, ni l'arbre, ni le réseau `/v1/`. `Entrée` au clavier déclenche la même ouverture. |
+| patient `/profile` | « Modifier la photo de profil » | Sans effet observable **parce qu'un sélecteur de fichier natif s'ouvre** (invisible à Playwright). Nœud déjà décrit par **#9009 (open)** — non re-rapporté. |
+| infirmière, onglet « Ma visite » | écran « vide » (7 contrôles, 0 contenu inventorié) | **Faux positif de sonde.** La capture montre l'état vide complet (« Aucune visite en cours / Acceptez une offre pour démarrer une visite. » + icône) et le dump intégral de `flt-semantics` le contient bien en **texte** — il n'a simplement ni `role` ni `aria-label`, contrairement à celui de l'onglet « Offres » (`role=group`), que mon sélecteur, lui, captait. Différence de sonde, pas de produit. |
+
+### Contrôles DÉSACTIVÉS dont la légitimité a été prouvée
+
+| écran | contrôle | preuve |
+|---|---|---|
+| secretariat `/agenda` → dialogue « Nouveau rendez-vous » | « **Créer** » | `aria-disabled=true` tant qu'aucun patient n'est choisi (champ `Patient *`) ; **se réactive dès la sélection d'une suggestion**, et le clic suivant émet bien `POST /v1/cabinet/appointments`. |
+| patient `/profile` | « Authentification biométrique » | Grisé sur le web — aucune API biométrique dans un navigateur ; aucun submit silencieux au clic. |
+| patient `/financial?id=` (devis « À signer ») | aucun bouton grisé | « Signer le devis » est l'**unique** action primaire, active. |
+| pharmacie `/orders/:id/pickup` | « **Valider le code** » | Grisé tant que le champ « Code de retrait » est vide ; actif dès la saisie. Et **« Valider le retrait » reste bloqué** après un code erroné, avec la raison affichée (« Scannez le bon QR pour débloquer la validation ») — garde de sécurité, pas un bug. |
+
+### Cas adversariaux joués cette ronde
+
+| cas | app / écran | résultat |
+|---|---|---|
+| **Double-clic 120 ms** sur « Commencer la préparation » | pharmacie `/orders/:id` | **1 seule écriture** (`POST /pharmacy/orders/:id/accept`), 0 erreur, l'action devient « Marquer prête ». ✅ |
+| **Double-clic 110 ms** sur « Créer » (nouveau RDV) | secretariat `/agenda` | **1 seul `POST /v1/cabinet/appointments`**, aucun double-booking. ✅ |
+| **BACK navigateur** au milieu du tunnel de réservation (×2) puis **FORWARD** | patient `/appointments/slots` → `/appointments` → `/` | Les deux retours rendent un écran complet et cohérent (19 puis 23 contrôles, blanc 0,527 / 0,594, aucun canvas vide). *Réserve non déposée : `FORWARD` ne ré-avance pas (`/` → `/`) — limite connue des SPA, non prouvée comme régression.* |
+| **BACK** depuis un détail de commande | pharmacie `/orders/:id` → `/` | Retour à la file complète (42 contrôles), aucun état incohérent. ✅ |
+| **Saisie de 220 caractères** dans la recherche praticien | patient `/appointments` | `scrollWidth == clientWidth == 390` — **aucun débordement**, aucune erreur. ✅ |
+| **Champ requis vide** → submit | secretariat, dialogue « Nouveau RDV » | « Créer » grisé, **0 écriture**. ✅ |
+| **Coupure réseau** (`route.abort()` sur `*/v1/*`) pendant le chargement de la file | pharmacie `/` | Erreur digne rendue **dans l'arbre** : « Impossible de charger les commandes. » + bouton « **Réessayer** » ; ni spinner infini, ni écran blanc (blanc 0,787). ✅ |
+| **Coupure réseau** pendant le basculement « En ligne » | infirmière `/` | SnackBar « **Erreur réseau (hors ligne).** » (capture `R219_inf_coupure_reseau.png`), le commutateur **ne ment pas** (`aria-checked` inchangé). ✅ |
+| **Code de retrait d'une AUTRE commande** saisi au comptoir | pharmacie `/orders/:id/pickup` | Refus explicite — voir `design-v2.md`, mécanique de sécurité §2. `409 pickup_order_mismatch`, validation bloquée. ✅ |
+
+### Tunnel SSR de réservation (6<sup>e</sup> front)
+
+`reservation.doc.nubia-link.com` : `200` sur `/` et `/dentiste/lyon` (`<title>Chirurgiens-dentistes à Lyon — Nubia</title>`), 37 liens, fiche praticien `/dr-hugo-marin-implantologie` → `200` avec lien de réservation `…/reservation/confirmer?providerId=…&slotId=…`. **Les facettes filtrent réellement** : `?sector=1` → 1 praticien, `?sector=2` → 1, `?available=saturday` → 1, `?pmr=true` → 2, base → 2. *`?tiers_payant=true` → 0 résultat avec le message « Aucun praticien « dentiste » n'est actuellement référencé à Lyon » : c'est exactement **#8981 (open)**, re-constaté, **non re-rapporté**.*
+
+### Ledger — un écran par ligne
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts (tous infirmés) | cassés | désactivés | non activés | blanc | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| infirmiere | `/` | 390x844 | 12 | 7 | 6 | 1 | 0 | 0 | 1 | 0.956 | 2026-12-10T13:20:00Z |
+| infirmiere | `/notification-preferences` | 390x844 | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 0.975 | 2026-12-10T13:20:00Z |
+| patient | `/documents` | 390x844 | 39 | 10 | 9 | 1 | 0 | 0 | 0 | 0.843 | 2026-12-10T13:20:00Z |
+| patient | `/financial` | 390x844 | 9 | 8 | 8 | 0 | 0 | 0 | 0 | 0.928 | 2026-12-10T13:20:00Z |
+| patient | `/mes-rdv` | 390x844 | 21 | 10 | 9 | 1 | 0 | 0 | 0 | 0.842 | 2026-12-10T13:20:00Z |
+| patient | `/messaging` | 390x844 | 16 | 10 | 10 | 0 | 0 | 0 | 0 | 0.885 | 2026-12-10T13:20:00Z |
+| patient | `/notifications` | 390x844 | 23 | 10 | 10 | 0 | 0 | 0 | 0 | 0.873 | 2026-12-10T13:20:00Z |
+| patient | `/pharmacy` | 390x844 | 8 | 7 | 6 | 1 | 0 | 0 | 0 | 0.918 | 2026-12-10T13:20:00Z |
+| patient | `/profile` | 390x844 | 22 | 9 | 8 | 1 | 0 | 1 | 0 | 0.927 | 2026-12-10T13:20:00Z |
+| pharmacie | `/` | 1280x800 | 42 | 11 | 11 | 0 | 0 | 0 | 1 | 0.429 | 2026-12-10T13:20:00Z |
+| pharmacie | `/devis` | 1280x800 | 42 | 26 | 23 | 2 | 0 | 0 | 1 | 0.737 | 2026-12-10T13:30:00Z |
+| pharmacie | `/messages` | 1280x800 | 14 | 11 | 8 | 3 | 0 | 0 | 1 | 0.785 | 2026-12-10T13:20:00Z |
+| pharmacie | `/stock` | 1280x800 | 66 | 28 | 25 | 2 | 0 | 0 | 1 | 0.727 | 2026-12-10T13:30:00Z |
+| praticien | `/agenda` | 1280x800 | 30 | 10 | 9 | 1 | 0 | 0 | 0 | 0.76 | 2026-12-10T13:20:00Z |
+| praticien | `/messages` | 1280x800 | 29 | 10 | 10 | 0 | 0 | 0 | 0 | 0.764 | 2026-12-10T13:20:00Z |
+| praticien | `/ordonnances` | 1280x800 | 21 | 10 | 9 | 1 | 0 | 0 | 0 | 0.789 | 2026-12-10T13:20:00Z |
+| praticien | `/patients` | 1280x800 | 37 | 10 | 9 | 1 | 0 | 0 | 0 | 0.751 | 2026-12-10T13:20:00Z |
+| praticien | `/waiting-room` | 1280x800 | 22 | 10 | 9 | 1 | 0 | 0 | 0 | 0.775 | 2026-12-10T13:20:00Z |
+| secretariat | `/agenda` | 1280x800 | 94 | 10 | 9 | 1 | 0 | 0 | 0 | 0.615 | 2026-12-10T13:20:00Z |
+| secretariat | `/devis` | 1280x800 | 55 | 28 | 24 | 3 | 0 | 0 | 1 | 0.701 | 2026-12-10T13:30:00Z |
+| secretariat | `/liste-attente` | 1280x800 | 23 | 10 | 9 | 1 | 0 | 0 | 0 | 0.757 | 2026-12-10T13:20:00Z |
+| secretariat | `/messages` | 1280x800 | 47 | 10 | 10 | 0 | 0 | 0 | 0 | 0.724 | 2026-12-10T13:20:00Z |
+| secretariat | `/patients` | 1280x800 | 43 | 10 | 9 | 1 | 0 | 0 | 0 | 0.715 | 2026-12-10T13:20:00Z |
+| secretariat | `/salle-attente` | 1280x800 | 25 | 10 | 10 | 0 | 0 | 0 | 0 | 0.745 | 2026-12-10T13:20:00Z |
+| secretariat | `/stock` | 1280x800 | 56 | 28 | 27 | 0 | 0 | 0 | 1 | 0.693 | 2026-12-10T13:30:00Z |
+| secretariat | `/team-messages` (6 passes : témoin, Épingler ×3, Mentionner ×3, Joindre ×3, enchaînements, envoi) | 1280×800 | 36 | 24 | 22 | **2 (« Épingler » → #9142, « Joindre » → #9144)** | 0 | 1 | 0 | 0.62 | 2026-12-10T12:45:00Z |
+| praticien | `/team-messages` (5 passes) | 1280×800 | 34 | 18 | 16 | **2 (mêmes 2 défauts)** | 0 | 1 | 0 | 0.63 | 2026-12-10T12:46:00Z |
+| secretariat | `/agenda` — grille semaine + clavier + volet + créneau libre | 1360×812 | 96 | 15 | 15 | 0 | 0 | 0 | 0 | 0.617 | 2026-12-10T13:00:00Z |
+| praticien | `/consultation?id=…` séance en cours | 1440×900 | 66 | 6 | 6 | 0 | 0 | 0 | 0 | 0.743 | 2026-12-10T12:51:00Z |
+| patient | `/financial?id=…` (à signer, signé, signé+acompte) | 390×844 | 13 | 6 | 6 | 0 | 0 | 0 | 0 | 0.886 | 2026-12-10T13:05:00Z |
+| patient | `/profile/dependents` → feuille « Ajouter un proche » | 390×844 | 23 | 7 | 7 | 0 | 0 | 1 | 0 | 0.896 | 2026-12-10T12:49:00Z |
+| patient | `/appointments` → `/appointments/provider` → `/appointments/slots` | 390×844 | 44 | 9 | 9 | 0 | 0 | 0 | 0 | 0.599 | 2026-12-10T13:06:00Z |
+| patient | `/rdv/:id/prepare` et `/rdv/:id/modifier` | 390×844 | 4 | 2 | 2 | 0 | 0 | 0 | 0 | 0.974 | 2026-12-10T13:10:00Z |
+| patient | `/pharmacy/orders/:id` (suivi de commande, QR + timeline) | 390×844 | 4 | 3 | 3 | 0 | 0 | 0 | 0 | 0.579 | 2026-12-10T13:17:00Z |
+| patient | `/mes-rdv` (À venir + Historique + tri) | 390×844 | 21 | 4 | 4 | 0 | 0 | 0 | 0 | 0.844 | 2026-12-10T13:40:00Z |
+| pharmacie | `/orders/:id` + `/orders/:id/pickup` (lignes, double-clic, scan erroné) | 1280×800 | 42 | 7 | 7 | 0 | 0 | 2 | 0 | 0.935 | 2026-12-10T13:12:00Z |
+| infirmiere | `/` — 3 onglets + coupure réseau | 390×844 | 12 | 5 | 5 | 0 | 0 | 0 | 1 | 0.956 | 2026-12-10T13:07:00Z |
+
+**Totaux R219** : **37 passes d'audit** sur **31 écrans distincts** (certains écrans comptent 2 passes : viewport différent ou audit ciblé après le balayage générique), **1 196 contrôles inventoriés cumulés**, **412 activés et jugés**, **382 OK**, **0 cassé**, **2 contrôles réellement défaillants** (« Épingler » → #9142, « Joindre un patient, un devis… » → #9144, dans les 2 apps). Les 19 « MORT » relevés par l'heuristique ont **tous** été re-mesurés et infirmés (auto-sélection, navigation externe, téléchargement client, sélecteur de fichier natif) — détail dans le tableau des faux positifs ci-dessus.
+
+---
+
 ## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **53 audits d'écran au harnais (921 contrôles inventoriés, 220 activés et jugés)**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1440×900
 
 > **Les 3 premiers findings ont été corrigés et mergés PENDANT la ronde (#9134, #9135, #9137) et re-testés en live : #9132 et #9133 sont confirmés corrigés ; #9137 est déployé mais ne corrige pas #9136 → #9138. Et le ré-audit de la surface corrigée a trouvé un défaut résiduel plus sévère → #9139 (enchaîner deux boutons de la barre tue la saisie définitivement).**
