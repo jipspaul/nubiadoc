@@ -1260,18 +1260,26 @@ class _ComposerState extends State<_Composer> {
     _composerFocusNode.requestFocus();
   }
 
-  /// Affordance « Épingler » (#8863, correction #8874) : `onTogglePin` porte
-  /// un `setState` de l'État ancêtre (`_togglePinNext`), qui reconstruit tout
-  /// le volet de fil — contrairement à `_insertMention`, qui ne touche que le
-  /// `TextEditingController` et ne déclenche aucun rebuild d'ancêtre. Sur
-  /// Flutter web, ce rebuild ré-attache l'hôte d'édition DOM et emporte le
-  /// focus posé avant lui : `requestFocus()` doit donc attendre la fin de ce
-  /// rebuild (prochaine frame) plutôt que d'être appelé en même temps.
+  /// Affordance « Épingler » (#8863, correction #8874, correction #9122) :
+  /// `onTogglePin` porte un `setState` de l'État ancêtre (`_togglePinNext`),
+  /// qui reconstruit tout le volet de fil — contrairement à `_insertMention`,
+  /// qui ne touche que le `TextEditingController` et ne déclenche aucun
+  /// rebuild d'ancêtre. Sur Flutter web, ce rebuild ré-attache l'hôte
+  /// d'édition DOM, et cette ré-attache n'est pas terminée à la fin de la
+  /// frame qui exécute le rebuild (#8874 s'y arrêtait) : un seul
+  /// `addPostFrameCallback` y court encore et perd la main sur le focus.
+  /// Il faut laisser passer une frame ENTIÈRE de plus — d'où les deux
+  /// callbacks imbriqués — avant de redemander le focus, sous peine de le
+  /// voir posé visuellement (liseré) sans que la frappe clavier ne soit
+  /// routée vers le composeur.
   void _handleTogglePin() {
     widget.onTogglePin();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _composerFocusNode.requestFocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _composerFocusNode.requestFocus();
+      });
     });
   }
 
