@@ -1341,21 +1341,36 @@ class _ComposerState extends State<_Composer> {
   /// nœud comme le focus primaire côté framework. Si le focus DOM réel part
   /// ensuite ailleurs sans passer par ce `FocusNode` (clic natif sur un
   /// bouton, hôte DOM détruit/recréé par un changement de variante), le
-  /// framework ne voit aucun changement à réappliquer et le second appel,
-  /// différé de deux frames pour laisser l'hôte DOM se stabiliser, devient
-  /// un no-op : le focus reste perdu indéfiniment (#9131/#9135 corrigeait
-  /// `_handleTogglePin` justement en n'appelant `requestFocus` qu'une seule
-  /// fois, après ce délai).
+  /// framework ne voit aucun changement à réappliquer et un unique appel
+  /// différé devient un no-op : le focus reste perdu indéfiniment (#9131/
+  /// #9135 corrigeait `_handleTogglePin` justement en n'appelant
+  /// `requestFocus` qu'une seule fois, après délai).
+  ///
+  /// Un délai fixe de deux frames ne suffit pas non plus (régression #9142,
+  /// confirmée #9146) : le remplacement du bouton (`OutlinedButton` →
+  /// `FilledButton`, [_handleTogglePin]) qui détruit et recrée l'hôte DOM
+  /// n'est pas garanti terminé en deux frames précisément. [_requestFocusUntilStable]
+  /// réitère `requestFocus` sur plusieurs frames consécutives plutôt qu'une
+  /// unique fois à délai fixe, pour couvrir cette variance.
   int _focusRequestGeneration = 0;
+
+  static const _focusRetryFrameCount = 8;
 
   void _requestComposerFocus() {
     final generation = ++_focusRequestGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _focusRequestGeneration) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || generation != _focusRequestGeneration) return;
-        _composerFocusNode.requestFocus();
-      });
+      _requestFocusUntilStable(generation, _focusRetryFrameCount);
+    });
+  }
+
+  void _requestFocusUntilStable(int generation, int remainingFrames) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _focusRequestGeneration) return;
+      _composerFocusNode.requestFocus();
+      if (remainingFrames > 1) {
+        _requestFocusUntilStable(generation, remainingFrames - 1);
+      }
     });
   }
 
