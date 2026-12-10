@@ -1140,6 +1140,43 @@ void main() {
     });
 
     testWidgets(
+        'tap « Joindre un patient, un devis… » → annuler (Échap) rend '
+        'quand même le focus au composeur et la frappe suivante s\'inscrit '
+        '(#9149, #9145 ne couvrait que la sélection effective)',
+        (tester) async {
+      when(() => listMessages())
+          .thenAnswer((_) async => const Right(<CabinetTeamMessage>[]));
+
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester
+          .tap(find.byKey(const Key('team_message_attach_reference_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('attach_reference_dialog')), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('attach_reference_dialog')), findsNothing);
+
+      final field = tester.widget<TextField>(find.descendant(
+        of: find.byKey(const Key('team_message_input')),
+        matching: find.byType(TextField),
+      ));
+      expect(field.focusNode?.hasFocus, isTrue);
+
+      await tester.enterText(
+        find.byKey(const Key('team_message_input')),
+        'ABCDE',
+      );
+      await tester.pump();
+
+      expect(find.text('ABCDE'), findsOneWidget);
+    });
+
+    testWidgets(
         'composeur → bouton « Épingler » avec icône push_pin',
         (tester) async {
       when(() => listMessages())
