@@ -1301,6 +1301,29 @@ class _ComposerState extends State<_Composer> {
 
   void _handleTextChanged() => setState(() {});
 
+  /// Compteur de générations de demande de focus (#9139) : `_insertMention`
+  /// et `_handleTogglePin` redemandent chacun le focus du composeur de façon
+  /// asynchrone et indépendante (#6995, #9131/#9135). Enchaînés, leurs deux
+  /// séquences se chevauchent et la plus ancienne réattache un hôte
+  /// d'édition DOM que la plus récente est en train de remplacer, ce qui
+  /// l'orpheline définitivement. En faisant transiter les deux par cette
+  /// méthode unique, toute réassertion différée se désiste dès qu'une
+  /// demande plus récente a démarré : seule la dernière séquence lancée va
+  /// jusqu'au bout, quel que soit l'ordre ou le chevauchement des clics.
+  int _focusRequestGeneration = 0;
+
+  void _requestComposerFocus() {
+    final generation = ++_focusRequestGeneration;
+    _composerFocusNode.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _focusRequestGeneration) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || generation != _focusRequestGeneration) return;
+        _composerFocusNode.requestFocus();
+      });
+    });
+  }
+
   // #6923 : le refus d'un message vide (ou `@` seul) est muet côté
   // `_send` — le bouton doit donc être désactivé dans ces cas, comme
   // « Créer le dossier » sur /patients/new, plutôt que de laisser un clic
@@ -1329,8 +1352,8 @@ class _ComposerState extends State<_Composer> {
   /// Affordance « Mentionner » (#5129) : insère `@` à la position du
   /// curseur pour amorcer une mention `@Nom`, mise en avant par
   /// [_MessageBody] une fois le message envoyé. Rend la main au composeur
-  /// (#6995) : sans `requestFocus`, le focus reste sur le bouton et la
-  /// frappe qui suit est perdue.
+  /// (#6995, #9139) via [_requestComposerFocus] : sans ça, le focus reste
+  /// sur le bouton et la frappe qui suit est perdue.
   void _insertMention() {
     final controller = widget.controller;
     final selection = controller.selection;
@@ -1341,14 +1364,14 @@ class _ComposerState extends State<_Composer> {
       text: text.replaceRange(start, end, '@'),
       selection: TextSelection.collapsed(offset: start + 1),
     );
-    _composerFocusNode.requestFocus();
+    _requestComposerFocus();
   }
 
   /// Affordance « Épingler » (#8863, correction #8874, correction #9122,
-  /// #9130, régression #9131) : `onTogglePin` ne porte plus de `setState`
-  /// de l'État ancêtre — il écrit dans un `ValueNotifier` écouté localement
-  /// par le bouton (`pinNextListenable`), donc ni le volet de fil ni le
-  /// `_Composer` ne se reconstruisent ici. Mais, contrairement à
+  /// #9130, régression #9131, #9139) : `onTogglePin` ne porte plus de
+  /// `setState` de l'État ancêtre — il écrit dans un `ValueNotifier` écouté
+  /// localement par le bouton (`pinNextListenable`), donc ni le volet de fil
+  /// ni le `_Composer` ne se reconstruisent ici. Mais, contrairement à
   /// `_insertMention`, le bouton LUI-MÊME change de variante (secondaire →
   /// primaire), donc de type de widget (`OutlinedButton` → `FilledButton`) :
   /// son hôte DOM est détruit et recréé à la frame suivante, ce qui lui
@@ -1356,16 +1379,10 @@ class _ComposerState extends State<_Composer> {
   /// `requestFocus` est appelé avant que cette frame n'ait eu lieu (#9131).
   /// Comme pour la reconstruction de tout le volet (#8874 → #9122), il faut
   /// laisser passer une frame entière de plus que la seule reconstruction du
-  /// bouton avant de redemander le focus.
+  /// bouton avant de redemander le focus — géré par [_requestComposerFocus].
   void _handleTogglePin() {
     widget.onTogglePin();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _composerFocusNode.requestFocus();
-      });
-    });
+    _requestComposerFocus();
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
