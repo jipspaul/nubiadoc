@@ -309,6 +309,63 @@ void main() {
 
       expect(find.byKey(const Key('home_care_nurse_name')), findsNothing);
     });
+
+    testWidgets(
+        'visite terminée → chronologie horodatée des 5 étapes franchies '
+        '(#9126)', (tester) async {
+      when(() => cubit.state).thenReturn(
+        HomeCareTrackingLoaded(
+          VisitRequest(
+            id: 'visit-1',
+            status: 'done',
+            requestedActs: const ['pansement'],
+            estimatedPriceCents: 4000,
+            nurseDisplayName: 'Camille D.',
+            requestedAt: DateTime.utc(2026, 12, 10, 1, 10),
+            offeredAt: DateTime.utc(2026, 12, 10, 1, 10),
+            acceptedAt: DateTime.utc(2026, 12, 10, 1, 11),
+            enRouteAt: DateTime.utc(2026, 12, 10, 1, 12),
+            arrivedAt: DateTime.utc(2026, 12, 10, 1, 30),
+            doneAt: DateTime.utc(2026, 12, 10, 1, 45),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(wrap());
+
+      expect(find.byKey(const Key('home_care_timeline_step_requested')),
+          findsOneWidget);
+      expect(find.byKey(const Key('home_care_timeline_step_accepted')),
+          findsOneWidget);
+      expect(find.byKey(const Key('home_care_timeline_step_en_route')),
+          findsOneWidget);
+      expect(find.byKey(const Key('home_care_timeline_step_arrived')),
+          findsOneWidget);
+      expect(find.byKey(const Key('home_care_timeline_step_done')),
+          findsOneWidget);
+      expect(find.text('Infirmière en route'), findsOneWidget);
+      expect(find.text('Infirmière sur place'), findsOneWidget);
+      expect(find.text('Visite terminée'), findsWidgets);
+    });
+
+    testWidgets('demande annulée → pas de chronologie (hors parcours)',
+        (tester) async {
+      when(() => cubit.state).thenReturn(
+        const HomeCareTrackingLoaded(
+          VisitRequest(
+            id: 'visit-1',
+            status: 'cancelled',
+            requestedActs: ['pansement'],
+            estimatedPriceCents: 4000,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(wrap());
+
+      expect(find.byKey(const Key('home_care_timeline_step_requested')),
+          findsNothing);
+    });
   });
 
   group('HomeCareRequestBody (parcours complet)', () {

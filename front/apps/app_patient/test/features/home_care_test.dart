@@ -588,6 +588,46 @@ void main() {
       expect(visit.estimatedPriceCents, 0);
       expect(visit.nurseDisplayName, isNull);
     });
+
+    test(
+        'les 6 horodatages du cycle sont décodés (#9126) — API '
+        '`requested_at`/`offered_at`/`accepted_at`/`en_route_at`/'
+        '`arrived_at`/`done_at`', () {
+      final visit = VisitRequest.fromJson(const {
+        'id': 'visit-1',
+        'status': 'done',
+        'estimated_price_cents': 2500,
+        'requested_at': '2026-12-10T01:10:12.438446+00:00',
+        'offered_at': '2026-12-10T01:10:12.438446+00:00',
+        'accepted_at': '2026-12-10T01:11:00+00:00',
+        'en_route_at': '2026-12-10T01:12:00+00:00',
+        'arrived_at': '2026-12-10T01:30:00+00:00',
+        'done_at': '2026-12-10T01:45:00+00:00',
+      });
+
+      expect(visit.requestedAt, DateTime.parse('2026-12-10T01:10:12.438446+00:00'));
+      expect(visit.offeredAt, DateTime.parse('2026-12-10T01:10:12.438446+00:00'));
+      expect(visit.acceptedAt, DateTime.parse('2026-12-10T01:11:00+00:00'));
+      expect(visit.enRouteAt, DateTime.parse('2026-12-10T01:12:00+00:00'));
+      expect(visit.arrivedAt, DateTime.parse('2026-12-10T01:30:00+00:00'));
+      expect(visit.doneAt, DateTime.parse('2026-12-10T01:45:00+00:00'));
+    });
+
+    test(
+        'horodatages absents ou mal formés → null, jamais de '
+        'FormatException (#9126)', () {
+      final visit = VisitRequest.fromJson(const {
+        'id': 'visit-1',
+        'status': 'requested',
+        'estimated_price_cents': 2500,
+        'accepted_at': 'pas une date',
+        'en_route_at': 42,
+      });
+
+      expect(visit.requestedAt, isNull);
+      expect(visit.acceptedAt, isNull);
+      expect(visit.enRouteAt, isNull);
+    });
   });
 
   // Les 3 formes observées par le QA (#6961 / #6861) + les scalaires.

@@ -6,6 +6,7 @@ import 'package:nubia_design_system/nubia_design_system.dart';
 import '../../router/back_or_home_leading.dart';
 import 'home_care_models.dart';
 import 'home_care_tracking_cubit.dart';
+import 'widgets/home_care_timeline.dart';
 
 /// Suivi d'une demande de visite : statut courant + annulation tant que
 /// possible (`requested`/`offered`/`accepted`/`en_route`/`arrived`).
@@ -86,6 +87,8 @@ class HomeCareTrackingBody extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(NubiaMoney.formatCents(visit.estimatedPriceCents)),
                     const SizedBox(height: 24),
+                    HomeCareTimeline(visit: visit),
+                    const SizedBox(height: 8),
                     if (cancellableVisitStatuses.contains(visit.status))
                       NubiaButton(
                         key: const Key('home_care_cancel_button'),
