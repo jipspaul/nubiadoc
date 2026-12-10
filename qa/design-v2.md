@@ -1,4 +1,4 @@
-## Ronde R218 — 2026-12-10 (06:00–09:1x UTC) — **8 écrans comparés à LEUR maquette**, **11 mécaniques prescrites exécutées en direct**, **6 conformes · 2 divergents (le même écran, 2 défauts distincts)**, **0 écran sur l'ancienne charte**, 2 issues design-v2 ouvertes (#9132 P1 mécanique, #9133 P1 mécanique)
+## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **8 écrans comparés à LEUR maquette**, **11 mécaniques prescrites exécutées en direct**, **6 conformes · 2 divergents (le même écran, 2 défauts distincts)**, **0 écran sur l'ancienne charte**, 2 issues design-v2 ouvertes (#9132 P1 mécanique, #9133 P1 mécanique)
 
 > **Sélection.** Étape 1bis d'abord : le seul merge depuis le dernier commit de registre
 > (`3258bf19..b6e64c13`) est **#9131** (`cabinet_team_messages_page.dart`, **les deux apps** — correctif de

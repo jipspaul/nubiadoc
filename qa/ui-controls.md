@@ -1,4 +1,4 @@
-## Ronde R218 — 2026-12-10 (06:00–09:1x UTC) — **19 audits d'écran au harnais (393 contrôles inventoriés, 101 activés et jugés)**, **5/5 apps parcourues**, viewports 390×844 / 1280×800 / 1440×900
+## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **24 audits d'écran au harnais (488 contrôles inventoriés, 109 activés et jugés)**, **5/5 apps parcourues**, viewports 390×844 / 1280×800 / 1440×900
 
 > **1 contrôle réellement défaillant trouvé cette ronde : « Épingler » (messagerie interne, secrétariat ET praticien) → #9132 (P1)** — le bouton s'arme bien (variante primaire + tooltip) mais **tue la saisie clavier du composeur**. Second finding sur le même écran, côté affichage : le bloc « ÉPINGLÉ » n'avance jamais → **#9133 (P1)**.
 > Les 2 findings de la ronde : **#9132 (P1)**, **#9133 (P1)**.
@@ -19,6 +19,7 @@
 | Infirmière `/` : ratio de blanc **0,956** (> seuil 0,92) | **Pas un canvas vide** : écran mobile volontairement aéré — 9 contrôles rendus, `flutter-view` + canvas présents, les 3 onglets peints. Capture à l'appui. |
 | Infirmière : commutateurs « En ligne » / « Référencement » et curseur « Rayon » déclarés MORTS par le harnais | **Tous les trois fonctionnent.** `PATCH /v1/nurse/availability {"is_online":false}` puis `{"is_online":true}`, `{"is_listed":false}` puis `true`, et un clic sur la piste du curseur → `{"service_radius_m":43000}` ; `aria-checked` suit à chaque fois. Le curseur porte bien `role=slider` + `input[type=range]` et est **atteignable au 5e `Tab`**. État restauré (20 000 m, en ligne, référencée). |
 | `403 GET /v1/cabinet/audit-log` sur chaque écran secrétariat | **1 seule occurrence par chargement** sur les 7 routes mesurées (`/`, `/agenda`, `/patients`, `/devis`, `/messages`, `/team-messages`, `/stock`) — sonde de capacité, pas une boucle de retry. |
+| « Confirmer le rendez-vous » (patient) sans effet : 0 écriture au clic | **Faux positif de harnais.** Le bouton est à `y=1042` dans un viewport de **844 px** : le clic brut aux coordonnées n'atteignait rien. En défilant d'abord (`clickCtrl` vérifie `elementFromPoint`), le clic émet bien **`POST /v1/bookings`** et l'écran de succès s'affiche (« Voir mes RDV », « Continuer ma recherche »). |
 | Coupure réseau pendant l'envoi d'un message d'équipe : aucun message d'erreur dans l'arbre Semantics | **Le retour existe bien** : SnackBar « **Impossible d'envoyer le message.** » rendu au canvas (capture `R218_coupure_t1200.png`), texte saisi **conservé**, bouton réarmé. Seule l'absence du SnackBar dans l'arbre d'accessibilité explique l'angle mort de la sonde. |
 
 ### Cas adversariaux joués (Étape 2f) — sur la surface fraîchement mergée (#9131)
@@ -46,7 +47,8 @@
 | pharmacie | `/` (file), `/orders/:id`, `/devis`, `/stock` (+ filtres + dialogue de refus) | 1280×800 | 97 | 14 | 14 | 0 | 0 | 2026-12-10T07:20Z |
 | patient | `/profile/dependents` (défilement complet), `/notifications`, `/reviews`, `/oubliettes` | 390×844 | 39 | 13 | 13 | 0 | 0 | 2026-12-10T08:05Z |
 | infirmiere | `/` (**les 3 onglets** Disponibilité / Offres / Ma visite) + `/notification-preferences` | 390×844 | 12 | 20 | 20 | 0 | 0 | 2026-12-10T07:35Z |
-| **TOTAL** | **19 audits d'écran distincts** | — | **393** | **101** | **99** | **2 → 1 défaut réel (le même bouton dans 2 apps) = #9132** | **0** | — |
+| patient | **parcours de réservation complet** : `/appointments` → `/appointments/slots` → feuille de confirmation → écran de succès → `/mes-rdv` | 390×844 | 95 | 8 | 8 | 0 | 0 | 2026-12-10T07:55Z |
+| **TOTAL** | **24 audits d'écran distincts** | — | **488** | **109** | **107** | **2 → 1 défaut réel (le même bouton dans 2 apps) = #9132** | **0** | — |
 
 > **Les 5 apps, pas 4.** L'app infirmière a été parcourue en entier (3 onglets + préférences), et ses trois
 > réglages de disponibilité ont été **exercés contre le serveur puis restaurés** — c'est aussi la preuve
