@@ -986,11 +986,10 @@ async fn pinned_endpoint_returns_all_pins_most_recent_first() {
         let bytes = axum::body::to_bytes(post_resp.into_body(), usize::MAX)
             .await
             .unwrap();
-        let message_id: String =
-            serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()["id"]
-                .as_str()
-                .unwrap()
-                .to_string();
+        let message_id: String = serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
 
         let pin_resp = app(make_state(app_pool().await))
             .oneshot(
