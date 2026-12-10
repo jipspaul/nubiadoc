@@ -184,14 +184,17 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
   final _pinNext = ValueNotifier<bool>(false);
 
   /// Objet du produit joint au prochain message envoyé (#5131/#8228), même
-  /// mécanique que [_pinNext] : le composeur n'a pas de notion de message
-  /// sélectionné, seulement du prochain message à expédier.
-  CabinetTeamMessageReference? _attachedReference;
+  /// mécanique que [_pinNext] (#9144) : le composeur n'a pas de notion de
+  /// message sélectionné, seulement du prochain message à expédier — et un
+  /// `setState` ici provoquerait le même réattachement orphelin du `TextField`
+  /// que celui documenté sur [_pinNext] (#9130).
+  final _attachedReference = ValueNotifier<CabinetTeamMessageReference?>(null);
 
   @override
   void dispose() {
     _controller.dispose();
     _pinNext.dispose();
+    _attachedReference.dispose();
     super.dispose();
   }
 
@@ -200,11 +203,10 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
   Future<void> _pickReference(BuildContext context) async {
     final reference = await showAttachReferenceDialog(context);
     if (reference == null || !mounted) return;
-    setState(() => _attachedReference = reference);
+    _attachedReference.value = reference;
   }
 
-  void _removeAttachedReference() =>
-      setState(() => _attachedReference = null);
+  void _removeAttachedReference() => _attachedReference.value = null;
 
   // #8210 : le composeur se vidait inconditionnellement dès l'appel au
   // cubit, avant toute réponse serveur — sur coupure réseau le texte saisi
@@ -215,13 +217,17 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
     final text = _controller.text.trim();
     if (text.isEmpty || isBareMentionSigil(text)) return;
     final cubit = context.read<CabinetTeamMessagesCubit>();
-    await cubit.send(text, pin: _pinNext.value, reference: _attachedReference);
+    await cubit.send(
+      text,
+      pin: _pinNext.value,
+      reference: _attachedReference.value,
+    );
     if (!mounted) return;
     final state = cubit.state;
     if (state is CabinetTeamMessagesLoaded && state.sendError == null) {
       _controller.clear();
       _pinNext.value = false;
-      setState(() => _attachedReference = null);
+      _attachedReference.value = null;
     }
   }
 
@@ -274,7 +280,7 @@ class _TeamMessagesBodyState extends State<_TeamMessagesBody> {
               onSend: () => _send(context),
               pinNextListenable: _pinNext,
               onTogglePin: _togglePinNext,
-              attachedReference: _attachedReference,
+              attachedReferenceListenable: _attachedReference,
               onAttachReference: () => _pickReference(context),
               onRemoveAttachedReference: _removeAttachedReference,
             ),
@@ -1192,7 +1198,7 @@ class _Composer extends StatefulWidget {
     required this.onSend,
     required this.pinNextListenable,
     required this.onTogglePin,
-    required this.attachedReference,
+    required this.attachedReferenceListenable,
     required this.onAttachReference,
     required this.onRemoveAttachedReference,
   });
@@ -1208,8 +1214,12 @@ class _Composer extends StatefulWidget {
   final ValueListenable<bool> pinNextListenable;
   final VoidCallback onTogglePin;
 
-  /// Objet du produit joint au prochain message envoyé (#5131/#8228).
-  final CabinetTeamMessageReference? attachedReference;
+  /// Objet du produit joint au prochain message envoyé (#5131/#8228), même
+  /// mécanique que [pinNextListenable] (#9144) : un `setState` de l'État
+  /// ancêtre reconstruirait ce `_Composer` et donc son `TextField`, cf.
+  /// [_ComposerState._requestComposerFocus].
+  final ValueListenable<CabinetTeamMessageReference?>
+      attachedReferenceListenable;
   final VoidCallback onAttachReference;
   final VoidCallback onRemoveAttachedReference;
 
@@ -1224,16 +1234,31 @@ class _ComposerState extends State<_Composer> {
   void initState() {
     super.initState();
     widget.controller.addListener(_handleTextChanged);
+    widget.attachedReferenceListenable
+        .addListener(_handleAttachedReferenceChanged);
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_handleTextChanged);
+    widget.attachedReferenceListenable
+        .removeListener(_handleAttachedReferenceChanged);
     _composerFocusNode.dispose();
     super.dispose();
   }
 
   void _handleTextChanged() => setState(() {});
+
+  /// Affordance « Joindre un patient, un devis… » (#5131/#8228, régression
+  /// #9144) : contrairement à « Épingler »/« Mentionner », le bouton qui
+  /// déclenche ce changement (`onAttachReference`) ouvre un dialogue modal et
+  /// rend la main de façon asynchrone depuis l'État ancêtre — ce `_Composer`
+  /// n'a donc aucune occasion de redemander le focus en retour d'un
+  /// callback synchrone comme [_insertMention]/[_handleTogglePin]. En
+  /// écoutant directement [_Composer.attachedReferenceListenable], la
+  /// fermeture du dialogue (quel que soit l'appelant) redemande toujours le
+  /// focus du composeur.
+  void _handleAttachedReferenceChanged() => _requestComposerFocus();
 
   /// Compteur de générations de demande de focus (#9139) : `_insertMention`
   /// et `_handleTogglePin` redemandent chacun le focus du composeur de façon
@@ -1405,17 +1430,22 @@ class _ComposerState extends State<_Composer> {
                 ),
               ),
             ),
-            if (widget.attachedReference != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: NubiaChip(
-                  key: const Key('team_message_attached_reference_chip'),
-                  label: widget.attachedReference!.title,
-                  icon: _referenceIcon(widget.attachedReference!.type),
-                  variant: NubiaChipVariant.input,
-                  onRemove: widget.onRemoveAttachedReference,
-                ),
-              ),
+            ValueListenableBuilder<CabinetTeamMessageReference?>(
+              valueListenable: widget.attachedReferenceListenable,
+              builder: (context, attachedReference, _) {
+                if (attachedReference == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: NubiaChip(
+                    key: const Key('team_message_attached_reference_chip'),
+                    label: attachedReference.title,
+                    icon: _referenceIcon(attachedReference.type),
+                    variant: NubiaChipVariant.input,
+                    onRemove: widget.onRemoveAttachedReference,
+                  ),
+                );
+              },
+            ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

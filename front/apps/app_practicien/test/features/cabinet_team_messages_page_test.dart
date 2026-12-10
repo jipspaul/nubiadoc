@@ -1095,6 +1095,51 @@ void main() {
     });
 
     testWidgets(
+        'tap « Joindre un patient, un devis… » → sélectionner une référence '
+        'rend le focus au composeur et la frappe suivante s\'inscrit (#9144)',
+        (tester) async {
+      when(() => listMessages())
+          .thenAnswer((_) async => const Right(<CabinetTeamMessage>[]));
+      when(() => listPatients(q: any(named: 'q'))).thenAnswer((_) async =>
+          Right([
+            CabinetPatient(
+              id: 'p9',
+              cabinetId: 'c1',
+              firstName: 'Jeanne',
+              lastName: 'Dupont',
+              createdAt: DateTime(2026, 1, 1),
+            ),
+          ]));
+
+      await tester.pumpWidget(buildPage());
+      await tester.pumpAndSettle();
+
+      await tester
+          .tap(find.byKey(const Key('team_message_attach_reference_button')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('attach_reference_result_p9')));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.descendant(
+        of: find.byKey(const Key('team_message_input')),
+        matching: find.byType(TextField),
+      ));
+      // #9144 : la fermeture du dialogue (chemin distinct de « Épingler »/
+      // « Mentionner », cf. #9142) ne rendait pas le focus au composeur —
+      // la frappe suivante était avalée par le nœud Semantics du bouton.
+      expect(field.focusNode?.hasFocus, isTrue);
+
+      await tester.enterText(
+        find.byKey(const Key('team_message_input')),
+        'ABCDE',
+      );
+      await tester.pump();
+
+      expect(find.text('ABCDE'), findsOneWidget);
+    });
+
+    testWidgets(
         'composeur → bouton « Épingler » avec icône push_pin',
         (tester) async {
       when(() => listMessages())
