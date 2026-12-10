@@ -1,7 +1,7 @@
-## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **21 audits d'écran au harnais (398 contrôles inventoriés, 145 activés et jugés)** + **14 parcours métier pilotés à la main** ; **5/5 apps parcourues + le tunnel SSR en 200**, DEUX viewports (390×844 et 1280×800)
+## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **23 audits d'écran au harnais (433 contrôles inventoriés, 169 activés et jugés)** + **14 parcours métier pilotés à la main** ; **5/5 apps parcourues + le tunnel SSR en 200**, DEUX viewports (390×844 et 1280×800)
 
 > **1 contrôle réellement défaillant trouvé cette ronde : « Épingler » (messagerie interne, secrétariat ET praticien) → #9122 (P1).**
-> Les 4 findings de la ronde : **#9122 (P1)**, **#9124 (P2)**, **#9126 (P2)**, **#9128 (P2)**.
+> Les 5 findings de la ronde : **#9122 (P1)**, **#9124 (P2)**, **#9126 (P2)**, **#9128 (P2)**, **#9130 (P1, #9123 ne corrige #9122 qu'à moitié)**.
 > Le bouton s'arme correctement (variant primary + tooltip Semantics « Le prochain message envoyé sera épinglé. »)
 > mais **tue la saisie clavier du composeur pour le reste de la session** : plus un seul caractère n'atteint le
 > `TextEditingController`, « Envoyer » reste grisé, aucun message d'erreur. Contre-épreuve : un clic sur

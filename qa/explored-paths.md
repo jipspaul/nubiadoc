@@ -1,4 +1,4 @@
-## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **4 findings** (#9122 P1, #9124 P2, #9126 P2, #9128 P2) — **5/5 apps parcourues + le tunnel SSR**, **21 audits d'écran au harnais (145 contrôles activés) + 14 parcours métier pilotés à la main**, **13 écrans comparés à leur maquette (16 mécaniques exécutées)**, **les 12 lignes cross-app exercées (X1→X12)**, **0 doublon skippé**
+## Ronde R217 — 2026-12-10 (00:00–03:30 UTC) — **5 findings** (#9122 P1, #9124 P2, #9126 P2, #9128 P2, #9130 P1) — **5/5 apps parcourues + le tunnel SSR**, **23 audits d'écran au harnais (169 contrôles activés) + 14 parcours métier pilotés à la main**, **13 écrans comparés à leur maquette (16 mécaniques exécutées)**, **les 12 lignes cross-app exercées (X1→X12)**, **0 doublon skippé**
 
 > **Ciblage diff-driven (Étape 1bis).** Un seul merge depuis le dernier commit de registre
 > (`45199db7..54a81246`) : **#9121** (`app_patient/features/consents/consents_page.dart`, correctif de #9120 —
@@ -35,6 +35,30 @@
 | X12 modification/annulation de RDV → notification patient | 2026-12-10T01:41:00Z | OK | RDV créé + confirmé → **notification `appointment_confirmed`** côté patient ; annulation cabinet avec motif → la vue patient passe `cancelled` **et porte le motif** (`QA217 X12 annulation cabinet`) → **notification `appointment_cancelled`** avec `deep_link: /mes-rdv?id=…`. `POST /notifications/:id/read → 200` + `read_at` ; la notification **sort de `unread_only`** et `is_read:true` persiste dans la liste. |
 | B4 consultation + actes (garde clinique #4057 / acquittement #7911) | 2026-12-10T01:36:00Z | OK | Ajout de `HBLD001` à une séance d'un patient **sous AVK** → **409 `clinical_risk_warning`** avec le message métier complet ; l'UI affiche « Alerte clinique » + « Compris » → **re-POST acquitté → acte créé** (`600,00 €`, dent 36). `complete` verrouille la séance (« Consultation terminée. Les actes ont été enregistrés. »). |
 | rate-limit login (B10) | 2026-12-10T00:03:00Z | OK | 7 logins consécutifs depuis la même IP → **`429 too_many_requests`** (plafond IP 5/60 s, `login.rs:27-47`). Contourné pour la suite de la ronde par la **rotation de refresh tokens** (`/auth/refresh`), qui fonctionne et rend bien un couple access+refresh neuf à chaque appel. |
+
+> **Boucle complète dans la ronde : 3 des 4 premiers findings ont été corrigés, mergés, déployés ET re-mesurés en live.**
+>
+> | finding | correctif mergé | bundle déployé | re-mesure LIVE | verdict |
+> |---|---|---|---|---|
+> | #9122 | PR #9123 `ec1b5bd4` (01:10) — 2e `addPostFrameCallback` imbriqué dans `_handleTogglePin`, les DEUX apps | `main.dart.js` `last-modified 02:02:45 GMT` | Armer le pin puis **taper sans cliquer** → « zz » s'affiche, caret visible ✅. Mais armer puis **cliquer dans le champ** puis taper → les 9 caractères sont perdus ❌. Contrôle sans pin : 2 clics + 2 saisies → « AAABBB » ✅. | ⚠️ **corrigé à moitié → #9130 (P1)** |
+> | #9124 | PR #9125 `1a857460` — libellé « Mutuelle » qui ne colle plus à une valeur longue | idem | à re-mesurer à la ronde suivante (mergé en fin de ronde) | ⏳ |
+> | #9126 | PR #9127 `41ba8145` — chronologie horodatée du suivi de visite patient | idem | à re-mesurer à la ronde suivante (mergé en fin de ronde) | ⏳ |
+> | #9128 | — | — | pas encore de correctif | ⏳ |
+
+> **État de l'environnement à la clôture** — rien de bloqué : salle d'attente **vide**, **0 consultation `in_progress`**,
+> aucune visite infirmière active ni demande ouverte, infirmière **en ligne + listée, rayon 26 km** (restauré après
+> les bascules de l'audit), **6/6 consentements accordés**, **6/6 fronts + API en 200**.
+> **Ressources créées puis menées à un état terminal** : 3 ordonnances (signées, dont 2 transmises et 1 retirée
+> via le scan de code court), 1 commande pharmacie `picked_up` (CMD-0875) + 1 `received` (CMD-0877), 2 devis cabinet
+> (1 signé + acompte 30 % calculé à 9 000 c, 1 signé), 2 devis pharmacie (1 `accepted`, 1 `refused`), 2 demandes de
+> stock (`fulfilled` / `rejected`), 6 RDV (`done` / `cancelled` / `no_show`), 2 consultations clôturées + 1 acte CCAM
+> (HBLD001, dent 36, 600 €, acquittement de risque anticoagulant tracé), 3 visites infirmières (`done` / `cancelled`),
+> 1 dépendant créé **puis supprimé**, 1 consigne d'équipe épinglée.
+
+> **Limite de méthode notée pour la ronde suivante** : la sonde « ratio de pixels quasi-blancs » du harnais produit
+> de **faux positifs transitoires** — deux captures à >0,98 (praticien `/consultation` après un double-clic,
+> patient `/prescriptions` à l'ouverture d'un PDF) ne se sont PAS reproduites sur re-mesure dédiée (0,16 et 0,83,
+> écrans intacts). Aucune des deux n'a donc été filée. Exiger **deux captures espacées** avant de conclure à un écran blanc.
 
 
 ---
