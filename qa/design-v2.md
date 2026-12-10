@@ -43,6 +43,15 @@
 > les écrans que l'Étape 1bis désignait et sur les mécaniques jamais exécutées (délivrance, suivi de commande,
 > échéancier d'acompte, grille d'agenda). À reprendre en tête de rotation à la ronde suivante.
 
+
+> **Re-vérification en fin de ronde (correctifs mergés pendant la ronde, build 13:14).**
+> - `Secretariat Messagerie interne v2.html` **§1 « Joindre »** → **mécanique RÉTABLIE** : la frappe arrive
+>   sans reclic après l'attachement de la référence (secrétariat 3/3, praticien 2/2). #9144 **corrigé** par #9145.
+> - `Secretariat Messagerie interne v2.html` **§2 « armer puis écrire »** → **mécanique encore MORTE une fois
+>   sur deux** : 11 réussites sur 19 essais (secrétariat 9/12, praticien 2/7). Le correctif #9143 rend l'échec
+>   intermittent au lieu de systématique, mais le geste prescrit reste impraticable de façon fiable → **#9146 (P1)**.
+>   Le verdict de l'écran reste donc **DIVERGENT** dans les deux apps.
+
 ---
 
 ## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **14 écrans comparés à LEUR maquette**, **11 mécaniques prescrites exécutées en direct**, **12 conformes · 2 divergents (le même écran, 2 défauts distincts)**, **0 écran sur l'ancienne charte**, 2 issues design-v2 ouvertes (#9132 P1 mécanique, #9133 P1 mécanique) + #9136 (P2, accessibilité sur `pharmacie /stock`)

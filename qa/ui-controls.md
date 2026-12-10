@@ -92,6 +92,36 @@
 
 **Totaux R219** : **37 passes d'audit** sur **31 écrans distincts** (certains écrans comptent 2 passes : viewport différent ou audit ciblé après le balayage générique), **1 196 contrôles inventoriés cumulés**, **412 activés et jugés**, **382 OK**, **0 cassé**, **2 contrôles réellement défaillants** (« Épingler » → #9142, « Joindre un patient, un devis… » → #9144, dans les 2 apps). Les 19 « MORT » relevés par l'heuristique ont **tous** été re-mesurés et infirmés (auto-sélection, navigation externe, téléchargement client, sélecteur de fichier natif) — détail dans le tableau des faux positifs ci-dessus.
 
+
+### Addendum R219 — écrans supplémentaires audités en fin de ronde
+
+| app | écran/route | viewport | inventoriés | activés | OK | morts | cassés | désactivés | non activés | blanc | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| patient | `/profile/consents` | 390×844 | 12 | 9 | 7 | 0 | 0 | **2 (légitimes)** | 0 | 0.896 | 2026-12-10T13:50:00Z |
+| patient | `/oubliettes` | 390×844 | 12 | 10 | 10 | 0 | 0 | 0 | 1 | 0.939 | 2026-12-10T13:50:00Z |
+| patient | `/reviews` (état vide) et `/reviews?appointmentId=` (lien profond) | 390×844 | 16 | 2 | 2 | 0 | 0 | 1 | 0 | 0.96 | 2026-12-10T13:54:00Z |
+| patient | `/profile/notifications` | 390×844 | 17 | 12 | 9 | 0 | 0 | **3 (légitimes)** | 0 | 0.897 | 2026-12-10T13:51:00Z |
+| patient | `/pharmacy/search` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0.98 | 2026-12-10T13:51:00Z |
+| praticien | `/patients/:id` (fiche) | 1280×800 | 48 | 12 | 12 | 0 | 0 | 0 | 0 | 0.651 | 2026-12-10T13:53:00Z |
+| praticien | `/patients/:id/dental-chart` | 1280×800 | 57 | 12 | 12 | 0 | 0 | 0 | 0 | 0.733 | 2026-12-10T13:54:00Z |
+| praticien | `/patients/:id/treatment-plans` | 1280×800 | 36 | 12 | 12 | 0 | 0 | 0 | 0 | 0.649 | 2026-12-10T13:55:00Z |
+| secretariat | `/agenda` → volet RDV → « Marquer arrivé » → `/salle-attente` | 1360×812 | 25 | 3 | 3 | 0 | 0 | 0 | 0 | 0.745 | 2026-12-10T14:03:00Z |
+| praticien | `/waiting-room` (vue miroir de la file) | 1280×800 | 22 | 2 | 2 | 0 | 0 | 0 | 0 | 0.775 | 2026-12-10T14:04:00Z |
+
+**Totaux consolidés R219** : **47 passes d'audit**, **1 443 contrôles inventoriés cumulés**, **488 activés et jugés**, **0 cassé**, **2 réellement défaillants** (« Épingler » → #9142 puis #9146 ; « Joindre » → #9144, **corrigé en cours de ronde**).
+
+### Désactivés supplémentaires dont la légitimité a été prouvée
+
+| écran | contrôle | preuve |
+|---|---|---|
+| patient `/profile/consents` | « Traitement de mes données de santé », « Soins » | **Verrouillage voulu et documenté** : finalités dont la base légale est l'exécution du contrat — `_LockedConsentCard` (`consents_page.dart:566-632`, maquette design-v2 #5205) rend un `Switch(value: true, onChanged: null)` **accompagné d'une puce énonçant la base légale** (« Base légale : exécution du contrat »). Un consentement qu'on ne peut pas retirer doit dire pourquoi : c'est le cas. |
+| patient `/profile/notifications` | « Confirmation et modification », « Rappel 48 h avant », « Rappel 2 h avant » | Chacun porte **sa raison en sous-titre** : « Toujours activé » pour le premier, « Bientôt disponible » pour les deux autres. Pas de bascule muette. |
+| patient `/reviews?appointmentId=` | « Envoyer mon avis » | Grisé tant qu'aucune étoile n'est sélectionnée (`0 sur 5`) ; les 5 bascules d'étoile sont bien exposées (`1 étoile sur 5` … `5 étoiles sur 5`). |
+
+### Erreur de sonde consignée (aucun finding)
+
+`/lab-work` et `/inventaire` ont été sondées sur l'app praticien et rendent un écran quasi vide (1 contrôle, blanc 0,992) : **ces routes n'existent pas**. Les vraies sont `/lab-work-orders` et `/stock-inventory` (`app_router.dart:73-74`). Mauvaise URL de ma part, pas un défaut produit — consigné pour que la ronde suivante ne re-tombe pas dedans.
+
 ---
 
 ## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **53 audits d'écran au harnais (921 contrôles inventoriés, 220 activés et jugés)**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1440×900
