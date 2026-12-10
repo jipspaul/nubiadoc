@@ -1,3 +1,58 @@
+## Ronde R220 — 2026-12-10 (18:00–21:20 UTC) — **750 contrôles inventoriés, 513 activés et jugés** sur **33 écrans** des **5 apps**, viewports **1280×800** et **390×844** — **0 contrôle réellement MORT**, **1 contrôle réellement défaillant (#9149)**, **1 défaut de double-soumission (#9151)**
+
+> **Lecture des colonnes.** `morts` et `cassés` sont les verdicts **bruts du harnais générique**
+> (heuristique : pas de changement d'URL, pas de changement de l'arbre Semantics, pas de requête `/v1/`
+> → MORT ; toute réponse ≥ 400 pendant le clic → CASSÉ). **Ils ne sont pas des findings.** Chaque famille
+> a été re-mesurée individuellement, et **les 108 « MORT » comme les 25 « CASSÉ » de cette ronde ont tous
+> été infirmés** — le détail est en dessous du tableau. Les deux vrais défauts de la ronde (#9149, #9151)
+> ont été trouvés par des **sondages ciblés**, pas par le harnais.
+
+| app | écran(s)/route(s) | viewport | inventoriés | activés | OK | morts (bruts) | cassés (bruts) | last_check ISO |
+|---|---|---|---|---|---|---|---|---|
+| patient | `/ (Accueil)` | 390×844 | 17 | 17 | 16 | 1 | 0 | 2026-12-10T21:20Z |
+| patient | `/mes-rdv /prescriptions /documents /profile /notifications /financial /treatment-plans /pharmacy (8 écrans)` | 390×844 | 121 | 45 | 27 | 9 | 9 | 2026-12-10T21:20Z |
+| praticien | `/ /agenda /patients /ordonnances /devis /stock /tasks /lab-work-orders (8 écrans)` | 1280×800 | 191 | 167 | 141 | 12 | 14 | 2026-12-10T21:20Z |
+| secretariat | `/team-messages /messages /agenda /salle-attente /devis /stock /tasks (7 écrans)` | 1280×800 | 269 | 188 | 114 | 73 | 1 | 2026-12-10T21:20Z |
+| secretariat | `/team-messages /devis (2e viewport)` | 390×844 | 28 | 2 | 2 | 0 | 0 | 2026-12-10T21:20Z |
+| pharmacie | `/ /devis /stock /messages /notification-preferences (5 écrans)` | 1280×800 | 112 | 65 | 54 | 11 | 0 | 2026-12-10T21:20Z |
+| infirmiere | `/ /notification-preferences (2 écrans)` | 390×844 | 12 | 10 | 7 | 2 | 1 | 2026-12-10T21:20Z |
+
+**Total : 750 inventoriés · 513 activés et jugés (19 via sondages ciblés) · 361 OK · 0 mort réel · 1 défaillant réel.**
+
+### Les 108 « MORT » du harnais, tous MESURÉS puis INFIRMÉS (non rapportés)
+
+| écran | contrôle | ce que la mesure a montré |
+|---|---|---|
+| les 5 apps | entrée de navigation **déjà active** (« Agenda » sur `/agenda`, « Devis » sur `/devis`, « Équipe » sur `/team-messages`, « Accueil » sur `/`, « Labo » sur `/lab-work-orders`…) | **Auto-sélection** : cliquer la destination sur laquelle on est déjà ne doit rien faire. C'est la majorité des « MORT ». |
+| toutes | champs de recherche (« Rechercher dans le fil… », « Patient, acte, ordonnance… ⌘K », « Rechercher un patient », « Article, pharmacie… ») | Cliquer un champ **donne le focus** — aucune navigation, aucun appel `/v1/`, aucune repeinture de l'arbre. Faux MORT par construction. |
+| secretariat `/team-messages`, `/messages`, `/agenda`, `/devis`, `/stock` | **sections repliables du rail** : « Ma journée », « Patients », « Facturation », « Messages », « Absences » | **Toutes se replient correctement**, mesuré entrée par entrée : « Ma journée » retire *Tableau de bord / Agenda / Salle d'attente / Demandes de créneau* (rail 20 → 17), « Patients » retire *Fiches patients / Prendre un RDV / Correspondants* (20 → 18), « Facturation » retire *Devis / Encaissements*, « Messages » retire *Patients*, « Absences » retire *Congés*. |
+| secretariat `/devis` | onglets « À signer (303) », « Brouillons (328) », « Signés (455) », « Expirés (0) » | **Les 4 filtrent réellement** : le contenu de la liste change à chaque fois, et « Expirés » (0 devis) fait tomber l'écran à 9 contrôles (état vide). Le faux MORT venait d'un libellé multi-ligne (`"À signer (303)\nÀ signer\n303"`) que la correspondance exacte du harnais ratait. |
+| secretariat `/messages`, `/stock` ; pharmacie `/devis`, `/stock`, `/messages` | puces de filtre à compteur (« Tous », « Ouvert », « Envoyées (32) », « Toutes 1 », « Non lues 1 »…) | Même famille que ci-dessus : puce **déjà active** ou filtrage **purement client** sans appel réseau. |
+| praticien `/devis` | « **PDF** » ×6, « **Envoyer** » ×2, « **Relancer** » ×2, « **Exporter (CSV)** » | **Les 4 actions fonctionnent**, prouvé en interceptant les téléchargements et `window.open`/`HTMLAnchorElement.click` : « Exporter (CSV) » télécharge `suivi_devis.csv` (blob) ; « PDF » télécharge le PDF via une **URL signée** `…/v1/storage/local/devis/….pdf?expires=…&sig=…` ; « Envoyer » poste `/v1/cabinet/quotes/:id/send` ; « Relancer » poste `/v1/cabinet/quotes/:id/remind`. Un téléchargement ou un nouvel onglet ne change ni l'URL, ni l'arbre, ni le réseau `/v1/` — d'où le faux MORT. |
+| infirmiere `/` | onglets « Disponibilité », « Offres », « Ma visite » | **Les 3 basculent bien** et affichent des **états vides soignés** : « Aucune offre / Les demandes de visite proches apparaîtront ici. » et « Aucune visite en cours / Acceptez une offre pour démarrer une visite. ». Le cloche « Notifications » ouvre une **boîte de dialogue** correctement peuplée (le verdict « ÉCRAN BLANC » d'une première passe venait d'un screenshot pris pendant l'animation d'ouverture). |
+| patient `/pharmacy` | « Itinéraire » | Famille déjà documentée en R219 : ouverture **externe** (Google Maps), invisible aux trois signaux du harnais. |
+
+### Les 25 « CASSÉ » du harnais, tous MESURÉS puis INFIRMÉS (non rapportés)
+
+| écran | contrôle | ce que la mesure a montré |
+|---|---|---|
+| praticien `/patients` | 12 fiches patients → `403 GET /cabinet/patients/:id/{notes,medical-record,treatment-plans,orthodontics}` | **Garde relation-de-soin** (`clinical.rs:968` : « le praticien doit avoir eu au moins un appointment avec ce patient »). Contre-épreuve faite : **Marc Dubois, qui a des RDV avec Hugo Marin, rend 200** et sa fiche affiche notes, documents, actes, plans ; les patients jamais suivis rendent 403 ; **le secrétariat rend 403 aussi** (cloisonnement clinique). **L'UI l'explique proprement** : « Vous n'avez pas encore suivi ce patient — les plans de traitement… ». Comportement **voulu**. |
+| patient `/financial`, `/treatment-plans` ; praticien `/devis` | 11 devis → `404 GET /v1/quotes/:id/attestation` | État **documenté** : `get_patient_quote_attestation` (`quote_attestation.rs:204`) rend 404 quand **aucune attestation n'a été déposée**. L'UI **avale le 404 sans rien afficher** et ouvre le détail du devis normalement (« Total du plan de soins · 40 € », « Signer le devis »). Comportement correct. |
+| praticien `/devis` | « Stock » → `401 GET /cabinet/stock-requests` | **Expiration du jeton en cours d'audit** (les jetons de l'API vivent ~18 min, l'audit praticien a duré plus longtemps). Artefact du harnais, pas de l'app. |
+| infirmiere `/` | « Notifications » → [ÉCRAN BLANC] | Infirmé : la boîte de dialogue s'ouvre et liste les notifications (cf. ci-dessus). |
+
+### Cas adversariaux joués cette ronde (Étape 2f)
+
+| cas | écran | résultat |
+|---|---|---|
+| **Double-submit** | secretariat + praticien `/team-messages` | **DÉFAUT → #9151 (P2)** : double ⏎ instantané → **2 POST et 2 messages persistés** (4 doublons sur 5 essais à 0 ms ; 1 seul POST dès 60 ms). **Le double-CLIC sur « Envoyer » ne double jamais** (6/6 à 0/80/150/250/400/600 ms). |
+| **Abandon d'un dialogue en plein flux** | secretariat + praticien `/team-messages` | **DÉFAUT → #9149 (P1)** : annuler « Joindre une référence » par Échap laisse le composeur inerte (0/6 et 0/6), alors que la sélection réelle d'une référence rend bien le focus (5/5). |
+| **Retour navigateur au milieu d'un flux** | secretariat `/team-messages` → `/agenda` | **OK** : 36 → 98 contrôles au retour, 36 à l'avance, aucun écran blanc, état cohérent dans les deux sens. |
+| **Coupure réseau pendant une action** (`route.abort()` sur `**/v1/**`) | secretariat `/team-messages` | **OK** : SnackBar **« Impossible d'envoyer le message. »** affiché **et annoncé** (région `aria-live="polite"`), **le texte saisi est conservé**, le composeur reste utilisable, et le ré-envoi après rétablissement part en **1 seul POST**. Ni spinner infini, ni écran blanc. |
+| **Texte très long** (318 car. dans le composeur, 250 car. dans un nom) | secretariat `/team-messages`, `/patients/new` | **OK** : aucun débordement horizontal mesuré (`getBoundingClientRect().right > viewport`), et le champ « Nom » **tronque à 100 caractères**, exactement la borne du serveur (101+ → 422 côté API). L'écart de #9063 est refermé. |
+| **Saisie invalide / champs requis vides** | secretariat `/patients/new` | **OK** : « Créer le dossier » est **désactivé** tant que les champs requis sont vides — refus propre en amont, pas de soumission silencieuse ni de 500. |
+| **Second viewport (390×844)** | secretariat `/team-messages`, `/devis` | **OK** : 28 contrôles inventoriés, **0 débordement**, 0 mort, 0 cassé. |
+
 ## Ronde R219 — 2026-12-10 (12:00–15:30 UTC) — **55 passes d'audit d'écran** (33 au harnais générique + 22 ciblées) — **1 779 contrôles inventoriés cumulés, 598 activés et jugés, 0 cassé réel, 2 réellement défaillants** — **les 3 apps pro re-parcourues au second viewport (390×844), 0 débordement**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1360×812 / 1440×900
 
 > **Ciblage Étape 1bis.** Le seul merge depuis le dernier commit de registre (`6f78c774..7eee4201`) est
