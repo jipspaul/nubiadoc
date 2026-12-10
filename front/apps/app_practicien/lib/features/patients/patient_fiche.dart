@@ -1101,13 +1101,18 @@ class _PatientAdministrativeCard extends StatelessWidget {
                           style: textTheme.bodyMedium
                               ?.copyWith(color: cs.onSurfaceVariant),
                         ),
-                        const Spacer(),
-                        Text(
-                          value,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: color,
-                            fontWeight:
-                                color != null ? FontWeight.w600 : null,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            value,
+                            textAlign: TextAlign.end,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 2,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: color,
+                              fontWeight:
+                                  color != null ? FontWeight.w600 : null,
+                            ),
                           ),
                         ),
                       ],
