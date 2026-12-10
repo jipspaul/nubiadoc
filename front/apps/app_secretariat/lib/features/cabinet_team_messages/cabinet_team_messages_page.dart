@@ -1333,6 +1333,17 @@ class _ComposerState extends State<_Composer> {
 
   void _handleTextChanged() => setState(() {});
 
+  @override
+  void didUpdateWidget(covariant _Composer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // #9151 : `widget.enabled` repasse à `true` une fois l'envoi précédent
+    // résolu (succès ou erreur) — c'est le signal fiable pour relâcher le
+    // verrou local posé par `_handleSend`, plutôt qu'un délai arbitraire.
+    if (_sendInFlight && !oldWidget.enabled && widget.enabled) {
+      setState(() => _sendInFlight = false);
+    }
+  }
+
   /// Affordance « Joindre un patient, un devis… » (#5131/#8228, régression
   /// #9144, régression #9149) : contrairement à « Épingler »/« Mentionner »,
   /// le bouton qui déclenche ce changement (`onAttachReference`) ouvre un
@@ -1426,10 +1437,25 @@ class _ComposerState extends State<_Composer> {
   // `_send` — le bouton doit donc être désactivé dans ces cas, comme
   // « Créer le dossier » sur /patients/new, plutôt que de laisser un clic
   // actif ne produire aucun retour.
+  //
+  // #9151 : `_sendInFlight` est posé *synchroniquement* dans `_handleSend`,
+  // avant même l'appel à `widget.onSend()` — contrairement à
+  // `widget.enabled`, qui ne retombe à `false` qu'après un aller-retour par
+  // le cubit (`emit` → rebuild du `BlocConsumer` → rebuild de ce
+  // `_Composer`), soit une à deux frames plus tard. Un double ⏎ sans délai
+  // passait donc ce délai de propagation et rejouait l'envoi.
+  bool _sendInFlight = false;
+
   bool get _canSend {
-    if (!widget.enabled) return false;
+    if (!widget.enabled || _sendInFlight) return false;
     final text = widget.controller.text.trim();
     return text.isNotEmpty && !isBareMentionSigil(text);
+  }
+
+  void _handleSend() {
+    if (!_canSend) return;
+    setState(() => _sendInFlight = true);
+    widget.onSend();
   }
 
   // ⇧⏎ insère un saut de ligne sans envoyer, ⏎ seul envoie (#4538 conservé).
@@ -1491,8 +1517,8 @@ class _ComposerState extends State<_Composer> {
     if (!widget.enabled) return KeyEventResult.ignored;
     if (HardwareKeyboard.instance.isShiftPressed) {
       _insertNewline();
-    } else if (_canSend) {
-      widget.onSend();
+    } else {
+      _handleSend();
     }
     return KeyEventResult.handled;
   }
@@ -1590,7 +1616,7 @@ class _ComposerState extends State<_Composer> {
                       hint: 'Écrire à l\'équipe…',
                       onChanged: (_) {},
                       // #4538 : Entrée envoie (réflexe universel dans un chat).
-                      onSubmitted: _canSend ? (_) => widget.onSend() : null,
+                      onSubmitted: _canSend ? (_) => _handleSend() : null,
                     ),
                   ),
                 ),
@@ -1598,7 +1624,7 @@ class _ComposerState extends State<_Composer> {
                 IconButton.filled(
                   key: const Key('team_message_send_button'),
                   tooltip: 'Envoyer',
-                  onPressed: _canSend ? widget.onSend : null,
+                  onPressed: _canSend ? _handleSend : null,
                   icon: const Icon(Icons.send_outlined),
                 ),
               ],
