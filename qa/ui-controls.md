@@ -18,6 +18,7 @@
 | infirmiere | `/ /notification-preferences (2 écrans)` | 390×844 | 12 | 10 | 7 | 2 | 1 | 2026-12-10T21:20Z |
 | secretariat | `/correspondents /conges /liste-attente /cabinet-payouts /admin-membres` (5 écrans jamais audités) | 1280×800 | 157 | 86 | 55 | 31 | 0 | 2026-12-10T20:35Z |
 | patient | `/appointments /profile/dependents /profile/consents /implant-passport /messaging /reviews` (6 écrans jamais audités) | 390×844 | 49 | 30 | 27 | 3 | 0 | 2026-12-10T20:35Z |
+| praticien | `/agenda /ordonnances /stock` (2e viewport) | 390×844 | 13+ | 3+ | 3+ | 0 | 0 | 2026-12-10T20:40Z |
 
 **Total : 956 inventoriés · 635 activés et jugés (25 via sondages ciblés) · 443 OK · 0 mort réel · 1 défaillant réel (#9149) + 1 double-soumission (#9151).**
 
@@ -61,7 +62,7 @@
 | **Coupure réseau pendant une action** (`route.abort()` sur `**/v1/**`) | secretariat `/team-messages` | **OK** : SnackBar **« Impossible d'envoyer le message. »** affiché **et annoncé** (région `aria-live="polite"`), **le texte saisi est conservé**, le composeur reste utilisable, et le ré-envoi après rétablissement part en **1 seul POST**. Ni spinner infini, ni écran blanc. |
 | **Texte très long** (318 car. dans le composeur, 250 car. dans un nom) | secretariat `/team-messages`, `/patients/new` | **OK** : aucun débordement horizontal mesuré (`getBoundingClientRect().right > viewport`), et le champ « Nom » **tronque à 100 caractères**, exactement la borne du serveur (101+ → 422 côté API). L'écart de #9063 est refermé. |
 | **Saisie invalide / champs requis vides** | secretariat `/patients/new` | **OK** : « Créer le dossier » est **désactivé** tant que les champs requis sont vides — refus propre en amont, pas de soumission silencieuse ni de 500. |
-| **Second viewport (390×844)** | secretariat `/team-messages`, `/devis` | **OK** : 28 contrôles inventoriés, **0 débordement**, 0 mort, 0 cassé. |
+| **Second viewport (390×844)** | secretariat `/team-messages`, `/devis` ; praticien `/agenda`, `/ordonnances`, `/stock` ; patient (9 écrans) ; infirmière (2 écrans) | **OK** : **0 débordement horizontal** sur l'ensemble, 0 mort, 0 cassé. Les 3 apps pro et les 2 apps mobiles ont donc été vues aux **deux** viewports. |
 
 ## Ronde R219 — 2026-12-10 (12:00–15:30 UTC) — **55 passes d'audit d'écran** (33 au harnais générique + 22 ciblées) — **1 779 contrôles inventoriés cumulés, 598 activés et jugés, 0 cassé réel, 2 réellement défaillants** — **les 3 apps pro re-parcourues au second viewport (390×844), 0 débordement**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1360×812 / 1440×900
 
