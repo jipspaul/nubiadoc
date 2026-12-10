@@ -41,9 +41,9 @@
 > | finding | correctif mergé | bundle déployé | re-mesure LIVE | verdict |
 > |---|---|---|---|---|
 > | #9122 | PR #9123 `ec1b5bd4` (01:10) — 2e `addPostFrameCallback` imbriqué dans `_handleTogglePin`, les DEUX apps | `main.dart.js` `last-modified 02:02:45 GMT` | Armer le pin puis **taper sans cliquer** → « zz » s'affiche, caret visible ✅. Mais armer puis **cliquer dans le champ** puis taper → les 9 caractères sont perdus ❌. Contrôle sans pin : 2 clics + 2 saisies → « AAABBB » ✅. | ⚠️ **corrigé à moitié → #9130 (P1)** |
-> | #9124 | PR #9125 `1a857460` — libellé « Mutuelle » qui ne colle plus à une valeur longue | idem | à re-mesurer à la ronde suivante (mergé en fin de ronde) | ⏳ |
-> | #9126 | PR #9127 `41ba8145` — chronologie horodatée du suivi de visite patient | idem | à re-mesurer à la ronde suivante (mergé en fin de ronde) | ⏳ |
-> | #9128 | — | — | pas encore de correctif | ⏳ |
+> | #9124 | PR #9125 `1a857460` (01:33) — libellé « Mutuelle » qui ne colle plus à une valeur longue | praticien `main.dart.js` `02:01:50 GMT` | Carte « Administratif » : « Mutuelle » est de nouveau un libellé à gauche, la valeur de 41 caractères **se replie sur 2 lignes à droite** sans coller ni déborder. Capture `qa/screenshots/praticien/prac_dossier_fix9124.png`. | ✅ **corrigé, vérifié** |
+> | #9126 | PR #9127 `41ba8145` (01:56) — chronologie horodatée du suivi de visite patient | patient `main.dart.js` `02:00:47 GMT` | « Suivi de la visite » affiche les **5 jalons horodatés** : Demande envoyée 02:10 · Infirmière assignée 02:13 · Infirmière en route 02:14 · Infirmière sur place 02:15 · **Visite terminée 02:16** (heures locales Paris, cohérentes avec les `*_at` de l'API). Capture `qa/screenshots/patient/pat_homecare_fix9126.png`. | ✅ **corrigé, vérifié** |
+> | #9128 | PR #9129 `0c8170b7` (02:23) | **pas encore déployé** (pharmacie `main.dart.js` `02:03:36 GMT` < 02:23) | re-mesure impossible dans la ronde — à faire au prochain passage | ⏳ |
 
 > **État de l'environnement à la clôture** — rien de bloqué : salle d'attente **vide**, **0 consultation `in_progress`**,
 > aucune visite infirmière active ni demande ouverte, infirmière **en ligne + listée, rayon 26 km** (restauré après
