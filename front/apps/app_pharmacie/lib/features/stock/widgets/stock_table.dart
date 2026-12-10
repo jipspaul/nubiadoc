@@ -135,6 +135,7 @@ class StockTable extends StatelessWidget {
                           padding: EdgeInsets.zero,
                           itemCount: requests.length,
                           itemBuilder: (ctx, i) => StockTableRow(
+                            key: ValueKey(requests[i].id),
                             request: requests[i],
                             onTap: () => onRequestTap(requests[i].id),
                             active: selectedRequestId == requests[i].id,
@@ -349,7 +350,17 @@ class StockTableRow extends StatelessWidget {
               // dernière colonne (statuts honorée/refusée/annulée), la ligne
               // ne doit pas dépendre de la présence d'un bouton d'action
               // pour rester lisible au lecteur d'écran (#9136).
+              //
+              // `explicitChildNodes: true` est indispensable ici : sans lui,
+              // le moteur décide d'une fusion implicite avec les
+              // descendants, et cette décision dépend de ce que rend
+              // `_StockRowAction` — un bouton (statuts actionnables) la
+              // matérialise, un `SizedBox.shrink()` (statuts terminaux) ne
+              // le garantit pas. Avec `explicitChildNodes`, ce nœud est
+              // toujours matérialisé avec son label, quel que soit le statut
+              // (#9136, #9137, #9138).
               container: true,
+              explicitChildNodes: true,
               label: _rowSemanticLabel(
                 request: request,
                 delay: delay,
