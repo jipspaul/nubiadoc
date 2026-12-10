@@ -1,4 +1,4 @@
-## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **45 audits d'écran au harnais (856 contrôles inventoriés, 194 activés et jugés)**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1440×900
+## Ronde R218 — 2026-12-10 (06:00–09:05 UTC) — **53 audits d'écran au harnais (921 contrôles inventoriés, 220 activés et jugés)**, **5/5 apps parcourues + le tunnel SSR**, viewports 390×844 / 1280×800 / 1440×900
 
 > **Findings de la ronde : #9132 (P1), #9133 (P1), #9136 (P2 — accessibilité : sur les onglets terminaux de `pharmacie /stock`, 48 lignes peintes et 0 nœud nommé dans l'arbre Semantics).**
 >
@@ -26,6 +26,9 @@
 | Composition d'ordonnance : bandeau d'allergies « absent » de l'arbre Semantics | **Faux positif de sonde** (Semantics non ré-armé sur ce chargement : 0 nœud nommé). La capture montre le bandeau complet « Allergies au dossier · pénicilline · QA-R91-VERIF-ALLERGIE » avec le verbatim ADR-009 §8.6 prescrit par la maquette. |
 | Onglets terminaux de `pharmacie /stock` « vides » (0 ligne) | **Mi-vrai, requalifié.** Les lignes **sont peintes** (capture + pied « 48 demandes affichées sur 421 ») : le filtre fonctionne. Ce qui manque, c'est leur présence dans l'arbre d'accessibilité → **#9136 (P2)**, filé sur ce périmètre précis et pas comme un filtre cassé. |
 | Assets `pharmacie` en 502 (`FontManifest.json`, `favicon.png`, `AssetManifest.bin.json`) | **Transitoire.** Re-testés un par un dans la foulée : `200` sur les 4 (dont `flutter_bootstrap.js`). Non rapporté. |
+| `/coverage-setup` : « Régime général », « AME », « CSS » déclarés MORTS | **Faux positif de signature.** Ma sonde comparait les `aria-label` seuls ; or un choix de régime ne change que `aria-checked`. Mesuré explicitement : avant `CSS=true`, après clic sur « AME » → `AME=true`, `CSS=false`. Les trois fonctionnent. |
+| `/profile/notifications` : **0 contrôle** inventorié (suspicion d'écran blanc) | **Faux positif.** Semantics non armé sur ce chargement. Après ré-armement : **29 nœuds**, sections « Comment vous prévenir », « Rendez-vous », « Mes soins », « Soins à domicile », avec « Toujours activé » et « Bientôt disponible ». `flutter-view` présent, blanc 0,904 (< seuil 0,92). |
+| « Itinéraire » (patient `/pharmacy`) déclaré MORT | **Non concluant, donc non rapporté.** Le nœud trouvé est un `group` fusionnant toute la carte officine (`interactive=false`) : mon clic ne visait pas le bouton réel. Aucune affirmation possible dans un sens ou dans l'autre. |
 | Coupure réseau pendant l'envoi d'un message d'équipe : aucun message d'erreur dans l'arbre Semantics | **Le retour existe bien** : SnackBar « **Impossible d'envoyer le message.** » rendu au canvas (capture `R218_coupure_t1200.png`), texte saisi **conservé**, bouton réarmé. Seule l'absence du SnackBar dans l'arbre d'accessibilité explique l'angle mort de la sonde. |
 
 ### Tunnel SSR de réservation (front à part entière, Étape 2)
@@ -62,7 +65,8 @@
 | praticien | 2e passe : `/devis`, `/stock`, `/lab-work-orders` | 1280×800 | 75 | 2 | 0 | 2 (lanceur ⌘K — faux positif, cf. ci-dessus) | 0 | 2026-12-10T08:12Z |
 | patient | 2e passe : `/financial`, `/prescriptions`, `/profile` | 390×844 | 37 | 23 | 11 | 1 | 7 (404 `/quotes/:id/attestation` — **déjà documenté** aux rondes précédentes, non refilé) | 2026-12-10T08:12Z |
 | praticien | 3e passe : `/agenda`, `/waiting-room`, `/patients`, `/ordonnances`, `/messages`, `/notification-preferences`, `/questionnaire-medical`, `/consentement-modeles` | 1280×800 | 144 | 35 | 18 | 5 (lanceur ⌘K + champ de recherche — faux positifs) | 12 (`403 /patients/:id/notes` — **garde de relation de soin voulue**, écran explicite, cf. ci-dessous) | 2026-12-10T08:20Z |
-| **TOTAL** | **45 audits d'écran distincts** | — | **856** | **194** | **156** | **8 → 1 défaut réel (le même bouton dans 2 apps) = #9132** | **7 → 0 nouveau (404 attestation déjà connu)** | — |
+| patient | 4e passe : `/coverage-setup`, `/implant-passport`, `/treatment-plans`, `/pharmacy`, `/pharmacy/orders`, `/profile/notifications`, `/profile/referring-doctor`, `/mes-rdv` | 390×844 | 65 | 26 | 16 | 8 (tous infirmés : voir ci-dessous) | 2 (404 attestation déjà connu) | 2026-12-10T08:30Z |
+| **TOTAL** | **53 audits d'écran distincts** | — | **921** | **220** | **172** | **8 → 1 défaut réel (le même bouton dans 2 apps) = #9132** | **7 → 0 nouveau (404 attestation déjà connu)** | — |
 
 > **Les 5 apps, pas 4.** L'app infirmière a été parcourue en entier (3 onglets + préférences), et ses trois
 > réglages de disponibilité ont été **exercés contre le serveur puis restaurés** — c'est aussi la preuve
