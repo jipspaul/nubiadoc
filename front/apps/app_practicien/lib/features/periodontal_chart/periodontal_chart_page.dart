@@ -23,6 +23,11 @@ final List<String> kAdultFdiTeeth = [
   ...FdiQuadrants.permanent.lowerLeft,
 ];
 
+/// Profondeur de poche maximale plausible (mm), même borne que l'API
+/// (`MAX_POCKET_DEPTH_MM`, `api/src/periodontal_chart.rs`) — rejetée côté
+/// client plutôt que découverte au 422 (#9164).
+const kMaxPocketDepthMm = 15;
+
 class PeriodontalChartPage extends StatelessWidget {
   const PeriodontalChartPage({super.key, required this.patientId});
 
@@ -230,7 +235,17 @@ class _ToothSiteTile extends StatelessWidget {
         key: Key('periodontal_chart_${toothCode}_$label'),
         initialValue: value?.toString() ?? '',
         keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          TextInputFormatter.withFunction((oldValue, newValue) {
+            if (newValue.text.isEmpty) return newValue;
+            final parsed = int.tryParse(newValue.text);
+            if (parsed != null && parsed <= kMaxPocketDepthMm) {
+              return newValue;
+            }
+            return oldValue;
+          }),
+        ],
         decoration: InputDecoration(
             labelText: label, border: const OutlineInputBorder()),
         onChanged: (text) {
