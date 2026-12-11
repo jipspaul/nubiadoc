@@ -1,4 +1,4 @@
-## Ronde R224 — 2026-12-11 (18:00–21:00 UTC) — **40 écrans · 5 apps · 2 viewports · 604 contrôles inventoriés · 520 activés · 0 mort / 0 cassé CONFIRMÉ**
+## Ronde R224 — 2026-12-11 (18:00–20:30 UTC) — **49 écrans · 5 apps · 3 viewports · 786 contrôles inventoriés · 685 activés · 0 mort / 0 cassé CONFIRMÉ**
 
 > **Méthode.** Inventaire par **arbre Semantics** (`flt-semantics[role]`, `[role=button|textbox|checkbox|switch|tab|slider]`
 > + `input`/`textarea`, que Flutter rend sans `role`), puis activation de **chaque** contrôle avec sonde avant/après :
@@ -6,7 +6,7 @@
 > 12×12 du rendu. Destructifs (« Supprimer ce correspondant ») et fin de session (« Se déconnecter ») : notés
 > **non activés**, sautés.
 >
-> **Les 42 verdicts bruts MORT/CASSÉ/DÉSACTIVÉ ont TOUS été tranchés à la main. Aucun n'a survécu comme défaut.**
+> **Les 59 verdicts bruts MORT/CASSÉ/DÉSACTIVÉ ont TOUS été tranchés à la main. Aucun n'a survécu comme défaut.**
 > Les familles de faux positifs déjà documentées aux rondes précédentes se retrouvent toutes, plus **une nouvelle**
 > (rangée de chips défilable horizontalement) :
 >
@@ -16,6 +16,8 @@
 > | **Chip de filtre déjà sélectionné** (`À répondre (16)` sur `/stock`, `Tous (304)` sur `/devis`, `Toutes (1)` sur `/messages`) | 4 | `aria-checked="true"` **avant** le clic ; les 4 autres chips de la même rangée basculent correctement et changent le contenu |
 > | **Item de liste virtuelle hors fenêtre de défilement** (cartes `/implant-passport`, carrousel de modèles d'ordonnance) | 7 | `document.elementFromPoint(centre)` rend **`flutter-view`** (aucun nœud Semantics) ; après défilement, le même contrôle navigue bien (`/implant-passport/0f42d46d-…`) |
 > | **Rangée de chips défilable horizontalement** (`pharmacie /devis` @390 : `Acceptés` à `x=389`, hors viewport) | 1 | **NOUVEAU** — après `wheel(400, 0)` le chip passe à `x=46` et répond au clic (`aria-checked` bascule) |
+> | **404 documenté sur `/quotes/:id/attestation`** (patient `/financial` ×6, praticien `/devis` ×3) | 9 | contrat **écrit** : « *Aucune attestation déposée → 404* » (`quote_attestation.rs:156-158`). **Invisible pour l'utilisateur** : le volet de détail du devis se peint intégralement (total 33,48 € · AMO −23,44 € · Mutuelle 0 € · **Reste à charge 10,04 €** · « Dent 18 · Part AMO : 23,44 € » · mention eIDAS · CTA « Signer le devis »), **aucun message d'erreur** |
+> | **Onglet dont le contenu change sous le seuil de la signature de luminance** (`/mes-rdv` : « À venir (69) » / « Historique (1870) ») | 2 | les deux onglets **fonctionnent** : « Historique » rend « Plus récent d'abord · JANVIER 2030 · … » (351 → 294 caractères), « À venir » rend « Plus proche d'abord · SAMEDI 12 DÉCEMBRE · … » (294 → 358) |
 > | **`role=progressbar`** inventorié comme contrôle (`/opportunites`, libellé « 0 ») | 1 | inerte par nature |
 > | **403 volontaire avec état dégradé digne** (`/cabinet/stats/activity` pour un secrétaire) | 5 | l'écran affiche « **Activité par praticien — Réservé aux praticiens.** Votre rôle ne permet pas d'afficher l'activité par praticien. » ; cloisonnement clinique voulu (`cabinet_stats.rs:53-55`, #4592) |
 > | **403 du sondage de rôle `audit-log`** | 2 | c'était le finding **#9183**, corrigé et re-vérifié déployé dans la ronde |
@@ -29,6 +31,9 @@
 >   (`GET /v1/cabinet/tasks?status=open` → **0**). **Prouvé par construction** : tâche ouverte créée en API →
 >   la case devient **active**, le clic émet `POST /v1/cabinet/tasks/:id/complete` et l'écran bascule sur
 >   « Aucune tâche ne correspond à ce filtre. »
+> - « **Appeler suivant** » sur `/waiting-room` praticien : **prouvé par l'API** — `GET /v1/cabinet/waiting-room`
+>   rend **0 patient**, et `POST /v1/cabinet/waiting-room/call-next` sur salle vide rend `200 {"called":false}`.
+>   Désactiver vaut mieux qu'un clic sans effet.
 > - Consentements « **Traitement de mes données de santé** » et « **Soins** » (×2) sur `/profile/consents` :
 >   **prouvé par l'API** — `PUT /v1/account/consents/data_processing {granted:false}` → **409 `invalid_status`**
 >   et `PUT /v1/account/consents/soins {granted:false}` → **409**, tandis que `marketing` accepte **200** dans les
@@ -92,6 +97,15 @@
 | pharmacie | `/messages` **fil ouvert, 3 colonnes** | 1440×900 | 13 | 13 | 13 | 0 | 0 | 2026-12-11T19:02Z |
 | pharmacie | `/messages` | **390×844** | 7 | 6 | 6 | 1 *(chip actif)* | 0 | 2026-12-11T20:00Z |
 | pharmacie | `/devis` | **390×844** | 8 | 7 | 7 | 1 *(chip défilable, réfuté)* | 0 | 2026-12-11T20:01Z |
+| patient | `/documents` | 390×844 | 30 | 29 | 29 | 1 *(chip actif)* | 0 | 2026-12-11T20:12Z |
+| patient | `/financial` (+ volet de détail) | 390×900 | 7 | 7 | 7 | 0 | 0 *(6 × 404 attestation, invisibles)* | 2026-12-11T20:26Z |
+| patient | `/messaging` | 390×844 | 15 | 15 | 15 | 0 | 0 | 2026-12-11T20:14Z |
+| patient | `/mes-rdv` | 390×900 | 17 | 17 | 17 | 0 | 0 | 2026-12-11T20:25Z |
+| patient | `/pharmacy` | 390×844 | 7 | 7 | 7 | 0 | 0 | 2026-12-11T20:16Z |
+| praticien | `/waiting-room` | 1280×900 | 18 | 17 | 16 | 0 | 0 *(1 désactivé prouvé)* | 2026-12-11T20:17Z |
+| praticien | `/devis` | 1280×900 | 25 | 24 | 20 | 1 *(nav actif)* | 0 *(3 × 404 attestation, invisibles)* | 2026-12-11T20:18Z |
+| praticien | `/agenda` | 1280×900 | 27 | 26 | 25 | 1 *(nav actif)* | 0 | 2026-12-11T20:19Z |
+| praticien | `/consultation` | 1280×900 | 33 | 19 | 18 | 1 *(nav actif)* | 0 | 2026-12-11T20:20Z |
 | infirmiere | `/` (3 onglets Disponibilité / Offres / Ma visite) | 390×844 | 10 | 9 | 9 | 0 | 0 | 2026-12-11T18:48Z |
 | infirmiere | `/notification-preferences` | 390×844 | 3 | 3 | 3 | 0 | 0 | 2026-12-11T18:49Z |
 | infirmiere | `/` (3 onglets) | **1280×800** | 10 | 9 | 9 | 0 | 0 | 2026-12-11T18:50Z |
@@ -101,12 +115,12 @@
 ### Synthèse R224
 | indicateur | valeur |
 |---|---|
-| **écrans audités** (inventaire + activation + verdict) | **40** entrées de ledger, 5 apps, viewports 390 / 1280 / 1440 |
-| **contrôles inventoriés / activés** | **604 / 520** (le reste : destructifs, fin de session, hors fenêtre après restauration) |
-| **OK** | **478** |
-| **morts CONFIRMÉS** | **0** (27 verdicts bruts, tous réfutés — voir le tableau des familles) |
-| **cassés CONFIRMÉS** | **0** (8 verdicts bruts : 2 = #9183 corrigé, 5 = 403 volontaire avec état digne, 1 = 409 métier avec message précis) |
-| **désactivés prouvés légitimes** | **7 / 7** (dont 5 par appel API direct rendant 409) |
+| **écrans audités** (inventaire + activation + verdict) | **49** entrées de ledger, 5 apps, viewports 390 / 1280 / 1440 |
+| **contrôles inventoriés / activés** | **786 / 685** (le reste : destructifs, fin de session, hors fenêtre après restauration) |
+| **OK** | **626** |
+| **morts CONFIRMÉS** | **0** (34 verdicts bruts, tous réfutés — voir le tableau des familles) |
+| **cassés CONFIRMÉS** | **0** (17 verdicts bruts : 2 = #9183 corrigé, 5 = 403 volontaire avec état digne, 9 = 404 documenté sur `/attestation` invisible à l'écran, 1 = 409 métier avec message précis) |
+| **désactivés prouvés légitimes** | **8 / 8** (dont 6 par appel API direct : 409 sur les consentements, 0 patient en salle d'attente) |
 | **parcours métier complets joués en UI** | **5** — ordonnance praticien (recherche DCI → posologie structurée → quantité calculée → création), visite à domicile patient (devis → confirmation → suivi), visite à domicile infirmière (offre → accepter → je pars → arrivée → terminée), clôture de tâche secrétariat, journal patient filtré par chips |
 | **cas adversariaux joués** | **5 / 5** sur `/home-care/new` — double-clic, BACK navigateur, saisie invalide, texte 260 c, coupure réseau |
 
