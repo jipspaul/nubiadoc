@@ -1062,7 +1062,7 @@ class _MessageGroupItem extends StatelessWidget {
                       ],
                       const SizedBox(width: 8),
                       Text(
-                        NubiaDate.dayMonthTime(message.createdAt),
+                        NubiaDate.timeOnly(message.createdAt),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: Theme.of(context)
                                   .colorScheme
