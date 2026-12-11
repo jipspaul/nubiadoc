@@ -12,15 +12,40 @@ String complianceKindLabel(String kind) => switch (kind) {
       _ => 'Autre',
     };
 
+/// Badge d'urgence d'un item (#9162) : le back ne renvoie qu'une tranche
+/// (`overdue`/`due_j7`/`due_j30`), qui fixe la couleur, mais le libellé
+/// affiché doit refléter le nombre réel de jours restants jusqu'à
+/// [ComplianceItem.dueDate] — sinon une échéance du jour ou de demain porte
+/// le même « J-7 » qu'une échéance dans une semaine. [now] permet des tests
+/// déterministes (même convention que `NubiaDate`).
 ({String label, NubiaBadgeVariant variant})? complianceAlertBadge(
-  String? alertLevel,
-) =>
-    switch (alertLevel) {
-      'overdue' => (label: 'Échu', variant: NubiaBadgeVariant.error),
-      'due_j7' => (label: 'J-7', variant: NubiaBadgeVariant.warning),
-      'due_j30' => (label: 'J-30', variant: NubiaBadgeVariant.info),
-      _ => null,
-    };
+  ComplianceItem item, {
+  DateTime? now,
+}) {
+  final variant = switch (item.alertLevel) {
+    'overdue' => NubiaBadgeVariant.error,
+    'due_j7' => NubiaBadgeVariant.warning,
+    'due_j30' => NubiaBadgeVariant.info,
+    _ => null,
+  };
+  if (variant == null) return null;
+  if (item.alertLevel == 'overdue') {
+    return (label: 'Échu', variant: variant);
+  }
+  final due = DateTime.tryParse(item.dueDate)?.toLocal();
+  if (due == null) {
+    return (
+      label: item.alertLevel == 'due_j7' ? 'J-7' : 'J-30',
+      variant: variant,
+    );
+  }
+  final reference = (now ?? DateTime.now()).toLocal();
+  final today = DateTime(reference.year, reference.month, reference.day);
+  final dueDay = DateTime(due.year, due.month, due.day);
+  final daysRemaining = dueDay.difference(today).inDays;
+  final label = daysRemaining <= 0 ? "Aujourd'hui" : 'J-$daysRemaining';
+  return (label: label, variant: variant);
+}
 
 /// Ligne d'un item de l'échéancier de conformité (#7169) : libellé,
 /// échéance, alerte (échu/J-7/J-30), et actions (justificatif, clôture).
@@ -52,7 +77,7 @@ class ComplianceItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badge = complianceAlertBadge(item.alertLevel);
+    final badge = complianceAlertBadge(item);
     return ListRow(
       key: Key('compliance_item_row_${item.id}'),
       title: item.label,
