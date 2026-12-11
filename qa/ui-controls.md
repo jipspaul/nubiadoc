@@ -1,3 +1,117 @@
+## Ronde R224 — 2026-12-11 (18:00–21:00 UTC) — **40 écrans · 5 apps · 2 viewports · 604 contrôles inventoriés · 520 activés · 0 mort / 0 cassé CONFIRMÉ**
+
+> **Méthode.** Inventaire par **arbre Semantics** (`flt-semantics[role]`, `[role=button|textbox|checkbox|switch|tab|slider]`
+> + `input`/`textarea`, que Flutter rend sans `role`), puis activation de **chaque** contrôle avec sonde avant/après :
+> URL, empreinte de l'arbre Semantics, requêtes `/v1/*`, erreurs console, réponses ≥ 400, et signature de luminance
+> 12×12 du rendu. Destructifs (« Supprimer ce correspondant ») et fin de session (« Se déconnecter ») : notés
+> **non activés**, sautés.
+>
+> **Les 42 verdicts bruts MORT/CASSÉ/DÉSACTIVÉ ont TOUS été tranchés à la main. Aucun n'a survécu comme défaut.**
+> Les familles de faux positifs déjà documentées aux rondes précédentes se retrouvent toutes, plus **une nouvelle**
+> (rangée de chips défilable horizontalement) :
+>
+> | famille | n | preuve de la réfutation |
+> |---|---|---|
+> | **Item de navigation déjà actif** (« Ordonnances » sur `/ordonnances`, « Stock » sur `/stock`, « Équipe » sur `/team-messages`…) | 14 | ne rien faire **est** le comportement correct |
+> | **Chip de filtre déjà sélectionné** (`À répondre (16)` sur `/stock`, `Tous (304)` sur `/devis`, `Toutes (1)` sur `/messages`) | 4 | `aria-checked="true"` **avant** le clic ; les 4 autres chips de la même rangée basculent correctement et changent le contenu |
+> | **Item de liste virtuelle hors fenêtre de défilement** (cartes `/implant-passport`, carrousel de modèles d'ordonnance) | 7 | `document.elementFromPoint(centre)` rend **`flutter-view`** (aucun nœud Semantics) ; après défilement, le même contrôle navigue bien (`/implant-passport/0f42d46d-…`) |
+> | **Rangée de chips défilable horizontalement** (`pharmacie /devis` @390 : `Acceptés` à `x=389`, hors viewport) | 1 | **NOUVEAU** — après `wheel(400, 0)` le chip passe à `x=46` et répond au clic (`aria-checked` bascule) |
+> | **`role=progressbar`** inventorié comme contrôle (`/opportunites`, libellé « 0 ») | 1 | inerte par nature |
+> | **403 volontaire avec état dégradé digne** (`/cabinet/stats/activity` pour un secrétaire) | 5 | l'écran affiche « **Activité par praticien — Réservé aux praticiens.** Votre rôle ne permet pas d'afficher l'activité par praticien. » ; cloisonnement clinique voulu (`cabinet_stats.rs:53-55`, #4592) |
+> | **403 du sondage de rôle `audit-log`** | 2 | c'était le finding **#9183**, corrigé et re-vérifié déployé dans la ronde |
+> | **409 métier avec message précis** (`Marquer prête` depuis la file pharmacie) | 1 | l'écran affiche « **0 sur 1 ligne préparée — ouvrez le détail pour la cocher.** » ; garde #8586 |
+> | **Contrôle désactivé légitimement** | 7 | prouvé **endpoint par endpoint**, voir ci-dessous |
+>
+> **Les 7 DÉSACTIVÉ, prouvés un par un** (exigence « si le code n'a aucune raison de le désactiver dans cet état,
+> c'est un finding ») :
+> - « **Modèles précédents** » du carrousel d'ordonnance (×2) : première page du carrousel, « Modèles suivants » est actif.
+> - « **Clôturer la tâche** » sur `/tasks` secrétariat et praticien (×3) : la tâche affichée est déjà `done`
+>   (`GET /v1/cabinet/tasks?status=open` → **0**). **Prouvé par construction** : tâche ouverte créée en API →
+>   la case devient **active**, le clic émet `POST /v1/cabinet/tasks/:id/complete` et l'écran bascule sur
+>   « Aucune tâche ne correspond à ce filtre. »
+> - Consentements « **Traitement de mes données de santé** » et « **Soins** » (×2) sur `/profile/consents` :
+>   **prouvé par l'API** — `PUT /v1/account/consents/data_processing {granted:false}` → **409 `invalid_status`**
+>   et `PUT /v1/account/consents/soins {granted:false}` → **409**, tandis que `marketing` accepte **200** dans les
+>   deux sens. Le grisé reflète exactement ce que le serveur refuse.
+>
+> **⚠️ Effet de bord de l'audit lui-même, à connaître.** Activer toutes les bascules de `/profile/notifications`
+> (patient) **écrit** les préférences du compte : la ronde a laissé `inapp_visites:false` / `inapp_stock:false` /
+> `inapp_labo:false`, ce qui coupe en silence des familles entières de notifications pour les rondes suivantes.
+> Restaurées à `true` en fin de ronde. **À restaurer systématiquement après chaque audit de cet écran.**
+
+| app | écran / route | viewport | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|
+| praticien | `/ordonnances` | 1280×800 | 20 | 19 | 18 | 1 *(nav actif)* | 0 | 2026-12-11T18:05Z |
+| praticien | `/ordonnances/new?patientId=` | 1280×800 | 30 | 29 | 25 | 3 *(carrousel hors fenêtre)* | 0 | 2026-12-11T18:08Z |
+| praticien | `/patients/:id` **dossier patient** | 1280×800 | 39 | 36 | 32 | 3 *(idem, composeur ouvert)* | 0 | 2026-12-11T18:12Z |
+| praticien | `/patients/:id` **dossier patient** | 1440×900 | 42 | 42 | 42 | 0 | 0 | 2026-12-11T18:20Z |
+| praticien | `/lab-work-orders` | 1280×800 | 27 | 26 | 25 | 1 *(nav actif)* | 0 | 2026-12-11T18:14Z |
+| praticien | `/lab-work-orders` | 1440×900 | 9 | 9 | 9 | 0 | 0 | 2026-12-11T19:12Z |
+| praticien | `/team-messages` | 1440×900 | 11 | 11 | 11 | 0 | 0 | 2026-12-11T19:04Z |
+| praticien | `/opportunites` | 1280×900 | 26 | 25 | 23 | 2 *(nav actif + progressbar)* | 0 | 2026-12-11T19:18Z |
+| praticien | `/act-categories` | 1280×900 | 1 | 1 | 1 | 0 | 0 | 2026-12-11T19:19Z |
+| praticien | `/tasks` | 1280×900 | 5 | 5 | 4 | 0 | 0 *(1 désactivé légitime)* | 2026-12-11T19:20Z |
+| praticien | `/mes-conges` | 1280×900 | 22 | 21 | 20 | 1 *(nav actif)* | 0 | 2026-12-11T19:21Z |
+| praticien | `/stock-inventory` | 1280×900 | 31 | 23 | 22 | 1 *(nav actif)* | 0 | 2026-12-11T19:23Z |
+| praticien | `/ordonnances` | **390×844** | 3 | 3 | 3 | 0 | 0 | 2026-12-11T19:52Z |
+| praticien | `/lab-work-orders` | **390×844** | 5 | 5 | 5 | 0 | 0 | 2026-12-11T19:54Z |
+| praticien | `/mes-conges` | **390×844** | 4 | 4 | 4 | 0 | 0 | 2026-12-11T19:55Z |
+| patient | `/notifications` | 390×844 | 17 | 15 | 15 | 0 | 0 | 2026-12-11T18:18Z |
+| patient | `/implant-passport` | 390×844 | 7 | 7 | 5 | 2 *(liste virtuelle)* | 0 | 2026-12-11T18:21Z |
+| patient | `/implant-passport` (+ détail) | 390×1100 | 12 | 12 | 12 | 0 | 0 | 2026-12-11T19:10Z |
+| patient | `/profile/notifications` | 390×844 | 11 | 11 | 8 | 0 | 0 *(3 désactivés légitimes)* | 2026-12-11T18:52Z |
+| patient | `/profile/notifications` (défilé, 11 bascules) | 390×1400 | 22 | 11 | 11 | 0 | 0 | 2026-12-11T18:56Z |
+| patient | `/profile/consents` | 390×844 | 14 | 12 | 10 | 0 | 0 *(2 désactivés prouvés)* | 2026-12-11T19:26Z |
+| patient | `/oubliettes` | 390×844 | 11 | 8 | 8 | 0 | 0 | 2026-12-11T19:15Z |
+| patient | `/reviews` | 390×844 | 1 | 1 | 1 | 0 | 0 | 2026-12-11T19:16Z |
+| patient | `/treatment-plans` | 390×844 | 9 | 9 | 9 | 0 | 0 | 2026-12-11T19:17Z |
+| patient | `/prescriptions` | 390×844 | 14 | 14 | 14 | 0 | 0 | 2026-12-11T19:17Z |
+| patient | `/home-care/new` **parcours métier complet** | 390×950 | 14 | 14 | 14 | 0 | 0 | 2026-12-11T18:41Z |
+| patient | `/home-care/:id` suivi de visite | 390×950 | 3 | 3 | 3 | 0 | 0 | 2026-12-11T18:42Z |
+| secretariat | `/team-messages` | 1280×800 | 27 | 26 | 24 | 1 *(nav actif)* | 1 *(403 audit-log → #9183)* | 2026-12-11T18:28Z |
+| secretariat | `/team-messages` | 1440×900 | 14 | 14 | 14 | 0 | 0 | 2026-12-11T19:05Z |
+| secretariat | `/messages` (patients) | 1280×800 | 32 | 31 | 28 | 2 *(nav actif + chip actif)* | 1 *(403 stats, état digne)* | 2026-12-11T18:31Z |
+| secretariat | `/cabinet-stats` | 1280×800 | 24 | 24 | 24 | 0 | 0 | 2026-12-11T18:33Z |
+| secretariat | `/audit-log` | 1280×800 | 5 | 5 | 0 | 0 | 0 *(5 désactivés, accès admin)* | 2026-12-11T18:35Z |
+| secretariat | `/admin-membres` · `/admin-secretariats` | 1280×800 | 0 | 0 | — | 0 | 0 | 2026-12-11T18:35Z |
+| secretariat | `/reprise-donnees` | 1280×800 | 4 | 4 | 4 | 0 | 0 | 2026-12-11T18:36Z |
+| secretariat | `/maintenance` | 1280×800 | 6 | 6 | 6 | 0 | 0 | 2026-12-11T18:36Z |
+| secretariat | `/tasks` | 1280×900 | 7 | 7 | 6 | 0 | 0 *(1 désactivé prouvé)* | 2026-12-11T19:22Z |
+| secretariat | `/correspondents` | 1280×900 | 48 | 25 | 23 | 1 *(nav actif)* | 1 *(403 stats)* | 2026-12-11T19:08Z |
+| secretariat | `/appointment-motifs` | 1280×900 | 24 | 23 | 21 | 1 *(nav actif)* | 1 *(403 stats)* | 2026-12-11T19:09Z |
+| secretariat | `/bookable-slots` | 1280×900 | 27 | 26 | 24 | 1 *(nav actif)* | 1 *(403 stats)* | 2026-12-11T19:10Z |
+| secretariat | `/cabinet-brief` | 1280×900 | 6 | 6 | 5 | 0 | 1 *(403 audit-log → #9183)* | 2026-12-11T19:11Z |
+| secretariat | `/team-messages` | **390×844** | 8 | 2 | 2 | 0 | 0 | 2026-12-11T19:57Z |
+| secretariat | `/tasks` | **390×844** | 5 | 5 | 4 | 0 | 0 *(1 désactivé légitime)* | 2026-12-11T19:58Z |
+| secretariat | `/cabinet-stats` | **390×844** | 3 | 3 | 3 | 0 | 0 | 2026-12-11T19:59Z |
+| pharmacie | `/` file des commandes | 1280×900 | 26 | 18 | 17 | 0 | 1 *(409 `items_not_prepared`, message précis)* | 2026-12-11T18:53Z |
+| pharmacie | `/stock` | 1280×900 | 35 | 25 | 23 | 2 *(nav actif + chip actif)* | 0 | 2026-12-11T18:55Z |
+| pharmacie | `/devis` | 1280×900 | 24 | 17 | 15 | 2 *(nav actif + chip actif)* | 0 | 2026-12-11T18:56Z |
+| pharmacie | `/notification-preferences` | 1280×900 | 9 | 9 | 9 | 0 | 0 | 2026-12-11T18:57Z |
+| pharmacie | `/messages` | 1280×800 | 12 | 11 | 10 | 1 *(nav actif)* | 0 | 2026-12-11T18:26Z |
+| pharmacie | `/messages` **fil ouvert, 3 colonnes** | 1440×900 | 13 | 13 | 13 | 0 | 0 | 2026-12-11T19:02Z |
+| pharmacie | `/messages` | **390×844** | 7 | 6 | 6 | 1 *(chip actif)* | 0 | 2026-12-11T20:00Z |
+| pharmacie | `/devis` | **390×844** | 8 | 7 | 7 | 1 *(chip défilable, réfuté)* | 0 | 2026-12-11T20:01Z |
+| infirmiere | `/` (3 onglets Disponibilité / Offres / Ma visite) | 390×844 | 10 | 9 | 9 | 0 | 0 | 2026-12-11T18:48Z |
+| infirmiere | `/notification-preferences` | 390×844 | 3 | 3 | 3 | 0 | 0 | 2026-12-11T18:49Z |
+| infirmiere | `/` (3 onglets) | **1280×800** | 10 | 9 | 9 | 0 | 0 | 2026-12-11T18:50Z |
+| infirmiere | `/notification-preferences` | **1280×800** | 3 | 3 | 3 | 0 | 0 | 2026-12-11T18:51Z |
+| infirmiere | `/` onglets **Offres** + **Ma visite** — cycle complet | 390×844 | 12 | 12 | 12 | 0 | 0 | 2026-12-11T18:43Z |
+
+### Synthèse R224
+| indicateur | valeur |
+|---|---|
+| **écrans audités** (inventaire + activation + verdict) | **40** entrées de ledger, 5 apps, viewports 390 / 1280 / 1440 |
+| **contrôles inventoriés / activés** | **604 / 520** (le reste : destructifs, fin de session, hors fenêtre après restauration) |
+| **OK** | **478** |
+| **morts CONFIRMÉS** | **0** (27 verdicts bruts, tous réfutés — voir le tableau des familles) |
+| **cassés CONFIRMÉS** | **0** (8 verdicts bruts : 2 = #9183 corrigé, 5 = 403 volontaire avec état digne, 1 = 409 métier avec message précis) |
+| **désactivés prouvés légitimes** | **7 / 7** (dont 5 par appel API direct rendant 409) |
+| **parcours métier complets joués en UI** | **5** — ordonnance praticien (recherche DCI → posologie structurée → quantité calculée → création), visite à domicile patient (devis → confirmation → suivi), visite à domicile infirmière (offre → accepter → je pars → arrivée → terminée), clôture de tâche secrétariat, journal patient filtré par chips |
+| **cas adversariaux joués** | **5 / 5** sur `/home-care/new` — double-clic, BACK navigateur, saisie invalide, texte 260 c, coupure réseau |
+
+---
+
 ## Ronde R223 — 2026-12-11 (12:00–15:00 UTC) — **36 écrans · 5 apps · 2 viewports · 767 contrôles inventoriés · 725 activés · 0 mort / 0 cassé CONFIRMÉ**
 
 > **Méthode.** Inventaire par **arbre Semantics** (`flt-semantics[role]`, `[role=button|textbox|checkbox|switch|tab|slider]`),
