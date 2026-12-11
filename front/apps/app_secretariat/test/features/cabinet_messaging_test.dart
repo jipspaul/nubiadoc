@@ -790,6 +790,37 @@ void main() {
           },
         );
 
+        testWidgets(
+          '#9175 : affiche lastMessagePreview (pas lastMessage, jamais servi '
+          'par /cabinet/conversations)',
+          (tester) async {
+            const convWithPreview = CabinetConversation(
+              id: 'conv3',
+              patientId: 'p3',
+              patientName: 'Isaac Newton',
+              unreadCount: 32,
+              status: 'done',
+              priority: 'high',
+              origin: 'web',
+              summary: 'QA-R97 synthese posee depuis l UI',
+              lastMessagePreview: 'QA R223 X8 — message test 123554',
+            );
+            when(() => bloc.state).thenReturn(
+              const CabinetMessagingConversationsLoaded(
+                [convWithPreview],
+                practitioners: practitioners,
+              ),
+            );
+            await tester.pumpWidget(buildPage());
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text('QA R223 X8 — message test 123554'),
+              findsOneWidget,
+            );
+          },
+        );
+
         testWidgets('filtre rapide par statut masque les autres statuts',
             (tester) async {
           when(() => bloc.state).thenReturn(

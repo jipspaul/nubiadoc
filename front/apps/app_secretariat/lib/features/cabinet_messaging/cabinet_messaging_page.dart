@@ -293,7 +293,7 @@ class _ConversationsListState extends State<_ConversationsList> {
                   title: conv.patientName,
                   subtitleWidget: _ConversationQualificationInfo(
                     conversation: conv,
-                    lastMessageText: last?.text,
+                    lastMessageText: conv.lastMessagePreview ?? last?.text,
                     assigneeLabel: _assigneeLabel(conv, widget.practitioners),
                     onAssign: () => _assign(context, conv),
                   ),
