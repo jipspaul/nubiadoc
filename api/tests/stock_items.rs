@@ -905,6 +905,48 @@ async fn create_stock_item_fields_over_max_len_return_422() {
     cleanup(&db, &f).await;
 }
 
+// ── Test (#9187) : alert_threshold négatif refusé, comme les autres champs
+// numériques du domaine (amount_cents, quantity) — un seuil négatif rend la
+// condition d'alerte `quantity_on_hand <= alert_threshold` infalsifiable.
+
+#[tokio::test]
+async fn create_stock_item_negative_alert_threshold_returns_422() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_secretary_token(f.user_id, f.cabinet_id);
+
+    let (status, _) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/stock-items",
+        &token,
+        Some(json!({
+            "reference": "GANTS-NEG",
+            "label": "Gants latex M",
+            "unit": "boite",
+            "alert_threshold": -42
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (status, list) = call(
+        state_with(app_pool().await),
+        "GET",
+        "/v1/cabinet/stock-items",
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list.as_array().unwrap().len(), 0);
+
+    cleanup(&db, &f).await;
+}
+
 // ── Tests (#8930) : GET /v1/cabinet/stock-items borne via limit/offset ──────
 //
 // Aucun extracteur de pagination n'existait sur ce handler (doctrine

@@ -407,13 +407,20 @@ pub struct SetItemLocationThresholdBody {
 /// Crée la ligne `stock_item_location` (quantité 0) si elle n'existait pas
 /// encore.
 ///
-/// Article ou localisation inexistant/hors tenant → 404.
+/// Article ou localisation inexistant/hors tenant → 404. `threshold`
+/// négatif → 422 (#9187 — même raison que `stock_item.alert_threshold` :
+/// c'est un point de réappro, donc une quantité, et `quantity` ne descend
+/// jamais sous 0).
 pub async fn set_item_location_threshold(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
     Path((item_id, location_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<SetItemLocationThresholdBody>,
 ) -> Result<StatusCode, AppError> {
+    if body.threshold.is_some_and(|t| t < 0) {
+        return Err(AppError::ValidationError);
+    }
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
