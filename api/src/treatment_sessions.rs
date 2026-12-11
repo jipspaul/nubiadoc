@@ -1021,12 +1021,21 @@ pub async fn schedule_treatment_session(
         return Err(AppError::SlotTaken);
     }
 
+    // #9189 : même garde `leave_request` `approved` que les autres sites de
+    // prise de RDV (appointments_create.rs/scheduling.rs, #9181/#9182) —
+    // ce 5e site, signalé en commentaire de #9181, ne consultait jusqu'ici
+    // que `provider_unavailability`.
     let is_unavailable: bool = sqlx::query_scalar(
         "SELECT EXISTS ( \
              SELECT 1 FROM provider_unavailability pu \
              JOIN provider prov ON prov.id = pu.provider_id \
              WHERE prov.practitioner_id = $1 \
                AND pu.starts_at < $2 AND pu.ends_at > $3 \
+         ) OR EXISTS ( \
+             SELECT 1 FROM leave_request lr \
+             JOIN practitioner pr ON pr.user_id = lr.user_id \
+             WHERE pr.id = $1 AND lr.status = 'approved' \
+               AND lr.starts_at < $2 AND lr.ends_at > $3 \
          )",
     )
     .bind(practitioner_id)

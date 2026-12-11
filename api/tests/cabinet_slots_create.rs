@@ -562,6 +562,106 @@ async fn create_slot_overlapping_provider_unavailability_returns_409_provider_un
     teardown(&db, &f).await;
 }
 
+// ── Test 5b : chevauchement leave_request approved → 409 staff_on_leave (#9189)
+// Avant ce correctif, seule `provider_unavailability` était consultée ici —
+// un congé validé (déjà bloquant pour `create_appointment`, #9181/#9182)
+// n'empêchait pas d'ouvrir un créneau réservable en plein congé. ───────────
+
+#[tokio::test]
+async fn create_slot_overlapping_approved_leave_request_returns_409_staff_on_leave() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = setup(&db, "leave").await;
+
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(f.cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO leave_request (id, cabinet_id, user_id, starts_at, ends_at, kind, status) \
+             VALUES ($1, $2, $3, '2035-09-01T00:00:00Z', '2035-09-30T23:59:59Z', 'paid_leave', 'approved')",
+        )
+        .bind(Uuid::new_v4())
+        .bind(f.cabinet_id)
+        .bind(f.prac_user_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let token = make_pro_jwt(Uuid::new_v4(), f.cabinet_id, "secretary");
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/cabinet/slots")
+                .header("Authorization", format!("Bearer {}", token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_string(&json!({
+                        "practitioner_id": f.prac_id,
+                        "starts_at": "2035-09-04T06:03:00Z",
+                        "ends_at": "2035-09-04T06:08:00Z",
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        v["code"], "staff_on_leave",
+        "un congé validé doit avoir un code distinct de slot_taken/provider_unavailable"
+    );
+    assert_eq!(v["leave"]["kind"], "paid_leave");
+    assert!(v["leave"]["starts_at"].is_string());
+    assert!(v["leave"]["ends_at"].is_string());
+
+    let db_count: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM availability_slot WHERE cabinet_id = $1")
+            .bind(f.cabinet_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(db_count, 0, "aucun créneau créé sur un congé validé");
+
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(f.cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM leave_request WHERE cabinet_id = $1")
+            .bind(f.cabinet_id)
+            .execute(&mut *tx)
+            .await
+            .ok();
+        tx.commit().await.ok();
+    }
+
+    teardown(&db, &f).await;
+}
+
 // ── Test 6 : starts_at dans le passé → 422 (#3808) ───────────────────────────
 
 #[tokio::test]
