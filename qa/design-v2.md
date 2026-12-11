@@ -1,4 +1,4 @@
-## Ronde R221 — 2026-12-11 (00:00–02:15 UTC) — **23 écrans comparés à LEUR maquette** (quota ≥5 dépassé ×4,6), **22 conformes · 1 divergent**, **0 écran sur l'ancienne charte**, 1 issue design-v2 ouverte (#9153 P1 mécanique)
+## Ronde R221 — 2026-12-11 (00:00–02:30 UTC) — **23 écrans comparés à LEUR maquette** (quota ≥5 dépassé ×4,6), **22 conformes · 1 divergent**, **0 écran sur l'ancienne charte**, 1 issue design-v2 ouverte (#9153 P1 mécanique)
 
 > **Sélection.** Étape 1bis : le dernier commit de registre (`07ec9d88`) **est** HEAD — aucun merge de code
 > depuis la ronde R220 (#9150 et #9152 y ont déjà été re-vérifiés). La rotation s'est donc faite

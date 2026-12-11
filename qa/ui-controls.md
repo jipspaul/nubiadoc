@@ -1,10 +1,10 @@
-## Ronde R221 — 2026-12-11 (00:00–02:15 UTC) — **79 écrans · 5 apps · 2 viewports · 1361 contrôles inventoriés · 1203 activés · 0 mort/cassé CONFIRMÉ**
+## Ronde R221 — 2026-12-11 (00:00–02:30 UTC) — **83 écrans · 5 apps · 3 viewports · 1376 contrôles inventoriés · 1218 activés · 0 mort/cassé CONFIRMÉ**
 
 > **Sélection.** Aucun merge de code depuis le dernier commit de registre (`07ec9d88` = HEAD) : la ronde a
 > visé les routes **jamais ou le moins auditées**, dont une trentaine **absentes du `route-manifest.md`**
 > (ce fichier est resté sur des `app_router.dart` d'il y a plusieurs itérations).
 >
-> **Honnêteté sur les verdicts.** Le détecteur a levé **52 MORT et 40 CASSÉ bruts**. Un échantillon
+> **Honnêteté sur les verdicts.** Le détecteur a levé **52 MORT et 41 CASSÉ bruts**. Un échantillon
 > représentatif de **chaque famille** a été re-joué **3 fois depuis un chargement neuf**, avec sonde d'état
 > par contrôle (`aria-checked`, valeur de champ) en plus du diff de rendu : **aucun n'a survécu**.
 > Les 5 familles d'artefacts, à exclure dès la prochaine ronde :
@@ -35,86 +35,90 @@
 
 | app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | désactivés | last_check ISO |
 |---|---|---|---|---|---|---|---|---|---|
-| infirmiere | `/` | 390×844 | 10 | 9 | 9 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| infirmiere | `/notification-preferences` | 390×844 | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/` | 390×844 | 16 | 16 | 14 | 2 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/` | 1280×800 | 16 | 16 | 13 | 3 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/appointments` | 390×844 | 10 | 10 | 10 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/book` | 390×844 | 10 | 10 | 10 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/coverage-setup` | 390×844 | 8 | 8 | 8 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/documents` | 390×844 | 30 | 28 | 27 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/documents` | 1280×800 | 30 | 28 | 26 | 2 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/financial` | 390×844 | 7 | 7 | 1 | 0 | 6 | 0 | 2026-12-11T02:05Z |
-| patient | `/financial` | 1280×800 | 6 | 6 | 1 | 0 | 5 | 0 | 2026-12-11T02:05Z |
-| patient | `/home-care` | 390×844 | 14 | 12 | 11 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| patient | `/home-care/new` | 390×844 | 13 | 12 | 9 | 3 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/implant-passport` | 390×844 | 7 | 7 | 5 | 2 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/mes-rdv` | 390×844 | 17 | 17 | 15 | 2 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/mes-rdv` | 1280×800 | 15 | 15 | 14 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/messaging` | 390×844 | 15 | 15 | 15 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/notifications` | 390×844 | 18 | 16 | 16 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/oubliettes` | 390×844 | 11 | 8 | 8 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/pharmacy` | 390×844 | 7 | 7 | 7 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/pharmacy/orders` | 390×844 | 14 | 9 | 9 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/pharmacy/search` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/prescriptions` | 390×844 | 10 | 10 | 10 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/profile` | 390×844 | 15 | 15 | 12 | 2 | 0 | 1 | 2026-12-11T02:05Z |
-| patient | `/profile/consents` | 390×844 | 6 | 5 | 3 | 0 | 0 | 2 | 2026-12-11T02:05Z |
-| patient | `/profile/dependents` | 390×844 | 5 | 5 | 5 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/profile/notifications` | 390×844 | 11 | 11 | 8 | 0 | 0 | 3 | 2026-12-11T02:05Z |
-| patient | `/profile/referring-doctor` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/reviews` | 390×844 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| patient | `/treatment-plans` | 390×844 | 7 | 7 | 7 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| pharmacie | `/` | 390×844 | 11 | 11 | 11 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| pharmacie | `/` | 1280×800 | 24 | 18 | 17 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| pharmacie | `/devis` | 390×844 | 8 | 8 | 6 | 2 | 0 | 0 | 2026-12-11T02:05Z |
-| pharmacie | `/devis` | 1280×800 | 23 | 16 | 14 | 2 | 0 | 0 | 2026-12-11T02:05Z |
-| pharmacie | `/messages` | 1280×800 | 12 | 11 | 10 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| pharmacie | `/notification-preferences` | 1280×800 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| pharmacie | `/stock` | 390×844 | 8 | 8 | 8 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| pharmacie | `/stock` | 1280×800 | 31 | 23 | 21 | 2 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/act-categories` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/agenda` | 1280×800 | 26 | 25 | 24 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/cabinet-brief` | 1280×800 | 6 | 6 | 5 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| praticien | `/consent-templates` | 1280×800 | 9 | 3 | 3 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/devis` | 1280×800 | 25 | 21 | 18 | 1 | 2 | 0 | 2026-12-11T02:05Z |
-| praticien | `/lab-stats` | 1280×800 | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/mes-conges` | 1280×800 | 21 | 20 | 18 | 1 | 1 | 0 | 2026-12-11T02:05Z |
-| praticien | `/messages` | 1280×800 | 27 | 25 | 24 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/opportunites` | 1280×800 | 26 | 25 | 22 | 2 | 1 | 0 | 2026-12-11T02:05Z |
-| praticien | `/ordonnances` | 1280×800 | 20 | 19 | 18 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/patients` | 1280×800 | 31 | 19 | 18 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/questionnaire-templates` | 1280×800 | 3 | 3 | 2 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| praticien | `/stock` | 1280×800 | 21 | 20 | 19 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/stock-inventory` | 1280×800 | 30 | 29 | 28 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| praticien | `/tasks` | 1280×800 | 5 | 5 | 4 | 0 | 0 | 1 | 2026-12-11T02:05Z |
-| praticien | `/team-messages` | 1280×800 | 27 | 25 | 23 | 1 | 0 | 1 | 2026-12-11T02:05Z |
-| praticien | `/waiting-room` | 1280×800 | 21 | 20 | 18 | 1 | 0 | 1 | 2026-12-11T02:05Z |
-| secretariat | `/admin-membres` | 1280×800 | 21 | 20 | 19 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/admin-secretariats` | 1280×800 | 21 | 20 | 19 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/agenda` | 1280×800 | 77 | 59 | 57 | 1 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/appointment-motifs` | 1280×800 | 22 | 21 | 20 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/appointments` | 1280×800 | 29 | 28 | 25 | 2 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/audit-log` | 1280×800 | 26 | 25 | 20 | 0 | 1 | 4 | 2026-12-11T02:05Z |
-| secretariat | `/bookable-slots` | 1280×800 | 25 | 24 | 23 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/cabinet-brief` | 1280×800 | 6 | 6 | 5 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/cabinet-payouts` | 1280×800 | 26 | 25 | 22 | 1 | 1 | 1 | 2026-12-11T02:05Z |
-| secretariat | `/cabinet-stats` | 1280×800 | 22 | 21 | 20 | 1 | 0 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/conformite` | 1280×800 | 4 | 4 | 2 | 1 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/conges` | 1280×800 | 35 | 25 | 22 | 1 | 1 | 1 | 2026-12-11T02:05Z |
-| secretariat | `/correspondents` | 1280×800 | 45 | 25 | 23 | 1 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/devis` | 390×844 | 11 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/devis` | 1280×800 | 37 | 34 | 31 | 2 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/liste-attente` | 1280×800 | 22 | 21 | 19 | 1 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/maintenance` | 1280×800 | 25 | 24 | 23 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/messages` | 1280×800 | 33 | 31 | 28 | 2 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/notification-preferences` | 1280×800 | 9 | 9 | 8 | 0 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/patients` | 1280×800 | 36 | 29 | 27 | 1 | 1 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/reprise-donnees` | 1280×800 | 25 | 24 | 22 | 0 | 1 | 1 | 2026-12-11T02:05Z |
-| secretariat | `/salle-attente` | 390×844 | 5 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T02:05Z |
-| secretariat | `/tasks` | 1280×800 | 5 | 5 | 3 | 0 | 1 | 1 | 2026-12-11T02:05Z |
-| secretariat | `/team-messages` | 1280×800 | 29 | 28 | 25 | 1 | 1 | 1 | 2026-12-11T02:05Z |
-| **TOTAL R221** | **79 écrans · 5 apps · 2 viewports** | — | **1361** | **1203** | **1093** | **52 bruts → 0 confirmé** | **40 bruts → 0 confirmé** | **18 (toutes légitimes)** | 2026-12-11T02:05Z |
+| infirmiere | `/` | 390×844 | 10 | 9 | 9 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| infirmiere | `/notification-preferences` | 390×844 | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/` | 390×844 | 16 | 16 | 14 | 2 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/` | 1280×800 | 16 | 16 | 13 | 3 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/account-setup` | 390×844 | 5 | 5 | 4 | 0 | 0 | 1 | 2026-12-11T02:28Z |
+| patient | `/appointments` | 390×844 | 10 | 10 | 10 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/book` | 390×844 | 10 | 10 | 10 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/coverage-setup` | 390×844 | 8 | 8 | 8 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/documents` | 390×844 | 30 | 28 | 27 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/documents` | 1280×800 | 30 | 28 | 26 | 2 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/financial` | 390×844 | 7 | 7 | 1 | 0 | 6 | 0 | 2026-12-11T02:28Z |
+| patient | `/financial` | 1280×800 | 6 | 6 | 1 | 0 | 5 | 0 | 2026-12-11T02:28Z |
+| patient | `/home-care` | 390×844 | 14 | 12 | 11 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| patient | `/home-care/new` | 390×844 | 13 | 12 | 9 | 3 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/implant-passport` | 390×844 | 7 | 7 | 5 | 2 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/mes-rdv` | 390×844 | 17 | 17 | 15 | 2 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/mes-rdv` | 1280×800 | 15 | 15 | 14 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/messaging` | 390×844 | 15 | 15 | 15 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/notifications` | 390×844 | 18 | 16 | 16 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/oubliettes` | 390×844 | 11 | 8 | 8 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/pharmacy` | 390×844 | 7 | 7 | 7 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/pharmacy/orders` | 390×844 | 14 | 9 | 9 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/pharmacy/search` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/prescriptions` | 390×844 | 10 | 10 | 10 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/profile` | 390×844 | 15 | 15 | 12 | 2 | 0 | 1 | 2026-12-11T02:28Z |
+| patient | `/profile/consents` | 390×844 | 6 | 5 | 3 | 0 | 0 | 2 | 2026-12-11T02:28Z |
+| patient | `/profile/dependents` | 390×844 | 5 | 5 | 5 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/profile/notifications` | 390×844 | 11 | 11 | 8 | 0 | 0 | 3 | 2026-12-11T02:28Z |
+| patient | `/profile/referring-doctor` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/rdv/59b2c9b5-726f-4172-81e4-8bd6aa1a7cbf/modifier` | 390×844 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/rdv/59b2c9b5-726f-4172-81e4-8bd6aa1a7cbf/prepare` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/reviews` | 390×844 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| patient | `/treatment-plans` | 390×844 | 7 | 7 | 7 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| pharmacie | `/` | 390×844 | 11 | 11 | 11 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| pharmacie | `/` | 1280×800 | 24 | 18 | 17 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| pharmacie | `/devis` | 390×844 | 8 | 8 | 6 | 2 | 0 | 0 | 2026-12-11T02:28Z |
+| pharmacie | `/devis` | 1280×800 | 23 | 16 | 14 | 2 | 0 | 0 | 2026-12-11T02:28Z |
+| pharmacie | `/messages` | 1280×800 | 12 | 11 | 10 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| pharmacie | `/notification-preferences` | 1280×800 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| pharmacie | `/stock` | 390×844 | 8 | 8 | 8 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| pharmacie | `/stock` | 1280×800 | 31 | 23 | 21 | 2 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/act-categories` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/agenda` | 1280×800 | 26 | 25 | 24 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/cabinet-brief` | 1280×800 | 6 | 6 | 5 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| praticien | `/consent-templates` | 1280×800 | 9 | 3 | 3 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/devis` | 1280×800 | 25 | 21 | 18 | 1 | 2 | 0 | 2026-12-11T02:28Z |
+| praticien | `/lab-stats` | 1280×800 | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/mes-conges` | 1280×800 | 21 | 20 | 18 | 1 | 1 | 0 | 2026-12-11T02:28Z |
+| praticien | `/messages` | 1280×800 | 27 | 25 | 24 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/opportunites` | 1280×800 | 26 | 25 | 22 | 2 | 1 | 0 | 2026-12-11T02:28Z |
+| praticien | `/ordonnances` | 1280×800 | 20 | 19 | 18 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/patients` | 1280×800 | 31 | 19 | 18 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/questionnaire-templates` | 1280×800 | 3 | 3 | 2 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| praticien | `/stock` | 1280×800 | 21 | 20 | 19 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/stock-inventory` | 1280×800 | 30 | 29 | 28 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| praticien | `/tasks` | 1280×800 | 5 | 5 | 4 | 0 | 0 | 1 | 2026-12-11T02:28Z |
+| praticien | `/team-messages` | 1280×800 | 27 | 25 | 23 | 1 | 0 | 1 | 2026-12-11T02:28Z |
+| praticien | `/waiting-room` | 1280×800 | 21 | 20 | 18 | 1 | 0 | 1 | 2026-12-11T02:28Z |
+| secretariat | `/admin-membres` | 1280×800 | 21 | 20 | 19 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/admin-secretariats` | 1280×800 | 21 | 20 | 19 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/agenda` | 1280×800 | 77 | 59 | 57 | 1 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/appointment-motifs` | 1280×800 | 22 | 21 | 20 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/appointments` | 1280×800 | 29 | 28 | 25 | 2 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/audit-log` | 1280×800 | 26 | 25 | 20 | 0 | 1 | 4 | 2026-12-11T02:28Z |
+| secretariat | `/bookable-slots` | 1280×800 | 25 | 24 | 23 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/cabinet-brief` | 1280×800 | 6 | 6 | 5 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/cabinet-payouts` | 1280×800 | 26 | 25 | 22 | 1 | 1 | 1 | 2026-12-11T02:28Z |
+| secretariat | `/cabinet-stats` | 1280×800 | 22 | 21 | 20 | 1 | 0 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/conformite` | 1280×800 | 4 | 4 | 2 | 1 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/conges` | 1280×800 | 35 | 25 | 22 | 1 | 1 | 1 | 2026-12-11T02:28Z |
+| secretariat | `/correspondents` | 1280×800 | 45 | 25 | 23 | 1 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/devis` | 390×844 | 11 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/devis` | 1280×800 | 37 | 34 | 31 | 2 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/liste-attente` | 1280×800 | 22 | 21 | 19 | 1 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/maintenance` | 1280×800 | 25 | 24 | 23 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/messages` | 1280×800 | 33 | 31 | 28 | 2 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/notification-preferences` | 1280×800 | 9 | 9 | 8 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/patients` | 1280×800 | 36 | 29 | 27 | 1 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/patients/new` | 1280×800 | 7 | 7 | 6 | 0 | 1 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/reprise-donnees` | 1280×800 | 25 | 24 | 22 | 0 | 1 | 1 | 2026-12-11T02:28Z |
+| secretariat | `/salle-attente` | 390×844 | 5 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T02:28Z |
+| secretariat | `/tasks` | 1280×800 | 5 | 5 | 3 | 0 | 1 | 1 | 2026-12-11T02:28Z |
+| secretariat | `/team-messages` | 1280×800 | 29 | 28 | 25 | 1 | 1 | 1 | 2026-12-11T02:28Z |
+| **TOTAL R221** | **83 écrans · 5 apps · 3 viewports** | — | **1376** | **1218** | **1106** | **52 bruts → 0 confirmé** | **41 bruts → 0 confirmé** | **19 (toutes légitimes)** | 2026-12-11T02:28Z |
 
 ### Second viewport & largeurs intermédiaires
 
