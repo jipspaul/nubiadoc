@@ -70,7 +70,11 @@ class SecretariatShell extends StatelessWidget {
     // `BlocListener` ci-dessous rattrape le cas contraire en sondant dès que
     // l'état réel arrive — sans lui, la sonde un-shot reste figée sur ce
     // placeholder pour toute la durée de vie du shell (#7941, résidu de
-    // #7936/#7931).
+    // #7936/#7931). `AuditLogAccessCubit` suit désormais le même schéma
+    // (#9183) : son verdict confirmé est en plus mis en cache par
+    // [AuditLogAccessCubit], donc un rechargement complet de la page (F5,
+    // signet, URL directe — qui redémarre tout le moteur Flutter) ne resonde
+    // plus `GET /v1/cabinet/audit-log` pour rien.
     return BlocProvider<MembersAccessCubit>(
       create: (_) {
         final cubit = GetIt.instance<MembersAccessCubit>();
@@ -79,13 +83,21 @@ class SecretariatShell extends StatelessWidget {
         }
         return cubit;
       },
-      child: BlocListener<ProAuthCubit, AuthState>(
-        listenWhen: (_, state) => state is AuthAuthenticated,
-        listener: (context, state) => context
-            .read<MembersAccessCubit>()
-            .probe((state as AuthAuthenticated).session.userId),
-        child: BlocProvider<AuditLogAccessCubit>(
-          create: (_) => GetIt.instance<AuditLogAccessCubit>()..probe(),
+      child: BlocProvider<AuditLogAccessCubit>(
+        create: (_) {
+          final cubit = GetIt.instance<AuditLogAccessCubit>();
+          if (authState is AuthAuthenticated) {
+            cubit.probe(authState.session.userId);
+          }
+          return cubit;
+        },
+        child: BlocListener<ProAuthCubit, AuthState>(
+          listenWhen: (_, state) => state is AuthAuthenticated,
+          listener: (context, state) {
+            final userId = (state as AuthAuthenticated).session.userId;
+            context.read<MembersAccessCubit>().probe(userId);
+            context.read<AuditLogAccessCubit>().probe(userId);
+          },
           child: BlocProvider<RailBadgesCubit>(
             create: (_) => GetIt.instance<RailBadgesCubit>()..load(),
             child: Builder(

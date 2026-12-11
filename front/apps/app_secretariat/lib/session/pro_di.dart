@@ -266,7 +266,7 @@ void registerPro(GetIt gi) {
       ),
     )
     ..registerFactory<AuditLogAccessCubit>(
-      () => AuditLogAccessCubit(gi<GetAuditLogUseCase>()),
+      () => AuditLogAccessCubit(gi<GetAuditLogUseCase>(), gi<KvStore>()),
     )
     ..registerFactory<NotificationPrefsCubit>(
       () => NotificationPrefsCubit(
