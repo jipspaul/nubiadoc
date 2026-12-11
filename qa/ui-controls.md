@@ -1,4 +1,4 @@
-## Ronde R221 — 2026-12-11 (00:00–02:30 UTC) — **83 écrans · 5 apps · 3 viewports · 1376 contrôles inventoriés · 1218 activés · 0 mort/cassé CONFIRMÉ**
+## Ronde R221 — 2026-12-11 (00:00–03:00 UTC) — **83 écrans · 5 apps · 3 viewports · 1376 contrôles inventoriés · 1218 activés · 0 mort/cassé CONFIRMÉ**
 
 > **Sélection.** Aucun merge de code depuis le dernier commit de registre (`07ec9d88` = HEAD) : la ronde a
 > visé les routes **jamais ou le moins auditées**, dont une trentaine **absentes du `route-manifest.md`**
