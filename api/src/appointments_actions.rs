@@ -397,7 +397,8 @@ pub struct CancelResponse {
 }
 
 /// `POST /v1/appointments/:id/cancel` — patient annule son RDV, libère le créneau.
-/// Si le RDV est `checked_in`, permet de sortir de la file d'attente (→ `no_show`).
+/// Si le RDV est `checked_in`, permet de sortir de la file d'attente ; reste `cancelled`
+/// (le patient s'est présenté — #9160), jamais `no_show`.
 ///
 /// Token `kind:"patient"` requis. RLS ownership via `app.patient_account_id` (policy 0029) → 404.
 /// Vérifie status IN ('requested','confirmed','checked_in') → sinon `409 {"error":"invalid_status"}`.
@@ -510,12 +511,12 @@ pub async fn cancel_appointment(
         return Err(AppError::TooLate);
     }
 
-    // Un checked_in qui quitte la file est un no_show (il n'a pas été vu) ; sinon annulation classique.
-    let new_status = if status == "checked_in" {
-        "no_show"
-    } else {
-        "cancelled"
-    };
+    // Une annulation patient reste `cancelled` quel que soit le statut source, y
+    // compris `checked_in` — même règle que le chemin cabinet
+    // (cancel_cabinet_appointment_tx, #7932). Un patient `checked_in` s'est, par
+    // définition, présenté : « il ne s'est pas présenté » est un fait distinct,
+    // porté par l'endpoint dédié `no_show_appointment`, pas par `cancel` (#9160).
+    let new_status = "cancelled";
 
     // app.current_cabinet_id (tenant_isolation, UPDATE + audit) est déjà posé
     // plus haut, avant le SELECT FOR UPDATE — même GUC, même transaction.
@@ -568,22 +569,16 @@ pub async fn cancel_appointment(
     // serveur changeait, le créneau libéré ne remontait jamais côté
     // secrétariat/praticien — jumeau manquant de `appointment_requested`
     // (appointments_create.rs) et `patient_checked_in` (appointments_checkin.rs),
-    // les deux autres événements patient → cabinet du même parcours. Seule
-    // une vraie annulation est notifiée (pas un `checked_in` qui quitte la
-    // file en `no_show` : le RDV a eu lieu au sens créneau).
-    let push_targets = if new_status == "cancelled" {
-        notify::notify_cabinet_staff(
-            &mut tx,
-            cabinet_id,
-            &APPOINTMENT_CANCELLED_BY_PATIENT_NOTIFY_ROLES,
-            "appointment_cancelled_by_patient",
-            "Rendez-vous annulé par le patient",
-            serde_json::json!({ "appointment_id": id, "reason": reason }),
-        )
-        .await?
-    } else {
-        Vec::new()
-    };
+    // les deux autres événements patient → cabinet du même parcours.
+    let push_targets = notify::notify_cabinet_staff(
+        &mut tx,
+        cabinet_id,
+        &APPOINTMENT_CANCELLED_BY_PATIENT_NOTIFY_ROLES,
+        "appointment_cancelled_by_patient",
+        "Rendez-vous annulé par le patient",
+        serde_json::json!({ "appointment_id": id, "reason": reason }),
+    )
+    .await?;
 
     tx.commit().await.map_err(|_| AppError::Internal)?;
 

@@ -3,8 +3,8 @@
 //! Couvre les critères d'acceptation de l'issue :
 //! - transition `confirmed → cancelled` + créneau libéré + `audit_log`
 //!   (`cancel_appointment`) ;
-//! - `checked_in → no_show` (pas `cancelled` : le patient a été vu, cf.
-//!   `cancel_appointment` côté patient, appointments_actions.rs) ;
+//! - `checked_in → cancelled` (pas `no_show` : une annulation reste `cancelled`
+//!   quel que soit le statut source — #7932, #9160 côté patient) ;
 //! - rejet `409 invalid_status` depuis un statut déjà terminal (`cancelled`,
 //!   `done`) ;
 //! - secrétaire hors du secrétariat scopé (R10) → `404`, anti-énumération.
