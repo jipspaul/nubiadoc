@@ -3867,7 +3867,7 @@ pub async fn patch_cabinet_slot(
         .map_err(|_| AppError::Internal)?;
 
     let existing = sqlx::query(
-        "SELECT id, status, starts_at, ends_at FROM availability_slot \
+        "SELECT id, practitioner_id, status, starts_at, ends_at FROM availability_slot \
          WHERE id = $1 AND cabinet_id = $2 AND deleted_at IS NULL",
     )
     .bind(slot_id)
@@ -3877,6 +3877,9 @@ pub async fn patch_cabinet_slot(
     .map_err(|_| AppError::Internal)?
     .ok_or(AppError::NotFound)?;
 
+    let existing_practitioner_id: Uuid = existing
+        .try_get("practitioner_id")
+        .map_err(|_| AppError::Internal)?;
     let current_status: String = existing.try_get("status").map_err(|_| AppError::Internal)?;
     if current_status == "booked" {
         return Err(AppError::InvalidStatus);
@@ -3906,6 +3909,28 @@ pub async fn patch_cabinet_slot(
     // été tenu — la seule garde fiable est d'interdire le déplacement ici.
     if current_status == "held" && (new_starts_at.is_some() || new_ends_at.is_some()) {
         return Err(AppError::InvalidStatus);
+    }
+
+    // Même garde que create_cabinet_slot (#9158) : sans elle, déplacer un
+    // créneau existant sur une plage où le praticien a déjà un RDV actif
+    // produit exactement le créneau "fantôme" (is_available:true côté agenda
+    // mais 409 slot_taken à la réservation) que la garde de create_cabinet_slot
+    // (ligne 3509 ci-dessus) existe pour empêcher à la création.
+    let overlapping_appointment = sqlx::query(
+        "SELECT 1 FROM appointment \
+         WHERE practitioner_id = $1 \
+           AND status NOT IN ('cancelled', 'no_show') \
+           AND starts_at < $2 \
+           AND ends_at > $3",
+    )
+    .bind(existing_practitioner_id)
+    .bind(effective_ends_at)
+    .bind(effective_starts_at)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?;
+    if overlapping_appointment.is_some() {
+        return Err(AppError::SlotTaken);
     }
 
     let result = sqlx::query(
