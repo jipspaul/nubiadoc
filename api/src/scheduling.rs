@@ -1342,6 +1342,9 @@ pub async fn offer_waiting_list_slot(
 
 // ── Create appointment (secrétariat) ─────────────────────────────────────────
 
+/// Borne haute du motif de RDV, alignée sur `waiting_list.rs::MAX_MOTIF_LEN` (#7548).
+const MAX_MOTIF_LEN: usize = 2_000;
+
 /// Corps de la requête `POST /v1/cabinet/appointments`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1380,6 +1383,7 @@ pub async fn create_cabinet_appointment(
 ) -> Result<(StatusCode, Json<CreateCabinetAppointmentResponse>), AppError> {
     if let Some(notes) = body.notes.as_deref() {
         crate::text_validation::reject_nul_byte(notes)?;
+        crate::text_validation::validate_max_len(notes, MAX_MOTIF_LEN)?;
     }
 
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
