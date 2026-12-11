@@ -467,7 +467,7 @@ class _QuickAccessGrid extends StatelessWidget {
                   subtitle: activePrescriptionsCount == null
                       ? null
                       : '$activePrescriptionsCount '
-                          '${activePrescriptionsCount == 1 ? 'active' : 'actives'}',
+                          '${activePrescriptionsCount == 1 ? 'ordonnance' : 'ordonnances'}',
                   // #6232 : l'API sert déjà la liste (GET
                   // /v1/account/prescriptions) — `go()`, pas `push()` (cf.
                   // hero_appointment_card.dart).

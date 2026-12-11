@@ -571,7 +571,7 @@ void main() {
       await tester.pumpWidget(_wrap(bloc));
       await tester.pumpAndSettle();
 
-      expect(find.text('1 active'), findsOneWidget);
+      expect(find.text('1 ordonnance'), findsOneWidget);
       expect(find.text('12 fichiers'), findsOneWidget);
       expect(find.text('Pharmacie du Théâtre'), findsOneWidget);
       expect(find.text('2 comptes liés'), findsOneWidget);
