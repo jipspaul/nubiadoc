@@ -1,4 +1,4 @@
-## Ronde R223 — 2026-12-11 (12:00–15:00 UTC) — **33 écrans · 5 apps · 2 viewports · 673 contrôles inventoriés · 651 activés · 0 mort / 0 cassé CONFIRMÉ**
+## Ronde R223 — 2026-12-11 (12:00–15:00 UTC) — **36 écrans · 5 apps · 2 viewports · 767 contrôles inventoriés · 725 activés · 0 mort / 0 cassé CONFIRMÉ**
 
 > **Méthode.** Inventaire par **arbre Semantics** (`flt-semantics[role]`, `[role=button|textbox|checkbox|switch|tab|slider]`),
 > puis activation de **chaque** contrôle avec sonde avant/après : URL, empreinte de l'arbre Semantics, requêtes `/v1/*`,
@@ -59,6 +59,9 @@
 | praticien (1280×800) | `/mes-conges` | 21 | 20 | 19 | 0 *(1 faux : nav déjà actif)* | 0 | 2026-12-11T14:49Z |
 | praticien (1280×800) | `/cabinet-brief` | 6 | 6 | **6** | 0 | 0 | 2026-12-11T14:50Z |
 | praticien (1280×800) | `/opportunites` (volet « Voir tout ») | 32 | 1 | 1 | 0 | 0 — « Voir tout » mène bien à **Tâches** (état vide propre « Aucune tâche »), pas à un écran blanc | 2026-12-11T14:30Z |
+| secrétariat (1280×800) | `/cabinet-payouts` | 27 | 24 | 22 | 0 *(1 faux : nav déjà actif ; 1 faux : nœud de TEXTE statique « Connexion Stripe indisponible pour l'instant. » inventorié comme contrôle)* | 0 — 2 **DÉSACTIVÉS légitimes**, l'écran explique lui-même pourquoi (Stripe non connecté sur cet env) | 2026-12-11T14:40Z |
+| secrétariat (1280×800) | `/team-messages` | 32 | 28 | 27 | 0 *(1 faux : nav déjà actif)* | 0 | 2026-12-11T14:44Z |
+| secrétariat (1280×800) | `/conges` | 35 | 22 | 20 | 0 *(2 faux : nav déjà actif)* | 0 — **12 DÉSACTIVÉS, tous légitimes ET auto-explicatifs** : chacun porte le libellé « **Validation réservée aux administrateurs/managers.** », ce qui concorde exactement avec le RBAC prouvé côté API (secrétariat → **403** sur `POST /cabinet/members`, `ProAdminOrManagerClaims` sur `/cabinet/audit-log`). 6 demandes en attente côté serveur, donc l'écran a bien de la matière : c'est le rôle qui borne, pas un bug. | 2026-12-11T14:47Z |
 | secrétariat (1280×800) | `/liste-attente` | 22 | 21 | 20 | 0 *(1 faux : nav déjà actif)* | 0 | 2026-12-11T14:30Z |
 | secrétariat (1280×800) | `/correspondents` | 53 | 52 | 51 | 0 *(1 faux : nav déjà actif)* | 0 — « Modifier » / « Supprimer ce correspondant » ouvrent bien leur dialogue de confirmation (aucune suppression effectuée) | 2026-12-11T14:35Z |
 | secrétariat (1280×800) | `/tasks` | 5 | 5 | **5** | 0 | 0 | 2026-12-11T14:36Z |
