@@ -1,4 +1,4 @@
-## Ronde R221 — 2026-12-11 (00:00–01:45 UTC) — 2 findings (#9153 P1, #9154 P2) + 1 re-vérification commentée (#8479), 0 doublon filé, 5/5 apps + tunnel SSR parcourus, 12/12 lignes cross-app couvertes
+## Ronde R221 — 2026-12-11 (00:00–02:15 UTC) — 2 findings (#9153 P1, #9154 P2) + 1 re-vérification commentée (#8479), 0 doublon filé, 5/5 apps + tunnel SSR parcourus, 12/12 lignes cross-app couvertes
 
 > **Ciblage.** Dernier commit de registre `07ec9d88` = **HEAD** : aucun merge de code depuis R220
 > (#9150/#9152 y étaient déjà re-vérifiés). Étape 1bis sans cible neuve → rotation intégrale sur
