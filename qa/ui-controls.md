@@ -1,4 +1,4 @@
-## Ronde R222 — 2026-12-11 (06:00–08:20 UTC) — **71 écrans · 5 apps · 4 viewports · 1 345 contrôles inventoriés · 1 101 activés · 0 mort/cassé CONFIRMÉ**
+## Ronde R222 — 2026-12-11 (06:00–08:20 UTC) — **76 écrans · 5 apps · 4 viewports · 1 389 contrôles inventoriés · 1 145 activés · 0 mort/cassé CONFIRMÉ**
 
 > **Sélection.** Aucun merge de code depuis le dernier commit de registre (`git diff ca804161..HEAD -- front/ api/ db/`
 > est **vide**) : la ronde a visé les routes **les moins récemment auditées** — côté praticien `stock-inventory`
@@ -6,7 +6,7 @@
 > `bookable-slots` (12-05), `admin-membres` / `cabinet-payouts` (12-07) — puis les **sous-écrans du dossier
 > patient** (schéma dentaire, bilan parodontal, courrier) et les deux apps mobiles.
 >
-> **Honnêteté sur les verdicts.** Le détecteur a levé **44 MORT, 23 CASSÉ et 8 DÉSACTIVÉ bruts**.
+> **Honnêteté sur les verdicts.** Le détecteur a levé **44 MORT, 32 CASSÉ et 8 DÉSACTIVÉ bruts**.
 > Un représentant de **chaque famille** a été re-joué **3 fois depuis un chargement neuf**, avec sonde d'état par
 > contrôle (`aria-checked`, valeur de champ) en plus du diff de rendu : **aucun n'a survécu**. Les familles
 > d'artefacts, confirmées et à exclure dès la prochaine ronde :
@@ -120,6 +120,11 @@
 | secretariat | `/tasks` | 1280×800 | 6 | 6 | 4 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
 | secretariat | `/conges` | 1280×800 | 35 | 23 | 21 | 1 (artefact) | 1 (artefact) | 2026-12-11 |
 | secretariat | `/devis` | 1280×800 | 37 | 23 | 20 | 2 (artefact) | 1 (artefact) | 2026-12-11 |
+| praticien | `/` | 390×844 | 7 | 7 | 7 | 0 | 0 | 2026-12-11 |
+| praticien | `/agenda` | 390×844 | 9 | 9 | 9 | 0 | 0 | 2026-12-11 |
+| praticien | `/patients` | 390×844 | 15 | 15 | 6 | 0 (artefact) | 9 (artefact) | 2026-12-11 |
+| infirmiere | `/ordonnances` | 1280×800 | 3 | 3 | 3 | 0 | 0 | 2026-12-11 |
+| infirmiere | `/` | 1280×800 | 10 | 9 | 9 | 0 | 0 | 2026-12-11 |
 
 ### Parcours métier complets joués en UI (un par app parcourue)
 
