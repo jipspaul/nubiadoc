@@ -1,4 +1,4 @@
-## Ronde R222 — 2026-12-11 (06:00–08:30 UTC) — **82 écrans · 5 apps · 4 viewports · 1 452 contrôles inventoriés · 1 202 activés · 0 mort/cassé CONFIRMÉ**
+## Ronde R222 — 2026-12-11 (06:00–08:30 UTC) — **83 écrans · 5 apps · 4 viewports · 1 479 contrôles inventoriés · 1 222 activés · 0 mort/cassé CONFIRMÉ**
 
 > **Sélection.** Aucun merge de code depuis le dernier commit de registre (`git diff ca804161..HEAD -- front/ api/ db/`
 > est **vide**) : la ronde a visé les routes **les moins récemment auditées** — côté praticien `stock-inventory`
@@ -6,7 +6,7 @@
 > `bookable-slots` (12-05), `admin-membres` / `cabinet-payouts` (12-07) — puis les **sous-écrans du dossier
 > patient** (schéma dentaire, bilan parodontal, courrier) et les deux apps mobiles.
 >
-> **Honnêteté sur les verdicts.** Le détecteur a levé **44 MORT, 34 CASSÉ et 13 DÉSACTIVÉ bruts**.
+> **Honnêteté sur les verdicts.** Le détecteur a levé **45 MORT, 34 CASSÉ et 13 DÉSACTIVÉ bruts**.
 > Un représentant de **chaque famille** a été re-joué **3 fois depuis un chargement neuf**, avec sonde d'état par
 > contrôle (`aria-checked`, valeur de champ) en plus du diff de rendu : **aucun n'a survécu**. Les familles
 > d'artefacts, confirmées et à exclure dès la prochaine ronde :
@@ -131,6 +131,7 @@
 | secretariat | `/coverage-setup` | 1280×800 | 8 | 8 | 8 | 0 | 0 | 2026-12-11 |
 | secretariat | `/cabinet-brief` | 1280×800 | 6 | 6 | 5 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
 | secretariat | `/audit-log` | 1280×800 | 26 | 20 | 18 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| praticien | `/` | 1440×800 | 27 | 19 | 18 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
 
 ### Parcours métier complets joués en UI (un par app parcourue)
 
