@@ -75,6 +75,8 @@ class TreatmentPlansPage extends StatelessWidget {
             listPlans: GetIt.instance<ListTreatmentPlansUseCase>(),
             createPlan: GetIt.instance<CreateTreatmentPlanUseCase>(),
             createPhase: GetIt.instance<CreateTreatmentPhaseUseCase>(),
+            updatePhaseStatus:
+                GetIt.instance<UpdateTreatmentPhaseStatusUseCase>(),
           ),
         ),
         BlocProvider(
@@ -138,8 +140,7 @@ class _TreatmentPlansBody extends StatelessWidget {
                           ),
                   TreatmentPlansLoaded(:final plans, :final busy) =>
                     _PlansSplitView(
-                      patientId:
-                          context.read<TreatmentPlansCubit>().patientId,
+                      patientId: context.read<TreatmentPlansCubit>().patientId,
                       plans: plans,
                       busy: busy,
                       initialPlanId: initialPlanId,
@@ -205,9 +206,10 @@ class _PlansSplitViewState extends State<_PlansSplitView> {
     // #8506 — un `initialPlanId` qui ne correspond à aucun plan chargé (lien
     // obsolète, plan supprimé entre-temps) retombe sur le premier plan
     // plutôt que de laisser la sélection vide.
-    _selectedPlanId = widget.plans.any((plan) => plan.id == widget.initialPlanId)
-        ? widget.initialPlanId
-        : (widget.plans.isEmpty ? null : widget.plans.first.id);
+    _selectedPlanId =
+        widget.plans.any((plan) => plan.id == widget.initialPlanId)
+            ? widget.initialPlanId
+            : (widget.plans.isEmpty ? null : widget.plans.first.id);
   }
 
   @override
@@ -496,8 +498,7 @@ class _PlanListItem extends StatelessWidget {
                 if (phases.isNotEmpty) ...[
                   const SizedBox(height: 9),
                   SizedBox(
-                    key:
-                        Key('treatment_plan_list_progress_bar_${plan.id}'),
+                    key: Key('treatment_plan_list_progress_bar_${plan.id}'),
                     height: 5,
                     child: Row(
                       children: [
@@ -757,6 +758,9 @@ class _PlanCardState extends State<_PlanCard> {
                             ),
                         ],
                         onAddAct: () => _openAddAct(context, phase),
+                        onStartPhase: () => context
+                            .read<TreatmentPlansCubit>()
+                            .startPhase(plan.id, phase.id),
                         onOpenQuote: () => context.push(AppRouter.devis),
                         // #6914 — même doctrine que le CTA de
                         // `CoverageColumn` : crée un devis brouillon
@@ -914,6 +918,7 @@ class _PhaseCard extends StatelessWidget {
     required this.amountCents,
     required this.acts,
     required this.onAddAct,
+    required this.onStartPhase,
     required this.onOpenQuote,
     required this.onGenerateQuote,
   });
@@ -923,6 +928,7 @@ class _PhaseCard extends StatelessWidget {
   final int amountCents;
   final List<PhaseActRow> acts;
   final VoidCallback onAddAct;
+  final VoidCallback onStartPhase;
   final VoidCallback onOpenQuote;
   final VoidCallback onGenerateQuote;
 
@@ -957,6 +963,24 @@ class _PhaseCard extends StatelessWidget {
               ),
             ],
           ),
+          // Phase pas encore active (#9153) : avant `in_progress`, aucun
+          // contrôle de l'écran ne permettait de la faire progresser — un
+          // plan créé depuis l'UI restait bloqué `requested` à vie, sans
+          // jamais révéler `_AddActAffordance` ci-dessous. `in_progress`
+          // directement (saut `confirmed` autorisé, `PHASE_STATUS_ORDER`
+          // côté API n'exige qu'une progression stricte, pas séquentielle).
+          if (phase.status == 'requested' || phase.status == 'confirmed')
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: NubiaButton(
+                key: Key('treatment_phase_start_${phase.id}'),
+                variant: NubiaButtonVariant.secondary,
+                size: NubiaButtonSize.sm,
+                icon: Icons.play_arrow,
+                label: 'Démarrer la phase',
+                onPressed: busy ? null : onStartPhase,
+              ),
+            ),
           // Liste des actes de la phase (#5015, maquette design-v2 point 2,
           // `.act`) : une ligne par acte sous l'en-tête de la carte. Rien
           // n'est rendu si `acts` est vide.

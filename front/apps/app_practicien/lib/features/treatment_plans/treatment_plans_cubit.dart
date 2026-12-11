@@ -73,9 +73,11 @@ class TreatmentPlansCubit extends Cubit<TreatmentPlansState> {
     required ListTreatmentPlansUseCase listPlans,
     required CreateTreatmentPlanUseCase createPlan,
     required CreateTreatmentPhaseUseCase createPhase,
+    required UpdateTreatmentPhaseStatusUseCase updatePhaseStatus,
   })  : _list = listPlans,
         _create = createPlan,
         _createPhase = createPhase,
+        _updatePhaseStatus = updatePhaseStatus,
         super(const TreatmentPlansLoading()) {
     load();
   }
@@ -84,6 +86,7 @@ class TreatmentPlansCubit extends Cubit<TreatmentPlansState> {
   final ListTreatmentPlansUseCase _list;
   final CreateTreatmentPlanUseCase _create;
   final CreateTreatmentPhaseUseCase _createPhase;
+  final UpdateTreatmentPhaseStatusUseCase _updatePhaseStatus;
 
   Future<void> load({bool showSpinner = true}) async {
     if (showSpinner) emit(const TreatmentPlansLoading());
@@ -125,6 +128,22 @@ class TreatmentPlansCubit extends Cubit<TreatmentPlansState> {
         await load(showSpinner: false);
         return true;
       },
+    );
+  }
+
+  /// Démarre une phase (`requested`/`confirmed` → `in_progress`, #9153) —
+  /// seule transition déclenchable depuis l'UI praticien, nécessaire pour
+  /// révéler l'affordance « Ajouter un acte à cette phase » (réservée à la
+  /// phase active).
+  Future<void> startPhase(String planId, String phaseId) async {
+    final current = state;
+    if (current is! TreatmentPlansLoaded) return;
+    emit(current.copyWith(busy: true, clearActionError: true));
+    final result = await _updatePhaseStatus(planId, phaseId, 'in_progress');
+    await result.fold(
+      (failure) async =>
+          emit(current.copyWith(busy: false, actionError: failure.message)),
+      (_) => load(showSpinner: false),
     );
   }
 }
