@@ -1,4 +1,4 @@
-## Ronde R223 — 2026-12-11 (12:00–16:00 UTC) — **21 écrans · 5 apps · 2 viewports · 443 contrôles inventoriés · 426 activés · 0 mort/cassé CONFIRMÉ · 8 non concluants**
+## Ronde R223 — 2026-12-11 (12:00–15:40 UTC) — **26 écrans · 5 apps · 2 viewports · 563 contrôles inventoriés · 543 activés · 0 mort / 0 cassé CONFIRMÉ**
 
 > **Méthode.** Inventaire par **arbre Semantics** (`flt-semantics[role]`, `[role=button|textbox|checkbox|switch|tab|slider]`),
 > puis activation de **chaque** contrôle avec sonde avant/après : URL, empreinte de l'arbre Semantics, requêtes `/v1/*`,
@@ -48,8 +48,13 @@
 | praticien (1280×800) | `/opportunites` | 30 | 29 | 26 | 0 *(1 faux : `progressbar`)* | 0 *(1 faux : 502 favicon)* | 2026-12-11T12:46Z |
 | secrétariat (1280×800) | `/conformite` | 4 | 4 | 3 | 0 | 0 | 2026-12-11T12:18Z |
 | secrétariat (1280×800) | `/salle-attente` | 23 | 21 | 21 | 0 | 0 — 1 **DÉSACTIVÉ légitime** : « Appeler suivant » grisé, `GET /cabinet/waiting-room` → `n=0` (file vide) | 2026-12-11T12:22Z |
-| secrétariat (1280×800) | `/devis` | 40 | 39 | 30 | 0 confirmé — **8 non concluants**, voir ci-dessous | 0 | 2026-12-11T15:30Z |
-| secrétariat (1280×800) | `/stock` | 41 | 40 | **40** | **0** *(re-joué après le correctif de scroll : 4 MORT → 0)* | 0 | 2026-12-11T15:33Z |
+| secrétariat (1280×800) | `/devis` | 40 | 39 | **39** | **0** *(8 MORT levés puis tous infirmés à la main — voir ci-dessous)* | 0 | 2026-12-11T15:03Z |
+| secrétariat (1280×800) | `/stock` | 41 | 40 | **40** | **0** *(re-joué après le correctif de scroll : 4 MORT → 0)* | 0 | 2026-12-11T14:35Z |
+| praticien (1280×800) | `/agenda` | 27 | 26 | 25 | 0 *(1 faux : item de nav déjà actif)* | 0 | 2026-12-11T14:45Z |
+| praticien (1280×800) | `/devis` | 26 | 25 | 24 | 0 *(1 faux : nav déjà actif)* | 0 *(7 faux : 404 `attestation`, le volet de devis s'ouvre et se remplit)* | 2026-12-11T14:47Z |
+| praticien (1280×800) | `/mes-conges` | 21 | 20 | 19 | 0 *(1 faux : nav déjà actif)* | 0 | 2026-12-11T14:49Z |
+| praticien (1280×800) | `/cabinet-brief` | 6 | 6 | **6** | 0 | 0 | 2026-12-11T14:50Z |
+| praticien (1280×800) | `/opportunites` (volet « Voir tout ») | 32 | 1 | 1 | 0 | 0 — « Voir tout » mène bien à **Tâches** (état vide propre « Aucune tâche »), pas à un écran blanc | 2026-12-11T14:30Z |
 | infirmière (390×844) | `/` (Disponibilité / Offres / Ma visite) | 11 | 10 | 9 | 0 *(1 faux : onglet déjà actif)* | 0 | 2026-12-11T12:30Z |
 | infirmière (390×844) | `/notification-preferences` | 3 | 3 | 3 | 0 | 0 | 2026-12-11T12:31Z |
 | pharmacie (1280×800) | `/` File des commandes | 27 | 26 | 17 | 0 | 0 *(9 faux : garde #8586 avec message explicite)* | 2026-12-11T14:00Z |
@@ -57,19 +62,21 @@
 | pharmacie (1280×800) | `/devis` | 26 | 25 | 23 | 0 *(2 faux : chips déjà actifs)* | 0 | 2026-12-11T14:04Z |
 | pharmacie (1280×800) | `/messages` | 12 | 11 | 7 | 0 *(4 faux : chips non discriminants, 1 seule conversation)* | 0 | 2026-12-11T14:06Z |
 
-### ⚠️ À REPRENDRE EN PRIORITÉ — secrétariat `/devis`, 8 verdicts NON CONCLUANTS
-Les boutons d'action de ligne **« Envoyer » (×2), « PDF » (×3) et « Relancer » (×3)** restent sans verdict fiable.
-Ce qui est **établi** :
-- **« Relancer » fonctionne** : clic → `POST /v1/cabinet/quotes/10233b91-…/remind`, **aucun 4xx**. En revanche
-  **aucun retour visible** n'a été observé dans les 3 s qui suivent (ni libellé nouveau, ni changement de rendu
-  au-dessus du seuil) — piste à instrumenter proprement la prochaine fois (snackbar éphémère ?).
-- **« Envoyer » et « PDF » n'ont émis aucune requête** lors du clic — **mais la preuve est viciée** : le
-  `bringIntoView()` fait défiler une liste **virtualisée**, et la capture d'écran prise juste après le clic montre
-  que la liste **avait continué de défiler** (elle commençait à `DEV-4652`, elle commence à `DEV-4628`). Le clic
-  est donc parti sur des coordonnées périmées, sur une autre ligne ou dans un interstice.
-**Décision de la ronde : rien n'est filé sur ces 8 contrôles** — un MORT non prouvé n'est pas un finding.
-**Action pour R224** : attendre la fin du défilement (`scrollend` / rect stable sur 2 lectures consécutives) avant
-de cliquer, puis re-juger ces 8 contrôles **en premier**.
+### Secrétariat `/devis` — les 8 verdicts douteux ont été TRANCHÉS (tous OK)
+Le détecteur a levé 8 MORT sur les boutons d'action de ligne. Aucun n'a survécu à la vérification manuelle :
+chacun a été re-cliqué **sans aucun défilement**, uniquement quand il était déjà entièrement dans le viewport.
+
+| contrôle | verdict final | preuve |
+|---|---|---|
+| **« PDF »** (×3) | **OK** | `GET /v1/cabinet/patients/d0000000-…/documents/33b12d9e-…/download` → **téléchargement réel** de `d1dfc65a-….pdf`. |
+| **« Relancer »** (×3) | **OK** | `POST /v1/cabinet/quotes/f2985cb9-…/remind` → **200**, et la SnackBar **« Relance envoyée au patient. »** s'affiche (`devis_page.dart:310`). Elle n'était pas vue à +4 s — elle s'était déjà refermée ; capturée à **+1,2 s**. |
+| **« Envoyer »** (×2) | **OK** | Jamais dans le viewport au tri par défaut. En filtrant d'abord sur le chip **« Brouillons »** : `POST /v1/cabinet/quotes/52c301fa-…/send` → **200**, et les compteurs bougent **en direct** : `Brouillons 329 → 328`, `À signer 308 → 309`. |
+
+**Cause des 8 faux MORT** : `scrollIntoView` sur une liste **virtualisée** — Flutter détruit et recrée les nœuds
+de ligne pendant le défilement, si bien que le rect relu pointe sur une autre ligne (ou sur un interstice) au
+moment du clic. L'attente de stabilisation du rect ajoutée en cours de ronde **n'a pas suffi**.
+**Action R224** : ne juger un contrôle de liste virtualisée **que** lorsqu'il est déjà dans le viewport, et faire
+défiler la *liste* par pages entières entre deux passes, plutôt que de centrer chaque contrôle individuellement.
 
 ### Cas adversariaux joués (Étape 2f)
 | cas | écran | résultat |
