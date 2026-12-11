@@ -1,3 +1,126 @@
+## Ronde R222 — 2026-12-11 (06:00–08:00 UTC) — **61 écrans · 5 apps · 4 viewports · 1 081 contrôles inventoriés · 898 activés · 0 mort/cassé CONFIRMÉ**
+
+> **Sélection.** Aucun merge de code depuis le dernier commit de registre (`git diff ca804161..HEAD -- front/ api/ db/`
+> est **vide**) : la ronde a visé les routes **les moins récemment auditées** — côté praticien `stock-inventory`
+> (dernière trace 2026-10-07) et `opportunites` (2026-10-28), côté secrétariat `cabinet-stats` (12-04),
+> `bookable-slots` (12-05), `admin-membres` / `cabinet-payouts` (12-07) — puis les **sous-écrans du dossier
+> patient** (schéma dentaire, bilan parodontal, courrier) et les deux apps mobiles.
+>
+> **Honnêteté sur les verdicts.** Le détecteur a levé **32 MORT, 16 CASSÉ et 7 DÉSACTIVÉ bruts**.
+> Un représentant de **chaque famille** a été re-joué **3 fois depuis un chargement neuf**, avec sonde d'état par
+> contrôle (`aria-checked`, valeur de champ) en plus du diff de rendu : **aucun n'a survécu**. Les familles
+> d'artefacts, confirmées et à exclure dès la prochaine ronde :
+>
+> 1. **Puce / segment DÉJÀ sélectionné** — recliquer l'onglet actif ne fait rien, c'est correct.
+>    Prouvé en différentiel : `praticien /patients/:id/dental-chart` → « **Adulte** » (actif) **MORT 3/3**
+>    alors que « **Enfant** » **OK 3/3** (`sig:21`) ; `pharmacie /stock` → « **À répondre** »
+>    (`aria-checked=true` avant **et** après) **MORT 3/3** alors que « **Honorées** » **OK 3/3**
+>    (`aria-checked false→true`, `sig:60`).
+> 2. **Entrée de rail de la page COURANTE** — `praticien /stock-inventory → « Inventaire »` **MORT 3/3**
+>    alors que « **Stock** », depuis le même écran, **OK 3/3** avec **6 requêtes**. Idem
+>    `/lab-work-orders → « Labo »`, `/mes-conges → « Congés »`, `secretariat /correspondents → « Correspondants »`,
+>    `/cabinet-payouts → « Encaissements »`, `pharmacie /devis → « Devis »`, `/stock → « Stock »`,
+>    `/messages → « Messages »`.
+> 3. **`403` de sonde de capacité compté comme CASSÉ** — l'entrée « Statistiques » du rail secrétariat est
+>    jugée CASSÉ parce que `/cabinet-stats` déclenche `GET /v1/cabinet/stats/activity` → **403**. L'écran gère
+>    pourtant le refus **proprement** : les 4 KPI s'affichent et le bloc praticien montre « **Réservé aux
+>    praticiens — Votre rôle ne permet pas d'afficher l'activité par praticien.** ». Même famille : la sonde
+>    `GET /v1/cabinet/audit-log` → 403 tirée à **chaque** navigation du secrétariat, qui sert à masquer
+>    l'entrée « Journal d'audit » du rail (`pro_config.dart:49-50,309`) — comportement voulu.
+> 4. **Rect Semantics périmé en bord bas de viewport** — sur `patient /implant-passport`, la 4ᵉ carte est
+>    annoncée `rect=16,662,358,118` mais `document.elementFromPoint` y rend `FLUTTER-VIEW` : le clic ne touche
+>    rien → faux MORT. **Après défilement, la même carte navigue** (`clic « Voir la fiche complète » →
+>    /implant-passport/3f202833-…`). Les cartes du haut, elles, sont `button` sur toute leur hauteur et
+>    naviguent au centre.
+> 5. **Conteneur de défilement au libellé concaténé** (**famille NOUVELLE, à retenir**) — un
+>    `flt-semantics[role=group]` porte l'`aria-label` de **tous** ses enfants (ex.
+>    « Soins demandésAdresse de la visite**Obtenir un devis**Confirmer la demande », `rect=0,56,390,788`).
+>    Une recherche par libellé le matche avant le vrai bouton et le clic tombe sur un champ de saisie →
+>    faux « bouton mort ». **Correctif de harnais appliqué** : retenir le contrôle **de plus petite surface**
+>    et exclure `role=group`/`tablist`.
+> 6. **Bouton désactivé tant que le formulaire est invalide** — `secretariat /patients/new` →
+>    « Créer le dossier » `aria-disabled=true` à vide (donc « submit à vide sans requête » **n'est pas**
+>    un submit silencieux), `aria-disabled=false` une fois les 4 champs remplis.
+>
+> **Limite d'outillage** (sans incidence produit) : `page.screenshot` attend `document.fonts.ready` ; avec
+> plusieurs instances chromium concurrentes cette attente ne converge pas et fait échouer un écran entier.
+> `lib.js` retente désormais sans attente de polices. Seule exécutée, l'app patient en 1280 screenshote en < 1 s
+> (`document.fonts.status = "loaded"`, 0 requête en vol).
+
+| app | écran/route | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|
+| praticien | `/stock-inventory` | 1280×800 | 30 | 23 | 22 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| praticien | `/opportunites` | 1280×800 | 26 | 25 | 23 | 2 (artefact) | 0 (artefact) | 2026-12-11 |
+| praticien | `/lab-stats` | 1280×800 | 4 | 4 | 4 | 0 | 0 | 2026-12-11 |
+| praticien | `/act-categories` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 2026-12-11 |
+| praticien | `/cabinet-brief` | 1280×800 | 6 | 6 | 6 | 0 | 0 | 2026-12-11 |
+| praticien | `/questionnaire-templates` | 1280×800 | 3 | 3 | 3 | 0 | 0 | 2026-12-11 |
+| praticien | `/consent-templates` | 1280×800 | 9 | 3 | 3 | 0 | 0 | 2026-12-11 |
+| secretariat | `/cabinet-stats` | 1280×800 | 22 | 21 | 20 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| secretariat | `/bookable-slots` | 1280×800 | 25 | 24 | 23 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/cabinet-payouts` | 1280×800 | 26 | 25 | 22 | 1 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/admin-membres` | 1280×800 | 21 | 20 | 19 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/admin-secretariats` | 1280×800 | 21 | 21 | 20 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/maintenance` | 1280×800 | 25 | 25 | 24 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/reprise-donnees` | 1280×800 | 25 | 24 | 22 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/appointment-motifs` | 1280×800 | 22 | 21 | 20 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/correspondents` | 1280×800 | 45 | 25 | 22 | 1 (artefact) | 2 (artefact) | 2026-12-11 |
+| secretariat | `/conformite` | 1280×800 | 4 | 4 | 2 | 1 (artefact) | 1 (artefact) | 2026-12-11 |
+| patient | `/oubliettes` | 390×844 | 11 | 8 | 8 | 0 | 0 | 2026-12-11 |
+| patient | `/reviews` | 390×844 | 1 | 1 | 1 | 0 | 0 | 2026-12-11 |
+| patient | `/profile/referring-doctor` | 390×844 | 2 | 2 | 2 | 0 | 0 | 2026-12-11 |
+| patient | `/prescriptions` | 390×844 | 10 | 10 | 10 | 0 | 0 | 2026-12-11 |
+| patient | `/treatment-plans` | 390×844 | 7 | 7 | 7 | 0 | 0 | 2026-12-11 |
+| patient | `/implant-passport` | 390×844 | 7 | 7 | 5 | 2 (artefact) | 0 (artefact) | 2026-12-11 |
+| patient | `/profile/consents` | 390×844 | 6 | 5 | 3 | 0 | 0 | 2026-12-11 |
+| pharmacie | `/` | 1280×800 | 24 | 18 | 17 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| pharmacie | `/devis` | 1280×800 | 23 | 16 | 14 | 2 (artefact) | 0 (artefact) | 2026-12-11 |
+| pharmacie | `/stock` | 1280×800 | 31 | 23 | 21 | 2 (artefact) | 0 (artefact) | 2026-12-11 |
+| pharmacie | `/messages` | 1280×800 | 12 | 11 | 10 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| infirmiere | `/notification-preferences` | 390×844 | 9 | 9 | 9 | 0 | 0 | 2026-12-11 |
+| infirmiere | `/` | 390×844 | 10 | 9 | 9 | 0 | 0 | 2026-12-11 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/dental-chart` | 1280×800 | 55 | 39 | 38 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/periodontal-chart` | 1280×800 | 28 | 27 | 27 | 0 | 0 | 2026-12-11 |
+| praticien | `/patients/d0000000-0000-0000-0000-0000000000d1/courrier` | 1280×800 | 49 | 39 | 39 | 0 | 0 | 2026-12-11 |
+| praticien | `/lab-work-orders` | 1280×800 | 25 | 24 | 23 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| praticien | `/tasks` | 1280×800 | 6 | 6 | 5 | 0 | 0 | 2026-12-11 |
+| praticien | `/mes-conges` | 1280×800 | 21 | 20 | 19 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| secretariat | `/` | 390×844 | 11 | 2 | 2 | 0 | 0 | 2026-12-11 |
+| secretariat | `/agenda` | 390×844 | 52 | 2 | 2 | 0 | 0 | 2026-12-11 |
+| secretariat | `/patients` | 390×844 | 17 | 2 | 2 | 0 | 0 | 2026-12-11 |
+| secretariat | `/devis` | 390×844 | 11 | 2 | 2 | 0 | 0 | 2026-12-11 |
+| pharmacie | `/salle-attente` | 390×844 | 4 | 2 | 2 | 0 | 0 | 2026-12-11 |
+| pharmacie | `/` | 390×844 | 11 | 11 | 11 | 0 | 0 | 2026-12-11 |
+| pharmacie | `/stock` | 390×844 | 8 | 8 | 8 | 0 | 0 | 2026-12-11 |
+| pharmacie | `/devis` | 390×844 | 8 | 8 | 7 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| patient | `/` | 1280×800 | 16 | 16 | 11 | 5 (artefact) | 0 (artefact) | 2026-12-11 |
+| patient | `/mes-rdv` | 1280×800 | 15 | 15 | 14 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| praticien | `/agenda` | 1280×800 | 26 | 25 | 24 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| praticien | `/waiting-room` | 1280×800 | 21 | 20 | 18 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| praticien | `/patients` | 1280×800 | 31 | 19 | 19 | 0 | 0 | 2026-12-11 |
+| praticien | `/messages` | 1280×800 | 27 | 25 | 24 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| praticien | `/team-messages` | 1280×800 | 27 | 25 | 23 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| praticien | `/devis` | 1280×800 | 25 | 22 | 19 | 1 (artefact) | 2 (artefact) | 2026-12-11 |
+| secretariat | `/stock` | 1280×800 | 21 | 20 | 19 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| secretariat | `/salle-attente` | 1280×800 | 23 | 22 | 21 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/liste-attente` | 1280×800 | 22 | 21 | 18 | 1 (artefact) | 2 (artefact) | 2026-12-11 |
+| patient | `/appointments` | 390×844 | 10 | 10 | 10 | 0 | 0 | 2026-12-11 |
+| patient | `/pharmacy` | 390×844 | 7 | 7 | 7 | 0 | 0 | 2026-12-11 |
+| patient | `/pharmacy/orders` | 390×844 | 14 | 7 | 7 | 0 | 0 | 2026-12-11 |
+| patient | `/pharmacy/quotes` | 390×844 | 3 | 3 | 3 | 0 | 0 | 2026-12-11 |
+| patient | `/pharmacy/send` | 390×844 | 14 | 14 | 13 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| patient | `/profile/dependents` | 390×844 | 5 | 5 | 5 | 0 | 0 | 2026-12-11 |
+
+### Parcours métier complets joués en UI (un par app parcourue)
+
+| app | parcours | résultat |
+|---|---|---|
+| patient | `/home-care/new` : 2 actes cochés → adresse complète → « Obtenir un devis » (`POST /visit-requests/estimate`, **60,00 €**) → « Confirmer la demande » (`POST /visit-requests` → `/home-care/<id>`, « Demande envoyée ») | **OK** |
+| infirmiere | onglet Offres → l'offre du patient apparaît avec ses vraies données → **Accepter** → **Je pars** → **Je suis arrivé·e** → **Visite terminée** (4 POST `nurse/visits/:id/{accept,en-route,arrived,done}`) | **OK** |
+| praticien | séance au fauteuil ouverte sur une consultation `in_progress` : 65 contrôles, schéma dentaire, actes, note de séance, « Terminer la séance » ; + `/consultation` : les 3 filtres de statut exécutés (`?status=in_progress|completed|cancelled`), **0 ligne hors filtre** | **OK** |
+| secretariat | `/patients` recherche « Dubois » → volet de fiche ; `/devis` 4 filtres exécutés ; `/patients/new` rempli puis **double-clic → 1 seul POST** ; rail déplié jusqu'aux 6 entrées de « Réglages du cabinet » | **OK** |
+| pharmacie | `/` file des commandes (chips + KPI cohérents) → `/orders/:id` délivrance (stepper, lignes d'ordonnance, volet de scan avec repli caméra + saisie manuelle) | **OK** |
+
 ## Ronde R221 — 2026-12-11 (00:00–03:00 UTC) — **83 écrans · 5 apps · 3 viewports · 1376 contrôles inventoriés · 1218 activés · 0 mort/cassé CONFIRMÉ**
 
 > **Sélection.** Aucun merge de code depuis le dernier commit de registre (`07ec9d88` = HEAD) : la ronde a
