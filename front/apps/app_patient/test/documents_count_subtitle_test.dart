@@ -83,4 +83,39 @@ void main() {
 
     expect(find.text('1 document · 1 ajouté cette semaine'), findsOneWidget);
   });
+
+  testWidgets(
+      '#9166 : l\'en-tête « Cette semaine » reprend le weekCount serveur, '
+      'pas le nombre de documents de la seule page chargée', (tester) async {
+    final now = DateTime.now();
+    final docs = [_doc('r1', now.subtract(const Duration(days: 1)))];
+
+    whenListen(
+      mockBloc,
+      Stream<DocumentsState>.fromIterable([
+        DocumentsLoaded(docs, total: 1111, weekCount: 106),
+      ]).asBroadcastStream(),
+      initialState: DocumentsLoaded(docs, total: 1111, weekCount: 106),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NubiaTheme.light,
+        home: const Scaffold(body: DocumentsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Sous-titre et en-tête de groupe doivent décrire la même fenêtre.
+    expect(
+      find.text('1111 documents · 106 ajoutés cette semaine'),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('doc_group_this_week')),
+        matching: find.text('106 documents'),
+      ),
+      findsOneWidget,
+    );
+  });
 }
