@@ -144,6 +144,42 @@ void main() {
     expect(tester.widget<NubiaButton>(saveButton).onPressed, isNotNull);
   });
 
+  testWidgets(
+      'une profondeur au-delà de la borne API (15mm) est rejetée à la '
+      'saisie (#9164)', (tester) async {
+    when(() => getChart('pat-1')).thenAnswer(
+      (_) async => Right(
+        PeriodontalChart(
+          sites: const {},
+          indices: const {},
+          measuredAt: DateTime(2026, 1, 1),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(buildPage());
+    await tester.pumpAndSettle();
+
+    final tile = find.byKey(const Key('periodontal_chart_tooth_11_tile'));
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    final field = find.byKey(const Key('periodontal_chart_11_MV'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '221');
+    await tester.pumpAndSettle();
+
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+    expect(editable.controller.text, isNot('221'));
+
+    final saveButton = find.byKey(const Key('periodontal_chart_save_button'));
+    await tester.ensureVisible(saveButton);
+    expect(tester.widget<NubiaButton>(saveButton).onPressed, isNull);
+  });
+
   testWidgets('Enregistrer appelle PutPeriodontalChartUseCase', (tester) async {
     when(() => getChart('pat-1')).thenAnswer(
       (_) async => Right(
