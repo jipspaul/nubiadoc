@@ -8,12 +8,33 @@ class ComplianceApi {
 
   ComplianceApi(ApiClient client) : _dio = client.dio;
 
+  /// Taille de page maximale acceptée par le back (clampée à 500,
+  /// `api/src/compliance.rs:280`).
+  static const int _pageLimit = 500;
+
   /// GET /cabinet/compliance-items (#7170), échéance croissante.
+  ///
+  /// Le back plafonne chaque réponse à [_pageLimit] (#9173 : un cabinet avec
+  /// plus de 200 items voyait sa fenêtre entière occupée par les plus
+  /// anciennes échéances, masquant tous les items `pending` récents). On
+  /// pagine donc avec `limit`/`offset` jusqu'à épuisement pour récupérer
+  /// l'échéancier complet.
   Future<List<ComplianceItemDto>> listItems() async {
-    final response = await _dio.get<List<dynamic>>('/cabinet/compliance-items');
-    return (response.data ?? [])
-        .map((e) => ComplianceItemDto.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final items = <ComplianceItemDto>[];
+    var offset = 0;
+    while (true) {
+      final response = await _dio.get<List<dynamic>>(
+        '/cabinet/compliance-items',
+        queryParameters: {'limit': _pageLimit, 'offset': offset},
+      );
+      final page = (response.data ?? [])
+          .map((e) => ComplianceItemDto.fromJson(e as Map<String, dynamic>))
+          .toList();
+      items.addAll(page);
+      if (page.length < _pageLimit) break;
+      offset += _pageLimit;
+    }
+    return items;
   }
 
   /// POST /cabinet/compliance-items (#7170). Renvoie l'id créé.
