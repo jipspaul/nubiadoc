@@ -1,4 +1,4 @@
-## Ronde R222 — 2026-12-11 (06:00–08:10 UTC) — **65 écrans · 5 apps · 4 viewports · 1 178 contrôles inventoriés · 975 activés · 0 mort/cassé CONFIRMÉ**
+## Ronde R222 — 2026-12-11 (06:00–08:20 UTC) — **71 écrans · 5 apps · 4 viewports · 1 345 contrôles inventoriés · 1 101 activés · 0 mort/cassé CONFIRMÉ**
 
 > **Sélection.** Aucun merge de code depuis le dernier commit de registre (`git diff ca804161..HEAD -- front/ api/ db/`
 > est **vide**) : la ronde a visé les routes **les moins récemment auditées** — côté praticien `stock-inventory`
@@ -6,7 +6,7 @@
 > `bookable-slots` (12-05), `admin-membres` / `cabinet-payouts` (12-07) — puis les **sous-écrans du dossier
 > patient** (schéma dentaire, bilan parodontal, courrier) et les deux apps mobiles.
 >
-> **Honnêteté sur les verdicts.** Le détecteur a levé **37 MORT, 17 CASSÉ et 7 DÉSACTIVÉ bruts**.
+> **Honnêteté sur les verdicts.** Le détecteur a levé **44 MORT, 23 CASSÉ et 8 DÉSACTIVÉ bruts**.
 > Un représentant de **chaque famille** a été re-joué **3 fois depuis un chargement neuf**, avec sonde d'état par
 > contrôle (`aria-checked`, valeur de champ) en plus du diff de rendu : **aucun n'a survécu**. Les familles
 > d'artefacts, confirmées et à exclure dès la prochaine ronde :
@@ -114,6 +114,12 @@
 | pharmacie | `/stock` | 1440×800 | 35 | 23 | 21 | 2 (artefact) | 0 (artefact) | 2026-12-11 |
 | pharmacie | `/devis` | 1440×800 | 24 | 18 | 16 | 2 (artefact) | 0 (artefact) | 2026-12-11 |
 | pharmacie | `/messages` | 1440×800 | 12 | 11 | 10 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
+| secretariat | `/appointments` | 1280×800 | 27 | 23 | 20 | 2 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/messages` | 1280×800 | 33 | 23 | 21 | 1 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/team-messages` | 1280×800 | 29 | 23 | 21 | 1 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/tasks` | 1280×800 | 6 | 6 | 4 | 0 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/conges` | 1280×800 | 35 | 23 | 21 | 1 (artefact) | 1 (artefact) | 2026-12-11 |
+| secretariat | `/devis` | 1280×800 | 37 | 23 | 20 | 2 (artefact) | 1 (artefact) | 2026-12-11 |
 
 ### Parcours métier complets joués en UI (un par app parcourue)
 
