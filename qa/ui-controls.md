@@ -1,4 +1,4 @@
-## Ronde R223 — 2026-12-11 (12:00–14:50 UTC) — **29 écrans · 5 apps · 2 viewports · 643 contrôles inventoriés · 621 activés · 0 mort / 0 cassé CONFIRMÉ**
+## Ronde R223 — 2026-12-11 (12:00–15:00 UTC) — **33 écrans · 5 apps · 2 viewports · 673 contrôles inventoriés · 651 activés · 0 mort / 0 cassé CONFIRMÉ**
 
 > **Méthode.** Inventaire par **arbre Semantics** (`flt-semantics[role]`, `[role=button|textbox|checkbox|switch|tab|slider]`),
 > puis activation de **chaque** contrôle avec sonde avant/après : URL, empreinte de l'arbre Semantics, requêtes `/v1/*`,
@@ -50,6 +50,10 @@
 | secrétariat (1280×800) | `/salle-attente` | 23 | 21 | 21 | 0 | 0 — 1 **DÉSACTIVÉ légitime** : « Appeler suivant » grisé, `GET /cabinet/waiting-room` → `n=0` (file vide) | 2026-12-11T12:22Z |
 | secrétariat (1280×800) | `/devis` | 40 | 39 | **39** | **0** *(8 MORT levés puis tous infirmés à la main — voir ci-dessous)* | 0 | 2026-12-11T15:03Z |
 | secrétariat (1280×800) | `/stock` | 41 | 40 | **40** | **0** *(re-joué après le correctif de scroll : 4 MORT → 0)* | 0 | 2026-12-11T14:35Z |
+| patient (390×844) | `/messaging` | 15 | 15 | **15** | 0 | 0 | 2026-12-11T14:45Z |
+| patient (390×844) | `/reviews` | 1 | 1 | **1** | 0 | 0 — état vide propre « Aucun avis pour ce prestataire. », cohérent avec `GET /providers/:id/reviews` → `total: 0` | 2026-12-11T14:46Z |
+| patient (390×844) | `/implant-passport` | 7 | 7 | **7** | 0 | 0 | 2026-12-11T14:47Z |
+| patient (390×844) | `/profile/dependents` | 7 | 7 | **7** | 0 | 0 | 2026-12-11T14:48Z |
 | praticien (1280×800) | `/agenda` | 27 | 26 | 25 | 0 *(1 faux : item de nav déjà actif)* | 0 | 2026-12-11T14:45Z |
 | praticien (1280×800) | `/devis` | 26 | 25 | 24 | 0 *(1 faux : nav déjà actif)* | 0 *(7 faux : 404 `attestation`, le volet de devis s'ouvre et se remplit)* | 2026-12-11T14:47Z |
 | praticien (1280×800) | `/mes-conges` | 21 | 20 | 19 | 0 *(1 faux : nav déjà actif)* | 0 | 2026-12-11T14:49Z |
