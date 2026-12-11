@@ -421,7 +421,16 @@ class _DocumentsLoadedState extends State<_DocumentsLoaded> {
                             _DocumentGroupHeader(
                               key: key,
                               label: label,
-                              count: items.length,
+                              // #9166 : le groupe « Cette semaine » doit
+                              // afficher la même fenêtre que le sous-titre
+                              // ([weekCount], coffre-fort entier) plutôt que
+                              // le nombre de documents de ce groupe déjà
+                              // chargés en page — sinon les deux compteurs
+                              // « cette semaine » divergent au premier rendu
+                              // (#9154 n'avait couvert que le sous-titre).
+                              count: key == const Key('doc_group_this_week')
+                                  ? weekCount
+                                  : items.length,
                             ),
                             for (final doc in items) ...[
                               _DocumentCard(
