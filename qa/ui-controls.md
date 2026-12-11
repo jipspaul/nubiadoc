@@ -47,8 +47,8 @@
 > `lib.js` retente désormais sans attente de polices. Seule exécutée, l'app patient en 1280 screenshote en < 1 s
 > (`document.fonts.status = "loaded"`, 0 requête en vol).
 
-| app | écran/route | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
-|---|---|---|---|---|---|---|---|
+| app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|---|
 | praticien | `/stock-inventory` | 1280×800 | 30 | 23 | 22 | 1 (artefact) | 0 (artefact) | 2026-12-11 |
 | praticien | `/opportunites` | 1280×800 | 26 | 25 | 23 | 2 (artefact) | 0 (artefact) | 2026-12-11 |
 | praticien | `/lab-stats` | 1280×800 | 4 | 4 | 4 | 0 | 0 | 2026-12-11 |
@@ -121,7 +121,7 @@
 |---|---|---|
 | patient | `/home-care/new` : 2 actes cochés → adresse complète → « Obtenir un devis » (`POST /visit-requests/estimate`, **60,00 €**) → « Confirmer la demande » (`POST /visit-requests` → `/home-care/<id>`, « Demande envoyée ») | **OK** |
 | infirmiere | onglet Offres → l'offre du patient apparaît avec ses vraies données → **Accepter** → **Je pars** → **Je suis arrivé·e** → **Visite terminée** (4 POST `nurse/visits/:id/{accept,en-route,arrived,done}`) | **OK** |
-| praticien | séance au fauteuil ouverte sur une consultation `in_progress` : 65 contrôles, schéma dentaire, actes, note de séance, « Terminer la séance » ; + `/consultation` : les 3 filtres de statut exécutés (`?status=in_progress|completed|cancelled`), **0 ligne hors filtre** | **OK** |
+| praticien | séance au fauteuil ouverte sur une consultation `in_progress` : 65 contrôles, schéma dentaire, actes, note de séance, « Terminer la séance » ; + `/consultation` : les 3 filtres de statut exécutés (`?status=in_progress| completed · cancelled`), **0 ligne hors filtre** · **OK** |
 | secretariat | `/patients` recherche « Dubois » → volet de fiche ; `/devis` 4 filtres exécutés ; `/patients/new` rempli puis **double-clic → 1 seul POST** ; rail déplié jusqu'aux 6 entrées de « Réglages du cabinet » | **OK** |
 | pharmacie | `/` file des commandes (chips + KPI cohérents) → `/orders/:id` délivrance (stepper, lignes d'ordonnance, volet de scan avec repli caméra + saisie manuelle) | **OK** |
 
