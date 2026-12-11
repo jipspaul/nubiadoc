@@ -1212,6 +1212,9 @@ pub async fn offer_waiting_list_slot(
             // indisponibilité déclarée ne doit pas être proposé au patient.
             // NB: retrigger CI (ICE rustc transitoire sur interop_oauth_token,
             // sans lien avec ce diff).
+            // #9181 : même garde `leave_request` `approved` que ci-dessus
+            // (create_cabinet_appointment) — un congé validé ne doit pas
+            // non plus être proposé en offer de liste d'attente.
             let real_slot = sqlx::query(
                 "SELECT 1 FROM availability_slot \
                  WHERE provider_id = $1 AND starts_at = $2 AND status = 'open' \
@@ -1221,6 +1224,15 @@ pub async fn offer_waiting_list_slot(
                        WHERE pu.provider_id = availability_slot.provider_id \
                          AND pu.starts_at < availability_slot.ends_at \
                          AND pu.ends_at > availability_slot.starts_at \
+                   ) \
+                   AND NOT EXISTS ( \
+                       SELECT 1 FROM leave_request lr \
+                       JOIN practitioner pr ON pr.user_id = lr.user_id \
+                       JOIN provider p ON p.practitioner_id = pr.id \
+                       WHERE p.id = availability_slot.provider_id \
+                         AND lr.status = 'approved' \
+                         AND lr.starts_at < availability_slot.ends_at \
+                         AND lr.ends_at > availability_slot.starts_at \
                    )",
             )
             .bind(provider_id)
@@ -1237,6 +1249,7 @@ pub async fn offer_waiting_list_slot(
         // prochain slot ouvert du provider (au-delà du même délai de 5 min).
         // #4660 : exclut aussi les slots chevauchant une indisponibilité.
         None => {
+            // #9181 : même garde `leave_request` que ci-dessus (branche proposed_at explicite).
             let next: Option<chrono::DateTime<chrono::Utc>> = sqlx::query_scalar(
                 "SELECT starts_at FROM availability_slot \
                  WHERE provider_id = $1 AND status = 'open' AND deleted_at IS NULL \
@@ -1246,6 +1259,15 @@ pub async fn offer_waiting_list_slot(
                        WHERE pu.provider_id = availability_slot.provider_id \
                          AND pu.starts_at < availability_slot.ends_at \
                          AND pu.ends_at > availability_slot.starts_at \
+                   ) \
+                   AND NOT EXISTS ( \
+                       SELECT 1 FROM leave_request lr \
+                       JOIN practitioner pr ON pr.user_id = lr.user_id \
+                       JOIN provider p ON p.practitioner_id = pr.id \
+                       WHERE p.id = availability_slot.provider_id \
+                         AND lr.status = 'approved' \
+                         AND lr.starts_at < availability_slot.ends_at \
+                         AND lr.ends_at > availability_slot.starts_at \
                    ) \
                  ORDER BY starts_at ASC LIMIT 1",
             )
@@ -1427,6 +1449,10 @@ pub async fn create_cabinet_appointment(
     .map_err(|_| AppError::Internal)?
     .ok_or(AppError::NotFound)?;
 
+    // #9181 : même garde `leave_request` `approved` que `create_shift`
+    // (staff.rs:182-190) et `/search/slots` (marketplace.rs) — jusqu'ici
+    // absente de ce chemin, un congé validé n'empêchait pas le secrétariat
+    // de réserver un créneau du praticien en plein congé.
     let slot_row = sqlx::query(
         "SELECT starts_at, ends_at, practitioner_id \
          FROM availability_slot \
@@ -1437,6 +1463,14 @@ pub async fn create_cabinet_appointment(
              WHERE prov.practitioner_id = availability_slot.practitioner_id \
                AND pu.starts_at < availability_slot.ends_at \
                AND pu.ends_at > availability_slot.starts_at \
+         ) \
+         AND NOT EXISTS ( \
+             SELECT 1 FROM leave_request lr \
+             JOIN practitioner pr ON pr.user_id = lr.user_id \
+             WHERE pr.id = availability_slot.practitioner_id \
+               AND lr.status = 'approved' \
+               AND lr.starts_at < availability_slot.ends_at \
+               AND lr.ends_at > availability_slot.starts_at \
          )",
     )
     .bind(body.slot_id)

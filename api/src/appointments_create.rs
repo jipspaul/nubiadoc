@@ -291,13 +291,28 @@ pub async fn create_appointment(
         // pour les quatre premiers cas. On récupère `status` et on ne renvoie
         // `SlotTaken` que si la ligne existe bel et bien (même logique que la
         // branche starts_at ci-dessous, #7695).
+        // #9181 : même garde `leave_request` `approved` que `create_shift`
+        // (staff.rs:182-190) et `/search/slots` (marketplace.rs, via
+        // `provider_on_leave_at`) — jusqu'ici absente des chemins de
+        // création de RDV, un congé validé n'empêchait aucune réservation
+        // alors que le planning d'équipe et la recherche publique le
+        // respectaient déjà.
         let slot_row = sqlx::query(
-            "SELECT starts_at, ends_at, status, EXISTS ( \
-                 SELECT 1 FROM provider_unavailability pu \
-                 JOIN provider prov ON prov.id = pu.provider_id \
-                 WHERE prov.practitioner_id = $3 \
-                   AND pu.starts_at < availability_slot.ends_at \
-                   AND pu.ends_at > availability_slot.starts_at \
+            "SELECT starts_at, ends_at, status, ( \
+                 EXISTS ( \
+                     SELECT 1 FROM provider_unavailability pu \
+                     JOIN provider prov ON prov.id = pu.provider_id \
+                     WHERE prov.practitioner_id = $3 \
+                       AND pu.starts_at < availability_slot.ends_at \
+                       AND pu.ends_at > availability_slot.starts_at \
+                 ) OR EXISTS ( \
+                     SELECT 1 FROM leave_request lr \
+                     JOIN practitioner pr ON pr.user_id = lr.user_id \
+                     WHERE pr.id = $3 \
+                       AND lr.status = 'approved' \
+                       AND lr.starts_at < availability_slot.ends_at \
+                       AND lr.ends_at > availability_slot.starts_at \
+                 ) \
              ) AS unavailable \
              FROM availability_slot \
              WHERE id = $1 AND cabinet_id = $2 AND practitioner_id = $3 \
@@ -353,13 +368,23 @@ pub async fn create_appointment(
         // créneau déjà réservé entre-temps (double booking sur le même
         // starts_at) ne matche plus aucune ligne et retombe à tort sur
         // SlotUnavailable au lieu de SlotTaken.
+        // #9181 : même garde `leave_request` qu'au-dessus (branche slot_id).
         let slot_row = sqlx::query(
-            "SELECT s.id, s.ends_at, s.status, EXISTS ( \
-                 SELECT 1 FROM provider_unavailability pu \
-                 JOIN provider prov ON prov.id = pu.provider_id \
-                 WHERE prov.practitioner_id = $2 \
-                   AND pu.starts_at < s.ends_at \
-                   AND pu.ends_at > s.starts_at \
+            "SELECT s.id, s.ends_at, s.status, ( \
+                 EXISTS ( \
+                     SELECT 1 FROM provider_unavailability pu \
+                     JOIN provider prov ON prov.id = pu.provider_id \
+                     WHERE prov.practitioner_id = $2 \
+                       AND pu.starts_at < s.ends_at \
+                       AND pu.ends_at > s.starts_at \
+                 ) OR EXISTS ( \
+                     SELECT 1 FROM leave_request lr \
+                     JOIN practitioner pr ON pr.user_id = lr.user_id \
+                     WHERE pr.id = $2 \
+                       AND lr.status = 'approved' \
+                       AND lr.starts_at < s.ends_at \
+                       AND lr.ends_at > s.starts_at \
+                 ) \
              ) AS unavailable \
              FROM availability_slot s \
              WHERE s.cabinet_id = $1 AND s.practitioner_id = $2 AND s.starts_at = $3 \
