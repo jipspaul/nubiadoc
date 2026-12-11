@@ -14,6 +14,21 @@
 > ronde : séances de plan de traitement, pointage, demandes d'accès, étiquettes patient, emplacements de stock,
 > tickets de maintenance, briefs PDF. *(Un seul endpoint n'est jamais cité dans un bloc daté : `/v1/health/db`.)*
 >
+> **BILAN DE DÉPLOIEMENT À LA CLÔTURE (20:45Z, dernière mesure).** Les **5 findings de la ronde ont tous reçu un
+> correctif avant sa fin** — fait notable, et qui oblige à distinguer *mergé* de *déployé* :
+>
+> | finding | correctif | déployé et re-vérifié en live ? |
+> |---|---|---|
+> | #9183 | #9185 | ✅ **oui** — 1 seul sondage `audit-log` pour 1 login + 4 navigations (contre 5) |
+> | #9184 | #9186 | ✅ **oui** — « 19:52 » seul sous « Aujourd'hui », zéro `jj/mm hh:mm` restant |
+> | #9187 | #9188 | ✅ **oui** — `POST /cabinet/stock-items {alert_threshold:-3}` → **422** |
+> | #9181 | #9182 | ⏳ **non** — `POST /cabinet/appointments` sur le 29/12 en congé validé → **201** |
+> | #9189 | #9190 | ⏳ **non** — `POST /cabinet/slots` sur le 29/12 en congé validé → **201** |
+>
+> Les deux correctifs en attente touchent `api/src/` comme #9188 (déployé) : c'est un **décalage de lot de
+> déploiement API**, pas un correctif en échec. **À re-vérifier en tête de la ronde suivante** — c'est le premier
+> item de son Étape 1bis.
+>
 > **Correctifs merges PENDANT la ronde et re-vérifiés en live :**
 > - **#9183** (sondage `audit-log` à chaque navigation) → corrigé par #9185, **déployé** : **1 seul** appel pour
 >   1 login + 4 navigations (contre 5 avant), plus aucune `console.error` 403 en naviguant.
