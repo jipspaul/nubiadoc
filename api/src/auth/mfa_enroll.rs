@@ -17,12 +17,12 @@ pub struct MfaEnrollResponse {
 ///
 /// Génère un secret TOTP aléatoire et retourne l'URL `otpauth://` pour affichage QR.
 /// Le secret n'est PAS persisté ici — il le sera lors de la vérification via `/mfa/verify`.
-pub async fn mfa_enroll(_claims: ProClaims) -> Result<Json<MfaEnrollResponse>, AppError> {
+pub async fn mfa_enroll(claims: ProClaims) -> Result<Json<MfaEnrollResponse>, AppError> {
     let secret = Secret::generate_secret();
     let totp_secret = secret.to_encoded().to_string();
     let otpauth_url = format!(
-        "otpauth://totp/Nubia%20Health?secret={}&issuer=Nubia%20Health&algorithm=SHA1&digits=6&period=30",
-        totp_secret
+        "otpauth://totp/Nubia%20Health:{}?secret={}&issuer=Nubia%20Health&algorithm=SHA1&digits=6&period=30",
+        claims.sub, totp_secret
     );
     Ok(Json(MfaEnrollResponse {
         totp_secret,
