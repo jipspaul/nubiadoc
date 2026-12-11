@@ -3606,6 +3606,36 @@ pub async fn create_cabinet_slot(
         })));
     }
 
+    // #9189 : même garde `leave_request` `approved` que `create_shift`
+    // (staff.rs:182-210) — jusqu'ici absente de ce chemin, le secrétariat
+    // pouvait ouvrir un créneau `open` (donc publiable en ligne) en pleine
+    // période de congé validé du praticien, repoussant la détection du
+    // conflit à la réservation effective (#9181/#9182).
+    let overlapping_leave = sqlx::query(
+        "SELECT lr.starts_at, lr.ends_at, lr.kind FROM leave_request lr \
+         JOIN practitioner pr ON pr.user_id = lr.user_id \
+         WHERE pr.id = $1 AND lr.status = 'approved' \
+           AND lr.starts_at < $2 AND lr.ends_at > $3",
+    )
+    .bind(practitioner_id)
+    .bind(ends_at)
+    .bind(starts_at)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?;
+    if let Some(row) = overlapping_leave {
+        let leave_starts_at: chrono::DateTime<chrono::Utc> =
+            row.try_get("starts_at").map_err(|_| AppError::Internal)?;
+        let leave_ends_at: chrono::DateTime<chrono::Utc> =
+            row.try_get("ends_at").map_err(|_| AppError::Internal)?;
+        let kind: String = row.try_get("kind").map_err(|_| AppError::Internal)?;
+        return Err(AppError::StaffOnLeave(json!({
+            "starts_at": leave_starts_at.to_rfc3339(),
+            "ends_at": leave_ends_at.to_rfc3339(),
+            "kind": kind,
+        })));
+    }
+
     let slot_id = Uuid::new_v4();
 
     let result = sqlx::query(

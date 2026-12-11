@@ -686,6 +686,78 @@ async fn schedule_session_already_scheduled_returns_409() {
     cleanup_fixtures(&db, &f).await;
 }
 
+// ── Test 6b : créneau chevauchant un congé (leave_request approved) → 409
+// (#9189 : ce site ne consultait jusqu'ici que `provider_unavailability`,
+// laissant planifier un RDV de séance en plein congé validé.) ──────────────
+
+#[tokio::test]
+async fn schedule_session_overlapping_approved_leave_request_returns_409() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = insert_fixtures(&db).await;
+    let session_id = insert_session(&db, &f, 1, 30).await;
+    let slot_id = insert_availability_slot(&db, &f, 60, 30).await;
+
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(f.cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO leave_request (id, cabinet_id, user_id, starts_at, ends_at, kind, status) \
+             VALUES ($1, $2, $3, now(), now() + interval '1 day', 'paid_leave', 'approved')",
+        )
+        .bind(Uuid::new_v4())
+        .bind(f.cabinet_id)
+        .bind(f.user_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    let token = make_practitioner_token(f.user_id, f.cabinet_id);
+
+    let resp = app(make_state(app_pool().await))
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!(
+                    "/v1/cabinet/treatment-plans/{}/sessions/{}/schedule",
+                    f.plan_id, session_id
+                ))
+                .header("content-type", "application/json")
+                .header("Authorization", format!("Bearer {}", token))
+                .body(Body::from(json!({ "slot_id": slot_id }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::CONFLICT);
+
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(f.cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM leave_request WHERE cabinet_id = $1")
+            .bind(f.cabinet_id)
+            .execute(&mut *tx)
+            .await
+            .ok();
+        tx.commit().await.ok();
+    }
+
+    cleanup_fixtures(&db, &f).await;
+}
+
 // ── Test 7 : créneau plus court que la séance → 422 ──────────────────────────
 
 #[tokio::test]
