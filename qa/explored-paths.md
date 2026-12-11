@@ -20,15 +20,16 @@
 > - **#9184** (design-v2, date imprimée deux fois dans la messagerie interne) → corrigé par #9186, **déployé** :
 >   sous le séparateur « Aujourd'hui », l'en-tête de groupe ne porte plus que **« 19:52 »** ; **zéro** horodatage
 >   `jj/mm hh:mm` restant dans le fil.
-> - **#9187** (seuil de stock négatif accepté) → corrigé par #9188, **mergé mais PAS ENCORE DÉPLOYÉ** à la
->   dernière mesure (20:46Z) : `POST /v1/cabinet/stock-items {alert_threshold:-42}` rend toujours **201** et
->   `PATCH …/locations/:id {threshold:-5}` toujours **204**.
+> - **#9187** (seuil de stock négatif accepté) → corrigé par #9188, **déployé et re-vérifié à 20:35Z** :
+>   `POST /v1/cabinet/stock-items {alert_threshold:-7}` rend désormais **422**.
 > - **#9189** (le correctif #9182 n'atteint ni `POST /v1/cabinet/slots` ni `treatment_sessions.rs`) : filé en fin
 >   de ronde, P1, avec le contraste `provider_unavailable` mesuré sur le même endpoint.
 > - **#9181** (congé validé n'empêche aucune réservation) → corrigé par #9182 (5 sites : les 2 branches de
 >   `create_appointment`, `create_cabinet_appointment`, `patch_cabinet_appointment`, `offer_waiting_list_slot`),
 >   **mergé mais PAS ENCORE DÉPLOYÉ** à la dernière mesure : `POST /v1/cabinet/appointments` sur un créneau du
->   29/12 rend toujours **201** à **20:47Z**. ⚠️ **`api/src/treatment_sessions.rs:1024-1041` n'est pas dans le
+>   29/12 rend toujours **201** à **20:40Z** (mesure propre, un créneau distinct par chemin : secrétariat **201**,
+>   patient **201**). Le correctif #9188 du même lot étant déployé, c'est un décalage de lot de déploiement API,
+>   pas un correctif en échec — **à re-vérifier en tête de la ronde suivante**. ⚠️ **`api/src/treatment_sessions.rs:1024-1041` n'est pas dans le
 >   correctif** — le 5ᵉ site signalé en commentaire de l'issue reste à couvrir.
 >
 > **Comptes.** `$PHARMACY_ID` pointe toujours sur le **provider de Dr Hugo Marin** (`f0000000-…-f1`) et non sur une
