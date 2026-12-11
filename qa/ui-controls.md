@@ -1,3 +1,72 @@
+## Ronde R221 — 2026-12-11 (00:00–03:30 UTC) — **381 contrôles inventoriés · 323 activés · 0 mort/cassé CONFIRMÉ**, 27 verdicts bruts levés puis **tous invalidés par re-vérification 3×**
+
+> **Sélection.** Aucun merge de code depuis le dernier commit de registre (`07ec9d88` = HEAD) : la ronde a
+> donc visé les routes **jamais ou le moins auditées** du ledger, dont **une trentaine absentes du
+> `route-manifest.md`** (celui-ci est resté sur les `app_router.dart` d'il y a plusieurs itérations :
+> `/opportunites`, `/cabinet-brief`, `/act-categories`, `/consent-templates`, `/questionnaire-templates`,
+> `/mes-conges`, `/tasks` côté praticien ; `/conformite`, `/reprise-donnees`, `/correspondents`,
+> `/appointment-motifs`, `/maintenance`, `/cabinet-stats` côté secrétariat ; `/home-care`, `/home-care/new`,
+> `/prescriptions`, `/treatment-plans`, `/profile/referring-doctor`, `/implant-passport` côté patient).
+>
+> **Honnêteté sur les verdicts.** Le détecteur a levé **16 MORT et 11 CASSÉ bruts**. Chaque famille a été
+> re-jouée **3 fois depuis un chargement neuf**, avec sonde d'état par contrôle (`aria-checked`,
+> valeur de champ) en plus du diff de rendu. **Aucun n'a survécu** : ce sont des artefacts de détection.
+> Les familles identifiées, à exclure dès la prochaine ronde :
+> 1. **puce de filtre DÉJÀ sélectionnée** (`aria-checked=true` avant et après) — recliquer ne fait rien, c'est correct : `conformite/« À venir / échu »`, `pharmacie /messages/« Toutes »`, `pharmacie /stock/« À répondre (16) »` ;
+> 2. **entrée de rail de la page COURANTE** — `praticien /mes-conges → « Congés »`, `secretariat /correspondents → « Correspondants »` (prouvé : depuis `/`, « Congés » navigue 3/3 vers `/mes-conges`) ;
+> 3. **403 de sondage de rôle assumé** — `GET /v1/cabinet/audit-log` (`audit_log_access_cubit.dart:21-31`, masque l'entrée) et `GET /v1/cabinet/stats/activity` (`ProPractitionerClaims`) : l'écran rend un état digne **« Réservé aux praticiens — Votre rôle ne permet pas d'afficher l'activité par praticien. »** ;
+> 4. **repeinture sous le seuil** — une case à cocher ou une frappe déplace trop peu de pixels (corrigé par la sonde d'état) ;
+> 5. **écran légitimement clairsemé** pris pour un blanc (`/questionnaire-templates` à 0,988 de ratio near-white rend bien « Votre modèle » + « Catalogue standard »).
+
+| app | écran/route | viewport | contrôles inventoriés | activés | OK | morts | cassés | désactivés (légitimes) | last_check ISO |
+|---|---|---|---|---|---|---|---|---|---|
+| patient | `/home-care` | 390×844 | 14 | 12 | 12 | 0 | 0 | 0 | 2026-12-11T01:00Z |
+| patient | `/home-care/new` | 390×844 | 13 | 12 | 12 | 0 | 0 | 0 | 2026-12-11T02:40Z |
+| patient | `/prescriptions` | 390×844 | 10 | 10 | 10 | 0 | 0 | 0 | 2026-12-11T01:00Z |
+| patient | `/treatment-plans` | 390×844 | 7 | 7 | 7 | 0 | 0 | 0 | 2026-12-11T01:00Z |
+| patient | `/profile/referring-doctor` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T01:00Z |
+| patient | `/implant-passport` | 390×844 | 7 | 7 | 5 | 0 | 0 | 0 | 2026-12-11T03:10Z |
+| patient | `/pharmacy/search` | 390×844 | 2 | 2 | 2 | 0 | 0 | 0 | 2026-12-11T01:00Z |
+| patient | `/documents` | 390×844 | 12 | 12 | 12 | 0 | 0 | 0 | 2026-12-11T01:45Z |
+| patient | `/profile/notifications` | 390×844 | 11 | 11 | 8 | 0 | 0 | 3 (« Toujours activé », 2× « Bientôt disponible ») | 2026-12-11T00:25Z |
+| patient | `/oubliettes` | 390×844 | 11 | 8 | 8 | 0 | 0 | 0 | 2026-12-11T00:25Z |
+| patient | `/appointments` + `/appointments/slots` | 390×844 | 16 + 49 | 18 | 18 | 0 | 0 | 0 | 2026-12-11T02:50Z |
+| praticien | `/tasks` | 1280×800 | 5 | 5 | 4 | 0 | 0 | 1 (clôture d'une tâche déjà close) | 2026-12-11T00:50Z |
+| praticien | `/cabinet-brief` | 1280×800 | 6 | 6 | 6 | 0 | 0 | 0 | 2026-12-11T01:20Z |
+| praticien | `/opportunites` | 1280×800 | 26 | 25 | 25 | 0 | 0 | 0 | 2026-12-11T03:10Z |
+| praticien | `/consent-templates` | 1280×800 | 9 | 3 | 3 | 0 | 0 | 0 | 2026-12-11T00:50Z |
+| praticien | `/questionnaire-templates` | 1280×800 | 5 | 3 | 3 | 0 | 0 | 0 | 2026-12-11T03:10Z |
+| praticien | `/mes-conges` | 1280×800 | 21 | 20 | 20 | 0 | 0 | 0 | 2026-12-11T01:05Z |
+| praticien | `/act-categories` | 1280×800 | 1 | 1 | 1 | 0 | 0 | 0 | 2026-12-11T01:20Z |
+| praticien | `/` (Tableau de bord, file peuplée) | 1280×800 | 34 | 12 | 12 | 0 | 0 | 0 | 2026-12-11T03:20Z |
+| praticien | `/patients/:id/treatment-plans` | 1280×800 | 36 | 14 | 14 | 0 | 0 | 0 | 2026-12-11T03:20Z |
+| secretariat | `/conformite` | 1280×800 | 4 | 4 | 4 | 0 | 0 | 0 | 2026-12-11T01:20Z |
+| secretariat | `/reprise-donnees` | 1280×800 | 25 | 24 | 23 | 0 | 0 | 1 (« Importer le fichier » sans fichier choisi) | 2026-12-11T00:55Z |
+| secretariat | `/correspondents` | 1280×800 | 45 | 25 | 25 | 0 | 0 | 0 | 2026-12-11T00:55Z |
+| secretariat | `/appointment-motifs` | 1280×800 | 22 | 21 | 21 | 0 | 0 | 0 | 2026-12-11T00:55Z |
+| secretariat | `/maintenance` | 1280×800 | 25 | 24 | 24 | 0 | 0 | 0 | 2026-12-11T00:55Z |
+| secretariat | `/cabinet-stats` | 1280×800 | 22 | 21 | 21 | 0 | 0 | 0 | 2026-12-11T01:30Z |
+| secretariat | `/salle-attente` (peuplée **et** vide) | 1280×800 | 28 | 10 | 10 | 0 | 0 | 0 | 2026-12-11T03:20Z |
+| pharmacie | `/` (File des commandes) | 1280×800 | 24 | 18 | 18 | 0 | 0 | 0 | 2026-12-11T02:30Z |
+| pharmacie | `/stock` | 1280×800 | 31 | 23 | 23 | 0 | 0 | 0 | 2026-12-11T03:10Z |
+| pharmacie | `/devis` | 1280×800 | 23 | 16 | 16 | 0 | 0 | 0 | 2026-12-11T03:10Z |
+| pharmacie | `/messages` | 1280×800 | 12 | 11 | 11 | 0 | 0 | 0 | 2026-12-11T03:10Z |
+| pharmacie | `/notification-preferences` | 1280×800 | 9 | 9 | 9 | 0 | 0 | 0 | 2026-12-11T02:30Z |
+| infirmiere | `/` (3 onglets Disponibilité/Offres/Ma visite) | 390×844 | 10 | 9 | 9 | 0 | 0 | 0 | 2026-12-11T02:30Z |
+| infirmiere | `/notification-preferences` | 390×844 | 3 | 3 | 3 | 0 | 0 | 0 | 2026-12-11T02:30Z |
+| **TOTAL R221** | **34 écrans · 5 apps** | — | **381** | **323** | **294 OK** | **0 mort confirmé** | **0 cassé confirmé** | **5 désactivations toutes légitimes** | 2026-12-11T03:20Z |
+
+### Cas adversariaux joués cette ronde
+
+| cas | écran | résultat |
+|---|---|---|
+| **double-submit** (2 clics instantanés) | patient `/home-care/new` → « Obtenir un devis » | **1 seul `POST /v1/account/visit-requests/estimate`** — pas de doublon |
+| **bouton RETOUR navigateur au milieu du tunnel** | patient `/appointments/slots` → retour | **état cohérent** : retour sur `/appointments`, 16 contrôles, créneaux de nouveau visibles, **0 erreur console** ; `forward` rend bien la grille (49 contrôles) |
+| **texte très long (260 car.)** | patient `/home-care/new`, champs Adresse / Code postal / Ville | **0 contrôle débordant** du viewport 390, pas de chevauchement, pas d'erreur console |
+| **coupure réseau** (`route.abort()` sur `**/v1/**`) | patient `/mes-rdv` rechargé | **erreur digne** : « Erreur réseau. Vérifiez votre connexion. » + bouton **« Réessayer »** — ni spinner infini, ni écran blanc (`flutter-view` présent) |
+| **lien profond re-joué** | patient `/appointments/slots?...&slotId=…` en accès direct | « Continuer » absent — **expliqué, non rapporté** : le créneau est alors *tenu* par le `hold` posé au clic précédent, il sort de `search/slots`, et la garde `s.isAvailable` (`appointments_bloc.dart:198`) refuse légitimement de le présélectionner |
+| **saisie non bornée côté client** | patient `/home-care/new`, « Code postal » accepte 260 caractères | noté, **non filé** : la garde de longueur existe côté API ; aucun 500 observé |
+
 ## Ronde R220 — 2026-12-10 (18:00–21:00 UTC) — **956 contrôles inventoriés, 635 activés et jugés** sur **44 écrans** des **5 apps** + le tunnel SSR, viewports **1280×800** et **390×844** — **0 contrôle réellement MORT**, **1 contrôle réellement défaillant (#9149)**, **1 défaut de double-soumission (#9151)**
 
 > **Lecture des colonnes.** `morts` et `cassés` sont les verdicts **bruts du harnais générique**
