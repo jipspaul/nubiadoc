@@ -1010,6 +1010,7 @@ void _registerPro(GetIt gi, {bool includeClinical = true}) {
     ..registerFactory(() => ListTreatmentPlansUseCase(gi()))
     ..registerFactory(() => CreateTreatmentPlanUseCase(gi()))
     ..registerFactory(() => CreateTreatmentPhaseUseCase(gi()))
+    ..registerFactory(() => UpdateTreatmentPhaseStatusUseCase(gi()))
     ..registerFactory(() => ProposeTreatmentSessionsUseCase(gi()))
     ..registerFactory(() => ProposeSessionSlotsUseCase(gi()))
     ..registerFactory(() => ScheduleTreatmentSessionUseCase(gi()))

@@ -34,4 +34,17 @@ class TreatmentPlansApi {
     );
     return response.data!['phase_id'] as String;
   }
+
+  /// Retourne le statut persisté (#9153).
+  Future<String> updatePhaseStatus(
+    String planId,
+    String phaseId,
+    String status,
+  ) async {
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '/cabinet/treatment-plans/$planId/phases/$phaseId',
+      data: {'status': status},
+    );
+    return response.data!['status'] as String;
+  }
 }

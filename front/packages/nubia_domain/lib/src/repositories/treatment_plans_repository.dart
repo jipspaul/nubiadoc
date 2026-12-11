@@ -14,4 +14,12 @@ abstract class TreatmentPlansRepository {
     String title,
     int position,
   );
+
+  /// `PATCH .../phases/:phaseId` — fait progresser le statut d'une phase
+  /// (#9153). Retourne le nouveau statut persisté.
+  Future<Either<Failure, String>> updatePhaseStatus(
+    String planId,
+    String phaseId,
+    String status,
+  );
 }

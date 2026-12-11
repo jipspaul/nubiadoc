@@ -20,6 +20,9 @@ class _MockCreatePlan extends Mock implements CreateTreatmentPlanUseCase {}
 
 class _MockCreatePhase extends Mock implements CreateTreatmentPhaseUseCase {}
 
+class _MockUpdatePhaseStatus extends Mock
+    implements UpdateTreatmentPhaseStatusUseCase {}
+
 class _MockGetPatient extends Mock implements GetCabinetPatientUseCase {}
 
 class _MockGetActs extends Mock implements GetActsUseCase {}
@@ -56,6 +59,21 @@ final _planWithPhases = TreatmentPlan(
       position: 1,
       title: 'Phase 1 · Chirurgie',
       status: 'requested',
+    ),
+  ],
+);
+
+final _planWithPhaseStarted = TreatmentPlan(
+  id: 'plan-1',
+  title: 'Plan implant',
+  status: 'in_progress',
+  createdAt: DateTime(2026, 1, 1),
+  phases: const [
+    TreatmentPhase(
+      id: 'phase-1',
+      position: 1,
+      title: 'Phase 1 · Chirurgie',
+      status: 'in_progress',
     ),
   ],
 );
@@ -160,6 +178,7 @@ void main() {
   late _MockListPlans listPlans;
   late _MockCreatePlan createPlan;
   late _MockCreatePhase createPhase;
+  late _MockUpdatePhaseStatus updatePhaseStatus;
   late _MockGetPatient getPatient;
   late _MockGetActs getActs;
   late _MockFavoriteActs favoriteActs;
@@ -171,6 +190,7 @@ void main() {
     listPlans = _MockListPlans();
     createPlan = _MockCreatePlan();
     createPhase = _MockCreatePhase();
+    updatePhaseStatus = _MockUpdatePhaseStatus();
     getPatient = _MockGetPatient();
     getActs = _MockGetActs();
     favoriteActs = _MockFavoriteActs();
@@ -182,6 +202,8 @@ void main() {
         .registerFactory<CreateTreatmentPlanUseCase>(() => createPlan);
     GetIt.instance
         .registerFactory<CreateTreatmentPhaseUseCase>(() => createPhase);
+    GetIt.instance.registerFactory<UpdateTreatmentPhaseStatusUseCase>(
+        () => updatePhaseStatus);
     GetIt.instance.registerFactory<GetCabinetPatientUseCase>(() => getPatient);
     GetIt.instance.registerFactory<GetActsUseCase>(() => getActs);
     GetIt.instance.registerFactory<FavoriteActsUseCase>(() => favoriteActs);
@@ -189,8 +211,8 @@ void main() {
         () => proposeSessions);
     GetIt.instance
         .registerFactory<ProposeSessionSlotsUseCase>(() => proposeSlots);
-    GetIt.instance
-        .registerFactory<ScheduleTreatmentSessionUseCase>(() => scheduleSession);
+    GetIt.instance.registerFactory<ScheduleTreatmentSessionUseCase>(
+        () => scheduleSession);
     when(() => getPatient('pat-1')).thenAnswer((_) async => Right(_patient));
     when(() => favoriteActs.list()).thenAnswer((_) async => const []);
     addTearDown(GetIt.instance.reset);
@@ -527,6 +549,49 @@ void main() {
     expect(find.text('Ajouter un acte à cette phase'), findsNothing);
   });
 
+  testWidgets(
+      'phase « requested » → bouton « Démarrer la phase », aucun cul-de-sac '
+      '(#9153)', (tester) async {
+    when(() => listPlans('pat-1')).thenAnswer(
+      (_) async => Right([_planWithPhases]),
+    );
+
+    await _setSurface(tester);
+    await tester.pumpWidget(buildPage());
+    await tester.pumpAndSettle();
+
+    expect(
+        find.byKey(const Key('treatment_phase_start_phase-1')), findsOneWidget);
+    expect(find.text('Démarrer la phase'), findsOneWidget);
+  });
+
+  testWidgets(
+      '« Démarrer la phase » → UpdateTreatmentPhaseStatusUseCase('
+      'in_progress) puis rechargement révèle « Ajouter un acte » (#9153)',
+      (tester) async {
+    when(() => listPlans('pat-1')).thenAnswer(
+      (_) async => Right([_planWithPhases]),
+    );
+    when(() => updatePhaseStatus('plan-1', 'phase-1', 'in_progress'))
+        .thenAnswer((_) async => const Right('in_progress'));
+
+    await _setSurface(tester);
+    await tester.pumpWidget(buildPage());
+    await tester.pumpAndSettle();
+
+    when(() => listPlans('pat-1')).thenAnswer(
+      (_) async => Right([_planWithPhaseStarted]),
+    );
+
+    await tester.tap(find.byKey(const Key('treatment_phase_start_phase-1')));
+    await tester.pumpAndSettle();
+
+    verify(() => updatePhaseStatus('plan-1', 'phase-1', 'in_progress'))
+        .called(1);
+    expect(find.text('Ajouter un acte à cette phase'), findsOneWidget);
+    expect(find.text('Démarrer la phase'), findsNothing);
+  });
+
   testWidgets('création de plan → saisie titre puis CreateTreatmentPlanUseCase',
       (tester) async {
     when(() => listPlans('pat-1'))
@@ -556,8 +621,7 @@ void main() {
     // (maquette design-v2, annotation ③) : seul « Renommer » y reste, le
     // devis se génère désormais depuis la colonne « Couverture financière »
     // (ou le bandeau devis par phase, déjà couvert par ailleurs).
-    testWidgets(
-        'seul Renommer est visible en en-tête — plus de CTA générique',
+    testWidgets('seul Renommer est visible en en-tête — plus de CTA générique',
         (tester) async {
       when(() => listPlans('pat-1')).thenAnswer(
         (_) async => Right([_planWithPhases]),
@@ -854,12 +918,14 @@ void main() {
     await tester.pumpWidget(buildPage());
     await tester.pumpAndSettle();
 
-    final steps = tester.widgetList<PhaseStep>(
-      find.descendant(
-        of: find.byKey(const Key('treatment_plan_plan-dup-positions')),
-        matching: find.byType(PhaseStep),
-      ),
-    ).toList();
+    final steps = tester
+        .widgetList<PhaseStep>(
+          find.descendant(
+            of: find.byKey(const Key('treatment_plan_plan-dup-positions')),
+            matching: find.byType(PhaseStep),
+          ),
+        )
+        .toList();
 
     expect(steps, hasLength(2));
     expect(steps[0].number, 1);

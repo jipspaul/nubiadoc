@@ -402,6 +402,7 @@ export 'src/usecases/questionnaire_template/delete_questionnaire_template_use_ca
 export 'src/usecases/treatment_plans/list_treatment_plans_use_case.dart';
 export 'src/usecases/treatment_plans/create_treatment_plan_use_case.dart';
 export 'src/usecases/treatment_plans/create_treatment_phase_use_case.dart';
+export 'src/usecases/treatment_plans/update_treatment_phase_status_use_case.dart';
 export 'src/usecases/treatment_sessions/propose_treatment_sessions_use_case.dart';
 export 'src/usecases/treatment_sessions/propose_session_slots_use_case.dart';
 export 'src/usecases/treatment_sessions/schedule_treatment_session_use_case.dart';

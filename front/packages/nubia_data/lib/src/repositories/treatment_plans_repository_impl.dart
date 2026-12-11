@@ -85,4 +85,37 @@ class TreatmentPlansRepositoryImpl implements TreatmentPlansRepository {
       return const Left(ParseFailure());
     }
   }
+
+  @override
+  Future<Either<Failure, String>> updatePhaseStatus(
+    String planId,
+    String phaseId,
+    String status,
+  ) async {
+    try {
+      final newStatus = await _api.updatePhaseStatus(planId, phaseId, status);
+      return Right(newStatus);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        return const Left(NotFoundFailure('Phase introuvable.'));
+      }
+      if (e.response?.statusCode == 401) {
+        return const Left(UnauthorizedFailure());
+      }
+      // 409 invalid_status : transition vers un statut de rang inférieur
+      // ou égal, refusée côté API (`is_forward_transition`).
+      if (e.response?.statusCode == 409) {
+        return const Left(ServerFailure(
+          message: 'Cette phase a déjà progressé, rechargez la page.',
+          statusCode: 409,
+        ));
+      }
+      return Left(ServerFailure(
+        message: 'Impossible de mettre à jour le statut de la phase.',
+        statusCode: e.response?.statusCode,
+      ));
+    } catch (e) {
+      return const Left(ParseFailure());
+    }
+  }
 }
