@@ -78,6 +78,7 @@ fn make_practitioner_token(sub: Uuid, cabinet_id: Uuid) -> String {
 struct SlotFixture {
     cabinet_id: Uuid,
     user_id: Uuid,
+    practitioner_id: Uuid,
     slot_id: Uuid,
 }
 
@@ -144,6 +145,7 @@ async fn insert_slot_fixture(db: &PgPool, suffix: &str) -> SlotFixture {
     SlotFixture {
         cabinet_id,
         user_id,
+        practitioner_id,
         slot_id,
     }
 }
@@ -517,6 +519,36 @@ async fn put_slot_online_booked_returns_409() {
         .await
         .unwrap();
 
+    // RDV actif référençant le créneau (#9157 : un créneau `booked` SANS RDV
+    // actif doit au contraire rester modifiable, cf.
+    // put_slot_online_orphaned_booked_returns_200 ci-dessous).
+    let patient_id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO patient (id, cabinet_id, first_name, last_name) VALUES ($1, $2, 'Alice', 'Test')",
+    )
+    .bind(patient_id)
+    .bind(f.cabinet_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO appointment \
+         (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, slot_id) \
+         VALUES ($1, $2, $3, $4, \
+                 now() + interval '5 days', \
+                 now() + interval '5 days 30 minutes', \
+                 'confirmed', $5)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(f.cabinet_id)
+    .bind(patient_id)
+    .bind(f.practitioner_id)
+    .bind(f.slot_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
     let token = make_admin_token(f.user_id, f.cabinet_id);
     let state = AppState {
         db: app_pool().await,
@@ -554,6 +586,114 @@ async fn put_slot_online_booked_returns_409() {
     assert!(
         !online_booking,
         "online_booking ne doit pas avoir été modifié"
+    );
+
+    cleanup(&db, f.cabinet_id, f.user_id).await;
+}
+
+// ── Test : PATCH status=open sur créneau booked ORPHELIN → 200 (#9157) ─────
+// Un créneau `booked` sans AUCUN RDV actif (ex. annulation dont la libération
+// a échoué sur la contrainte d'exclusion) doit pouvoir être rouvert — sinon
+// il reste bloqué indéfiniment, invisible à la réservation ET irrécupérable.
+
+#[tokio::test]
+async fn patch_slot_orphaned_booked_can_be_reopened() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let suffix = Uuid::new_v4().to_string();
+    let f = insert_slot_fixture(&db, &suffix).await;
+
+    // Créneau `booked` mais sans aucun RDV référençant ce slot_id : l'état
+    // orphelin produit par un release manqué (cf. cancel_cabinet_appointment_tx).
+    sqlx::query("UPDATE availability_slot SET status = 'booked' WHERE id = $1")
+        .bind(f.slot_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let token = make_admin_token(f.user_id, f.cabinet_id);
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.into(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let resp = app(state)
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri(format!("/v1/cabinet/slots/{}", f.slot_id))
+                .header("Authorization", format!("Bearer {}", token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_string(&json!({"status": "open"})).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        resp.status(),
+        StatusCode::OK,
+        "un créneau booked orphelin (aucun RDV actif) doit pouvoir être rouvert"
+    );
+
+    let status: String = sqlx::query_scalar("SELECT status FROM availability_slot WHERE id = $1")
+        .bind(f.slot_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(status, "open");
+
+    cleanup(&db, f.cabinet_id, f.user_id).await;
+}
+
+// ── Test : PUT .../online sur créneau booked ORPHELIN → 200 (#9157) ────────
+
+#[tokio::test]
+async fn put_slot_online_orphaned_booked_returns_200() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let suffix = Uuid::new_v4().to_string();
+    let f = insert_slot_fixture(&db, &suffix).await;
+
+    sqlx::query("UPDATE availability_slot SET status = 'booked' WHERE id = $1")
+        .bind(f.slot_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let token = make_admin_token(f.user_id, f.cabinet_id);
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.into(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let resp = app(state)
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri(format!("/v1/cabinet/slots/{}/online", f.slot_id))
+                .header("Authorization", format!("Bearer {}", token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_string(&json!({"online_booking": true})).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        resp.status(),
+        StatusCode::OK,
+        "un créneau booked orphelin (aucun RDV actif) doit pouvoir basculer online_booking"
     );
 
     cleanup(&db, f.cabinet_id, f.user_id).await;
