@@ -1,3 +1,95 @@
+## Ronde R223 — 2026-12-11 (12:00–16:00 UTC) — **21 écrans · 5 apps · 2 viewports · 443 contrôles inventoriés · 426 activés · 0 mort/cassé CONFIRMÉ · 8 non concluants**
+
+> **Méthode.** Inventaire par **arbre Semantics** (`flt-semantics[role]`, `[role=button|textbox|checkbox|switch|tab|slider]`),
+> puis activation de **chaque** contrôle avec sonde avant/après : URL, empreinte de l'arbre Semantics, requêtes `/v1/*`,
+> téléchargements déclenchés, et ratio de pixels near-white du rendu. Les contrôles destructifs
+> (« Se déconnecter ») sont notés **non activés (destructif)** et sautés.
+>
+> **Deux corrections d'outillage appliquées en cours de ronde** — les deux produisaient de faux MORT, et c'est
+> la vérification manuelle qui les a démasquées :
+> 1. **Contrôles hors viewport.** Les listes longues placent des contrôles sous la ligne de flottaison
+>    (ex. `/devis` : `PDF` à `y=880`, viewport 800). Le clic partait à des coordonnées hors écran → aucun effet.
+>    Correctif : `bringIntoView()` (scroll + relecture du rect) avant chaque clic. `/stock` secrétariat est passé
+>    de **4 MORT à 0** après ce seul correctif, re-joué intégralement.
+> 2. **Téléchargements.** « Exporter (CSV) » ne change ni l'URL, ni l'arbre, ni le rendu : il **télécharge**
+>    (`suivi_devis.csv`, vérifié). Sans écouteur `download`, c'était un MORT. Correctif : le téléchargement
+>    compte désormais comme effet observable.
+>
+> **Familles de faux positifs à exclure dès la prochaine ronde** (toutes vérifiées à la main cette ronde) :
+> - **Item de navigation déjà actif** (« Devis, 9 » sur `/devis`, « Consultation » sur `/consultation`,
+>   « Accueil » sur `/`…) : ne rien faire est le comportement **correct**. 10 occurrences.
+> - **`role=progressbar`** inventorié comme contrôle (`/opportunites`, libellé « 0 ») : inerte par nature.
+> - **Chip de filtre non discriminant** : pharmacie `/messages` a **une seule** conversation, qui est à la fois
+>   `Non lue` et `urgent` (`triage_flag:"urgent"` confirmé en API) → les 3 chips rendent le même résultat.
+> - **`GET /v1/quotes/:id/attestation` → 404** sur chaque devis patient : réponse sémantiquement correcte
+>   (aucune attestation déposée), **avalée proprement** par l'app, écran complet. 7 faux CASSÉ.
+> - **`POST /pharmacy/orders/:id/ready` → 409** depuis la file : **garde métier #8586**, et l'UI affiche un
+>   message explicite et actionnable — « **0 sur 1 ligne préparée — ouvrez le détail pour la cocher.** ».
+>   9 faux CASSÉ. Le bouton est légitime : il aboutit quand les lignes ont déjà été cochées dans le détail.
+> - **`502 GET /favicon.png`** : bruit d'infrastructure, sans rapport avec le contrôle cliqué.
+
+| app | écran / route | contrôles inventoriés | activés | OK | morts | cassés | last_check ISO |
+|---|---|---|---|---|---|---|---|
+| patient (390×844) | `/` Accueil | 18 | 18 | 17 | 0 *(1 faux : onglet « Accueil » déjà actif)* | 0 | 2026-12-11T12:34Z |
+| patient (390×844) | `/mes-rdv` | 17 | 16 | 14 | 0 *(2 faux : chip + onglet déjà actifs)* | 0 | 2026-12-11T12:36Z |
+| patient (390×844) | `/prescriptions` | 12 | 12 | 11 | 0 | 0 *(1 faux : 401 transitoire de refresh, session recouvrée)* | 2026-12-11T12:40Z |
+| patient (390×844) | `/pharmacy` | 7 | 7 | 7 | 0 | 0 | 2026-12-11T12:42Z |
+| patient (390×844) | `/documents` | 31 | 7 | 5 | 0 | 0 | 2026-12-11T12:50Z |
+| patient (390×844) | `/financial` | 8 | 8 | 1 | 0 | 0 *(7 faux : 404 `attestation`, détail de devis complet et correct)* | 2026-12-11T14:10Z |
+| patient (390×844) | `/profile` | 18 | 17 | 16 | **1 → doublon #9009** | 0 | 2026-12-11T14:12Z |
+| patient (390×844) | `/notifications` | 20 | 19 | 17 | 0 | 0 *(2 faux : 404 `attestation` après deep-link, qui navigue correctement)* | 2026-12-11T14:14Z |
+| patient (390×844) | `/home-care` | 18 | 18 | 18 | 0 | 0 | 2026-12-11T14:16Z |
+| patient (390×844) | `/treatment-plans` | 9 | 9 | 9 | 0 | 0 | 2026-12-11T14:18Z |
+| praticien (1280×800) | `/waiting-room` | 21 | 19 | 18 | 0 | 0 | 2026-12-11T12:20Z |
+| praticien (1280×800) | `/ordonnances` | 20 | 19 | 18 | 0 | 0 | 2026-12-11T12:25Z |
+| praticien (1280×800) | `/consultation` | 35 | 34 | 33 | 0 | 0 | 2026-12-11T12:32Z |
+| praticien (1280×800) | `/stock-inventory` | 33 | 32 | 31 | 0 | 0 | 2026-12-11T12:38Z |
+| praticien (1280×800) | `/tasks` | 6 | 6 | 6 | 0 | 0 | 2026-12-11T12:41Z |
+| praticien (1280×800) | `/opportunites` | 30 | 29 | 26 | 0 *(1 faux : `progressbar`)* | 0 *(1 faux : 502 favicon)* | 2026-12-11T12:46Z |
+| secrétariat (1280×800) | `/conformite` | 4 | 4 | 3 | 0 | 0 | 2026-12-11T12:18Z |
+| secrétariat (1280×800) | `/salle-attente` | 23 | 21 | 21 | 0 | 0 — 1 **DÉSACTIVÉ légitime** : « Appeler suivant » grisé, `GET /cabinet/waiting-room` → `n=0` (file vide) | 2026-12-11T12:22Z |
+| secrétariat (1280×800) | `/devis` | 40 | 39 | 30 | 0 confirmé — **8 non concluants**, voir ci-dessous | 0 | 2026-12-11T15:30Z |
+| secrétariat (1280×800) | `/stock` | 41 | 40 | **40** | **0** *(re-joué après le correctif de scroll : 4 MORT → 0)* | 0 | 2026-12-11T15:33Z |
+| infirmière (390×844) | `/` (Disponibilité / Offres / Ma visite) | 11 | 10 | 9 | 0 *(1 faux : onglet déjà actif)* | 0 | 2026-12-11T12:30Z |
+| infirmière (390×844) | `/notification-preferences` | 3 | 3 | 3 | 0 | 0 | 2026-12-11T12:31Z |
+| pharmacie (1280×800) | `/` File des commandes | 27 | 26 | 17 | 0 | 0 *(9 faux : garde #8586 avec message explicite)* | 2026-12-11T14:00Z |
+| pharmacie (1280×800) | `/stock` | 38 | 37 | 35 | 0 *(2 faux : chips déjà actifs)* | 0 | 2026-12-11T14:02Z |
+| pharmacie (1280×800) | `/devis` | 26 | 25 | 23 | 0 *(2 faux : chips déjà actifs)* | 0 | 2026-12-11T14:04Z |
+| pharmacie (1280×800) | `/messages` | 12 | 11 | 7 | 0 *(4 faux : chips non discriminants, 1 seule conversation)* | 0 | 2026-12-11T14:06Z |
+
+### ⚠️ À REPRENDRE EN PRIORITÉ — secrétariat `/devis`, 8 verdicts NON CONCLUANTS
+Les boutons d'action de ligne **« Envoyer » (×2), « PDF » (×3) et « Relancer » (×3)** restent sans verdict fiable.
+Ce qui est **établi** :
+- **« Relancer » fonctionne** : clic → `POST /v1/cabinet/quotes/10233b91-…/remind`, **aucun 4xx**. En revanche
+  **aucun retour visible** n'a été observé dans les 3 s qui suivent (ni libellé nouveau, ni changement de rendu
+  au-dessus du seuil) — piste à instrumenter proprement la prochaine fois (snackbar éphémère ?).
+- **« Envoyer » et « PDF » n'ont émis aucune requête** lors du clic — **mais la preuve est viciée** : le
+  `bringIntoView()` fait défiler une liste **virtualisée**, et la capture d'écran prise juste après le clic montre
+  que la liste **avait continué de défiler** (elle commençait à `DEV-4652`, elle commence à `DEV-4628`). Le clic
+  est donc parti sur des coordonnées périmées, sur une autre ligne ou dans un interstice.
+**Décision de la ronde : rien n'est filé sur ces 8 contrôles** — un MORT non prouvé n'est pas un finding.
+**Action pour R224** : attendre la fin du défilement (`scrollend` / rect stable sur 2 lectures consécutives) avant
+de cliquer, puis re-juger ces 8 contrôles **en premier**.
+
+### Cas adversariaux joués (Étape 2f)
+| cas | écran | résultat |
+|---|---|---|
+| **Double-clic 0 ms** sur « Nouveau devis » | secrétariat `/devis` | **OK** — **un seul** dialogue ouvert, aucun 4xx, aucune erreur console. |
+| **Double-clic 0 ms** sur « Signer le devis » | patient `/financial` | **OK au résultat** — 2 `POST /quotes/:id/sign` partent (pas de debounce côté front), mais la base reste propre : **un seul** événement `signed`, `signed_at` identique, et le volet secrétariat n'affiche qu'une ligne « Signé ». |
+| **Saisie invalide** (patient vide, montant `-500`, libellé 220 car.) | secrétariat `/devis` → dialogue | **OK** — refus **propre et spécifique**, **aucun POST émis** : « Sélectionnez un patient. » puis, patient choisi, « **Montant invalide ligne 1.** ». Dialogue maintenu, aucun 500, aucun submit silencieux. Le libellé de 220 caractères ne déborde pas (champ mono-ligne). |
+| **Back navigateur au milieu** du tunnel de réservation | patient `/appointments` → `/appointments/slots?...` | **OK** — retour sur la recherche avec **état complet restauré** (16 contrôles, 0 erreur console) ; `goForward` restaure la page de créneaux (43 contrôles). Aucun état incohérent. |
+| **Coupure réseau** (`route.abort` sur `**/v1/**`) | patient `/mes-rdv` | **OK** — écran d'erreur **digne** : « **Erreur réseau. Vérifiez votre connexion.** » + bouton « Réessayer » ; réseau rétabli → le réessai repeuple l'écran (2 → 22 contrôles). Pas de spinner infini, pas d'écran blanc. |
+| **Coupure réseau** | infirmière `/` | **OK** — le shell reste rendu (10 contrôles, onglets intacts), bouton « Réessayer » présent et fonctionnel. |
+
+### Note outillage — rendu Flutter
+Les 5 apps servent un build Flutter web **sans `<canvas>`** (`document.querySelectorAll('canvas').length === 0`,
+`flutter-view` + `flt-glass-pane` + `flt-semantics-host` présents, `window._flutter` défini). Le compteur de canvas
+n'est donc **pas** un signal de rendu valable sur cet environnement ; le ratio near-white et l'arbre Semantics le sont.
+Attention au seuil : une page de **connexion** légitimement rendue mesure **0,975** de near-white — au-dessus du
+0,92 du seuil « canvas vide ». Croiser systématiquement avec le **nombre de nœuds Semantics** avant de conclure au blank.
+
+---
+
 ## Ronde R222 — 2026-12-11 (06:00–08:30 UTC) — **85 écrans · 5 apps · 4 viewports · 1 525 contrôles inventoriés · 1 262 activés · 0 mort/cassé CONFIRMÉ**
 
 > **Sélection.** Aucun merge de code depuis le dernier commit de registre (`git diff ca804161..HEAD -- front/ api/ db/`
