@@ -25,6 +25,13 @@ abstract class DocumentRepository {
   /// Nombre total de documents, à coût borné (une page) — #8279.
   Future<Either<Failure, int>> count({String? patientAccount});
 
+  /// Nombre de documents déposés dans les 7 derniers jours sur le
+  /// coffre-fort ENTIER, à coût borné (une page, `limit: 1`) — #9154 : le
+  /// recalculer côté client sur [getPage]/[getAll] ne compte que les
+  /// documents déjà chargés en mémoire (une page depuis #8297), pas le
+  /// coffre-fort réel.
+  Future<Either<Failure, int>> weekCount({String? patientAccount});
+
   /// Comptes par catégorie sur le coffre-fort ENTIER, à coût borné (une
   /// requête par catégorie, `limit: 1`) — #8318 : les puces de facette de
   /// l'écran Documents ne doivent pas dépendre des documents déjà chargés

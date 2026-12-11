@@ -26,12 +26,22 @@ class DocumentApi {
   /// [category] (#8318) : restreint le compte à cette catégorie — même
   /// requête bornée, `page.total` reflète alors le volume de la catégorie
   /// sur le coffre-fort entier plutôt que sur la page chargée.
-  Future<int> count({String? patientAccount, String? category}) async {
+  ///
+  /// [createdAfter] (#9154) : restreint le compte aux documents déposés à
+  /// partir de cette date (`?created_after=`, RFC3339) — même principe que
+  /// [category], utilisé pour le compteur « ajoutés cette semaine ».
+  Future<int> count({
+    String? patientAccount,
+    String? category,
+    DateTime? createdAfter,
+  }) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/documents',
       queryParameters: {
         if (patientAccount != null) 'patient_account': patientAccount,
         if (category != null) 'category': category,
+        if (createdAfter != null)
+          'created_after': createdAfter.toUtc().toIso8601String(),
         'limit': 1,
       },
     );

@@ -60,6 +60,21 @@ class DocumentRepositoryImpl implements DocumentRepository {
   }
 
   @override
+  Future<Either<Failure, int>> weekCount({String? patientAccount}) async {
+    try {
+      final total = await _api.count(
+        patientAccount: patientAccount,
+        createdAfter: DateTime.now().subtract(const Duration(days: 7)),
+      );
+      return Right(total);
+    } on DioException catch (e) {
+      return Left(_mapDioError(e, 'Erreur lors du chargement des documents.'));
+    } catch (e) {
+      return const Left(ParseFailure());
+    }
+  }
+
+  @override
   Future<Either<Failure, Map<DocumentCategory, int>>> categoryCounts({
     String? patientAccount,
   }) async {

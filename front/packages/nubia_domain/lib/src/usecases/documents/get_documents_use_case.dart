@@ -30,6 +30,11 @@ class GetDocumentsUseCase {
   Future<Either<Failure, int>> count({String? patientAccount}) =>
       _repository.count(patientAccount: patientAccount);
 
+  /// Nombre de documents déposés cette semaine, sur le coffre-fort entier —
+  /// voir [DocumentRepository.weekCount] (#9154).
+  Future<Either<Failure, int>> weekCount({String? patientAccount}) =>
+      _repository.weekCount(patientAccount: patientAccount);
+
   /// Comptes par catégorie sur le coffre-fort entier (#8318) — voir
   /// [DocumentRepository.categoryCounts].
   Future<Either<Failure, Map<DocumentCategory, int>>> categoryCounts({
