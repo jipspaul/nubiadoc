@@ -77,6 +77,7 @@ pub async fn create_appointment(
     }
 
     if let Some(motif) = body.motif.as_deref() {
+        crate::text_validation::reject_nul_byte(motif)?;
         crate::text_validation::validate_max_len(motif, MAX_MOTIF_LEN)?;
     }
 

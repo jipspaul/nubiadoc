@@ -1378,6 +1378,10 @@ pub async fn create_cabinet_appointment(
     claims: ProSecretaryPlusClaims,
     Json(body): Json<CreateCabinetAppointmentBody>,
 ) -> Result<(StatusCode, Json<CreateCabinetAppointmentResponse>), AppError> {
+    if let Some(notes) = body.notes.as_deref() {
+        crate::text_validation::reject_nul_byte(notes)?;
+    }
+
     let mut tx = state.db.begin().await.map_err(|_| AppError::Internal)?;
 
     sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
