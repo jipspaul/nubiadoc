@@ -1,4 +1,4 @@
-## Ronde R224 — 2026-12-11 (18:00–20:30 UTC) — **49 écrans · 5 apps · 3 viewports · 786 contrôles inventoriés · 685 activés · 0 mort / 0 cassé CONFIRMÉ**
+## Ronde R224 — 2026-12-11 (18:00–21:00 UTC) — **56 écrans · 5 apps · 3 viewports · 1 003 contrôles inventoriés · 851 activés · 0 mort / 0 cassé CONFIRMÉ**
 
 > **Méthode.** Inventaire par **arbre Semantics** (`flt-semantics[role]`, `[role=button|textbox|checkbox|switch|tab|slider]`
 > + `input`/`textarea`, que Flutter rend sans `role`), puis activation de **chaque** contrôle avec sonde avant/après :
@@ -6,7 +6,7 @@
 > 12×12 du rendu. Destructifs (« Supprimer ce correspondant ») et fin de session (« Se déconnecter ») : notés
 > **non activés**, sautés.
 >
-> **Les 59 verdicts bruts MORT/CASSÉ/DÉSACTIVÉ ont TOUS été tranchés à la main. Aucun n'a survécu comme défaut.**
+> **Les 76 verdicts bruts MORT/CASSÉ/DÉSACTIVÉ ont TOUS été tranchés à la main. Aucun n'a survécu comme défaut.**
 > Les familles de faux positifs déjà documentées aux rondes précédentes se retrouvent toutes, plus **une nouvelle**
 > (rangée de chips défilable horizontalement) :
 >
@@ -38,6 +38,14 @@
 >   **prouvé par l'API** — `PUT /v1/account/consents/data_processing {granted:false}` → **409 `invalid_status`**
 >   et `PUT /v1/account/consents/soins {granted:false}` → **409**, tandis que `marketing` accepte **200** dans les
 >   deux sens. Le grisé reflète exactement ce que le serveur refuse.
+>
+>
+> **Signal transitoire re-mesuré puis infirmé (comme le prescrit le registre).** Pendant l'audit de
+> `/cabinet-payouts`, la console a montré un **502 sur le handshake** `wss://api.doc.nubia-link.com/v1/ws`
+> suivi d'une `PAGEERROR: WebSocketChannelException`. Le registre classe déjà ce signal « transitoire — ne pas
+> rouvrir sans nouvelle mesure ». **Nouvelle mesure faite** : sur une session neuve et 3 navigations
+> (`/cabinet-payouts`, `/salle-attente`, `/agenda`), **4 sockets `wss://…/v1/ws` s'ouvrent proprement, 0 erreur**.
+> Non reproductible → **non filé**.
 >
 > **⚠️ Effet de bord de l'audit lui-même, à connaître.** Activer toutes les bascules de `/profile/notifications`
 > (patient) **écrit** les préférences du compte : la ronde a laissé `inapp_visites:false` / `inapp_stock:false` /
@@ -97,6 +105,13 @@
 | pharmacie | `/messages` **fil ouvert, 3 colonnes** | 1440×900 | 13 | 13 | 13 | 0 | 0 | 2026-12-11T19:02Z |
 | pharmacie | `/messages` | **390×844** | 7 | 6 | 6 | 1 *(chip actif)* | 0 | 2026-12-11T20:00Z |
 | pharmacie | `/devis` | **390×844** | 8 | 7 | 7 | 1 *(chip défilable, réfuté)* | 0 | 2026-12-11T20:01Z |
+| secretariat | `/conformite` | 1280×900 | 28 | 4 | 3 | 1 *(chip actif)* | 0 | 2026-12-11T20:22Z |
+| secretariat | `/liste-attente` | 1280×900 | 23 | 22 | 20 | 1 *(nav actif)* | 0 *(403 stats)* | 2026-12-11T20:24Z |
+| secretariat | `/conges` | 1280×900 | 36 | 25 | 22 | 1 *(nav actif)* | 0 *(403 stats ; 1 désactivé : « Validation réservée aux administrateurs/managers », prouvé live par le 403 sur `decide`)* | 2026-12-11T20:26Z |
+| secretariat | `/stock` | 1280×900 | 41 | 37 | 35 | 1 *(nav actif)* | 0 *(403 stats)* | 2026-12-11T20:28Z |
+| secretariat | `/cabinet-payouts` | 1280×900 | 27 | 26 | 21 | 1 *(nav actif)* | 0 *(403 stats + 502 WS transitoire infirmé ; 2 désactivés : « Exporter (CSV) » et « Connecter Stripe », données de payout `po_mock_*`)* | 2026-12-11T20:30Z |
+| secretariat | `/patients` fiches | 1280×900 | 38 | 29 | 27 | 1 *(nav actif)* | 0 *(403 stats)* | 2026-12-11T20:31Z |
+| secretariat | `/salle-attente` | 1280×900 | 24 | 23 | 21 | 0 | 0 *(403 stats ; 1 désactivé : salle vide)* | 2026-12-11T20:33Z |
 | patient | `/documents` | 390×844 | 30 | 29 | 29 | 1 *(chip actif)* | 0 | 2026-12-11T20:12Z |
 | patient | `/financial` (+ volet de détail) | 390×900 | 7 | 7 | 7 | 0 | 0 *(6 × 404 attestation, invisibles)* | 2026-12-11T20:26Z |
 | patient | `/messaging` | 390×844 | 15 | 15 | 15 | 0 | 0 | 2026-12-11T20:14Z |
@@ -115,12 +130,12 @@
 ### Synthèse R224
 | indicateur | valeur |
 |---|---|
-| **écrans audités** (inventaire + activation + verdict) | **49** entrées de ledger, 5 apps, viewports 390 / 1280 / 1440 |
-| **contrôles inventoriés / activés** | **786 / 685** (le reste : destructifs, fin de session, hors fenêtre après restauration) |
-| **OK** | **626** |
-| **morts CONFIRMÉS** | **0** (34 verdicts bruts, tous réfutés — voir le tableau des familles) |
-| **cassés CONFIRMÉS** | **0** (17 verdicts bruts : 2 = #9183 corrigé, 5 = 403 volontaire avec état digne, 9 = 404 documenté sur `/attestation` invisible à l'écran, 1 = 409 métier avec message précis) |
-| **désactivés prouvés légitimes** | **8 / 8** (dont 6 par appel API direct : 409 sur les consentements, 0 patient en salle d'attente) |
+| **écrans audités** (inventaire + activation + verdict) | **56** entrées de ledger, 5 apps, viewports 390 / 1280 / 1440 |
+| **contrôles inventoriés / activés** | **1 003 / 851** (le reste : destructifs, fin de session, hors fenêtre après restauration) |
+| **OK** | **775** |
+| **morts CONFIRMÉS** | **0** (40 verdicts bruts, tous réfutés — voir le tableau des familles) |
+| **cassés CONFIRMÉS** | **0** (24 verdicts bruts : 2 = #9183 corrigé, 5 = 403 volontaire avec état digne, 9 = 404 documenté sur `/attestation` invisible à l'écran, 1 = 409 métier avec message précis) |
+| **désactivés prouvés légitimes** | **12 / 12** (dont 7 par appel API direct : 409 sur les consentements, 403 sur `decide` d'un congé, 0 patient en salle d'attente) |
 | **parcours métier complets joués en UI** | **5** — ordonnance praticien (recherche DCI → posologie structurée → quantité calculée → création), visite à domicile patient (devis → confirmation → suivi), visite à domicile infirmière (offre → accepter → je pars → arrivée → terminée), clôture de tâche secrétariat, journal patient filtré par chips |
 | **cas adversariaux joués** | **5 / 5** sur `/home-care/new` — double-clic, BACK navigateur, saisie invalide, texte 260 c, coupure réseau |
 

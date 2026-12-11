@@ -1,4 +1,4 @@
-## Ronde R224 — 2026-12-11 (18:00–20:30 UTC) — 5 findings (2 P1, 3 P2), 2 doublons skip, 5/5 apps + 2 viewports — **3 des 4 findings corrigés pendant la ronde, 2 re-vérifiés déployés en live**
+## Ronde R224 — 2026-12-11 (18:00–21:00 UTC) — 5 findings (2 P1, 3 P2), 2 doublons skip, 5/5 apps + 2 viewports — **3 des 4 findings corrigés pendant la ronde, 2 re-vérifiés déployés en live**
 
 > **Ciblage (Étape 1bis).** Dernier commit de registre `82876072` (14:47Z) = HEAD au démarrage ; un seul merge depuis
 > le début du bloc R223 (`02d91b9d`, #9180 — label `otpauth` du MFA). **Re-testé en premier et tenu** :
