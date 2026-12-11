@@ -8,6 +8,10 @@ import 'package:nubia_domain/src/entities/document.dart';
 class MockDocumentApi extends Mock implements DocumentApi {}
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(DateTime(2026));
+  });
+
   // #8375 : « Consigne 24 » et « Autre 26 » comptent plusieurs catégories
   // API (categoryCounts additionne) mais le filtre n'en interrogeait qu'une
   // (getByCategory) — getByCategory doit interroger exactement les mêmes
@@ -111,6 +115,40 @@ void main() {
       final docs = result.fold((_) => <Document>[], (docs) => docs);
       expect(docs, isEmpty);
       verifyNever(() => api.getByCategory(any()));
+    });
+  });
+
+  // #9154 : le sous-titre « ajoutés cette semaine » doit lire ce compte
+  // serveur plutôt que recalculer sur la seule page chargée en mémoire.
+  group('DocumentRepositoryImpl.weekCount', () {
+    late MockDocumentApi api;
+    late DocumentRepositoryImpl repository;
+
+    setUp(() {
+      api = MockDocumentApi();
+      repository = DocumentRepositoryImpl(api);
+    });
+
+    test('interroge count() avec un cutoff ~7 jours avant maintenant',
+        () async {
+      when(
+        () => api.count(
+          patientAccount: any(named: 'patientAccount'),
+          createdAfter: any(named: 'createdAfter'),
+        ),
+      ).thenAnswer((_) async => 109);
+
+      final result = await repository.weekCount();
+
+      expect(result.fold((_) => null, (n) => n), 109);
+      final cutoff = verify(
+        () => api.count(
+          patientAccount: any(named: 'patientAccount'),
+          createdAfter: captureAny(named: 'createdAfter'),
+        ),
+      ).captured.single as DateTime;
+      final expectedCutoff = DateTime.now().subtract(const Duration(days: 7));
+      expect(cutoff.difference(expectedCutoff).inSeconds.abs(), lessThan(5));
     });
   });
 }

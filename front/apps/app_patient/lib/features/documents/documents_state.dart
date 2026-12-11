@@ -44,6 +44,13 @@ final class DocumentsLoaded extends DocumentsState {
   /// seule puce « Tous ».
   final Map<DocumentCategory, int> categoryCounts;
 
+  /// Nombre de documents ajoutés dans les 7 derniers jours sur le
+  /// coffre-fort ENTIER (`#9154`) — alimente le sous-titre de comptage ;
+  /// indépendant de [documents], qui ne couvre que les pages déjà chargées
+  /// (#8297). `null` si pas encore connu (ex. échec de la requête) : l'écran
+  /// retombe alors sur un compte calculé sur [documents] seul.
+  final int? weekCount;
+
   /// Documents de [activeFilter] remontés du coffre-fort ENTIER côté
   /// serveur (`#8363`) — `null` tant que le filtre est « Tous » ou que la
   /// requête serveur déclenchée par la sélection de la puce n'a pas encore
@@ -71,6 +78,7 @@ final class DocumentsLoaded extends DocumentsState {
     this.hasMore = false,
     this.isLoadingMore = false,
     this.categoryCounts = const {},
+    this.weekCount,
     this.categoryDocuments,
     this.isLoadingCategory = false,
     this.categoryError,
@@ -95,6 +103,7 @@ final class DocumentsLoaded extends DocumentsState {
         hasMore,
         isLoadingMore,
         categoryCounts,
+        weekCount,
         categoryDocuments,
         isLoadingCategory,
         categoryError,

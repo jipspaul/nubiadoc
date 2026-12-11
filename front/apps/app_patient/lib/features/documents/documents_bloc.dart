@@ -70,6 +70,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
           total: page.total,
           hasMore: page.nextCursor != null,
           categoryCounts: await _loadCategoryCounts(),
+          weekCount: await _loadWeekCount(),
         ));
       },
     );
@@ -86,6 +87,21 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
       return result.fold((_) => const {}, (counts) => counts);
     } catch (_) {
       return const {};
+    }
+  }
+
+  /// Compteur « ajoutés cette semaine » (#9154) — best-effort, même doctrine
+  /// que [_loadCategoryCounts] : un échec ne doit pas empêcher l'affichage
+  /// de la liste déjà chargée, seulement laisser l'écran retomber sur un
+  /// compte calculé sur les seuls documents en mémoire ([weekCount] `null`).
+  Future<int?> _loadWeekCount() async {
+    try {
+      final result = await _getDocuments.weekCount(
+        patientAccount: _patientAccount,
+      );
+      return result.fold((_) => null, (count) => count);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -143,6 +159,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
         hasMore: hasMore ?? source.hasMore,
         isLoadingMore: isLoadingMore,
         categoryCounts: source.categoryCounts,
+        weekCount: source.weekCount,
         categoryDocuments: source.categoryDocuments,
         categoryError: source.categoryError,
       );
@@ -161,6 +178,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
         hasMore: current.hasMore,
         isLoadingMore: current.isLoadingMore,
         categoryCounts: current.categoryCounts,
+        weekCount: current.weekCount,
       ));
     }
   }
@@ -186,6 +204,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
         hasMore: current.hasMore,
         isLoadingMore: current.isLoadingMore,
         categoryCounts: current.categoryCounts,
+        weekCount: current.weekCount,
       ));
       return;
     }
@@ -197,6 +216,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
       hasMore: current.hasMore,
       isLoadingMore: current.isLoadingMore,
       categoryCounts: current.categoryCounts,
+      weekCount: current.weekCount,
       isLoadingCategory: true,
     ));
     // #8393 : un échec (500, coupure réseau…) ne doit jamais se confondre
@@ -230,6 +250,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
       hasMore: latest.hasMore,
       isLoadingMore: latest.isLoadingMore,
       categoryCounts: latest.categoryCounts,
+      weekCount: latest.weekCount,
       categoryDocuments: categoryDocuments,
       categoryError: categoryError,
     ));
@@ -264,6 +285,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
     final hasMore = current is DocumentsLoaded ? current.hasMore : false;
     final categoryCounts =
         current is DocumentsLoaded ? current.categoryCounts : const <DocumentCategory, int>{};
+    final weekCount = current is DocumentsLoaded ? current.weekCount : null;
     final pending =
         PendingUpload(filename: event.filename, category: event.category);
 
@@ -275,6 +297,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
         total: total,
         hasMore: hasMore,
         categoryCounts: categoryCounts,
+        weekCount: weekCount,
       ),
     );
     try {
@@ -294,8 +317,12 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
             total: total,
             hasMore: hasMore,
             categoryCounts: categoryCounts,
+            weekCount: weekCount,
           ),
         ),
+        // Le document vient d'être créé — il tombe par construction dans la
+        // fenêtre « cette semaine » (#9154), symétrique à l'incrément de
+        // categoryCounts juste en dessous.
         (doc) => safeEmit(
           DocumentsLoaded(
             [doc, ...documents],
@@ -306,6 +333,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
               ...categoryCounts,
               doc.category: (categoryCounts[doc.category] ?? 0) + 1,
             },
+            weekCount: weekCount != null ? weekCount + 1 : null,
           ),
         ),
       );
@@ -318,6 +346,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
           total: total,
           hasMore: hasMore,
           categoryCounts: categoryCounts,
+          weekCount: weekCount,
         ),
       );
     }
@@ -335,6 +364,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState>
         total: current.total,
         hasMore: current.hasMore,
         categoryCounts: current.categoryCounts,
+        weekCount: current.weekCount,
       ));
     }
   }

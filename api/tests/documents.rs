@@ -1292,6 +1292,194 @@ async fn documents_list_pagination_cursor_works() {
         .ok();
 }
 
+// ── Test : `?created_after=` filtre par date côté SQL (#9154) ──────────────
+// Régression : le front recalculait « ajoutés cette semaine » sur la seule
+// page chargée en mémoire (20 docs) au lieu du coffre-fort entier. Ce filtre
+// permet de lire `page.total` d'un sous-ensemble récent à coût borné
+// (`limit=1`), symétrique à `?category=` pour `categoryCounts` (#8318).
+
+#[tokio::test]
+async fn documents_list_created_after_filters_page_total() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+
+    let user_id = Uuid::new_v4();
+    let account_id = Uuid::new_v4();
+    let cabinet_id = Uuid::new_v4();
+    let patient_id = Uuid::new_v4();
+    let recent_id = Uuid::new_v4();
+    let old_id = Uuid::new_v4();
+
+    sqlx::query(
+        "INSERT INTO app_user (id, email, password_hash, kind) VALUES ($1, $2, 'hash', 'patient')",
+    )
+    .bind(user_id)
+    .bind(format!("docs-created-after+{}@nubia.test", user_id))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO patient_account (id, app_user_id, first_name, last_name) VALUES ($1, $2, 'CreatedAfter', 'Test')",
+    )
+    .bind(account_id)
+    .bind(user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+
+        sqlx::query(
+            "INSERT INTO cabinet (id, raison_sociale, specialite) VALUES ($1, $2, 'dentaire')",
+        )
+        .bind(cabinet_id)
+        .bind(format!("Cabinet CreatedAfter {}", cabinet_id))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+        sqlx::query(
+            "INSERT INTO patient (id, cabinet_id, first_name, last_name, patient_account_id) \
+             VALUES ($1, $2, 'CreatedAfter', 'Test', $3)",
+        )
+        .bind(patient_id)
+        .bind(cabinet_id)
+        .bind(account_id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+        // Dans la fenêtre `created_after`.
+        sqlx::query(
+            "INSERT INTO document \
+             (id, cabinet_id, patient_id, category, storage_key, filename, mime_type, sha256, created_at) \
+             VALUES ($1, $2, $3, 'radio', 'key/ca1', 'recent.pdf', 'application/pdf', $4, \
+                     '2025-06-10 12:00:00+00')",
+        )
+        .bind(recent_id)
+        .bind(cabinet_id)
+        .bind(patient_id)
+        .bind("a".repeat(64))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+        // Antérieure à la fenêtre.
+        sqlx::query(
+            "INSERT INTO document \
+             (id, cabinet_id, patient_id, category, storage_key, filename, mime_type, sha256, created_at) \
+             VALUES ($1, $2, $3, 'radio', 'key/ca2', 'old.pdf', 'application/pdf', $4, \
+                     '2025-06-01 12:00:00+00')",
+        )
+        .bind(old_id)
+        .bind(cabinet_id)
+        .bind(patient_id)
+        .bind("b".repeat(64))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+        tx.commit().await.unwrap();
+    }
+
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    };
+    let jwt = make_patient_jwt(user_id, account_id);
+
+    let response = app(state)
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/v1/documents?created_after=2025-06-05T00:00:00Z&limit=1")
+                .header("Authorization", format!("Bearer {jwt}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+    assert_eq!(
+        v["data"].as_array().unwrap().len(),
+        1,
+        "limit=1 doit borner data à 1 document"
+    );
+    assert_eq!(v["data"][0]["id"], recent_id.to_string());
+    assert_eq!(
+        v["page"]["total"], 1,
+        "page.total doit refléter le seul document posté après created_after, \
+         pas le coffre entier (2) ni la page chargée (1 par coïncidence ici)"
+    );
+
+    // RFC3339 invalide → 422, pas un 500/filtre silencieusement ignoré.
+    let response_invalid = app(AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.to_string(),
+        mailer: Arc::new(StubMailer),
+    })
+    .oneshot(
+        Request::builder()
+            .method("GET")
+            .uri("/v1/documents?created_after=not-a-date")
+            .header("Authorization", format!("Bearer {jwt}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(response_invalid.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Cleanup
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .ok();
+        for doc_id in [recent_id, old_id] {
+            sqlx::query("DELETE FROM document WHERE id = $1")
+                .bind(doc_id)
+                .execute(&mut *tx)
+                .await
+                .ok();
+        }
+        sqlx::query("DELETE FROM patient WHERE id = $1")
+            .bind(patient_id)
+            .execute(&mut *tx)
+            .await
+            .ok();
+        sqlx::query("DELETE FROM cabinet WHERE id = $1")
+            .bind(cabinet_id)
+            .execute(&mut *tx)
+            .await
+            .ok();
+        tx.commit().await.ok();
+    }
+    sqlx::query("DELETE FROM app_user WHERE id = $1")
+        .bind(user_id)
+        .execute(&db)
+        .await
+        .ok();
+}
+
 // ── Test : `?q=` filtre par filename côté SQL (#8341) ──────────────────────
 
 #[tokio::test]

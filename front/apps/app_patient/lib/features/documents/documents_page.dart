@@ -314,7 +314,10 @@ class _DocumentsLoadedState extends State<_DocumentsLoaded> {
     final pending = state.pendingUpload;
     final totalCount = state.totalCount;
     final facets = _facets(totalCount, state.categoryCounts);
-    final weekCount = _countThisWeek(state.documents);
+    // #9154 : [state.weekCount] vient du coffre-fort ENTIER (serveur) ; le
+    // repli sur [_countThisWeek(state.documents)] (page chargée seule) ne
+    // s'applique qu'au best-effort serveur raté (cf. doctrine categoryCounts).
+    final weekCount = state.weekCount ?? _countThisWeek(state.documents);
     final textTheme = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
 

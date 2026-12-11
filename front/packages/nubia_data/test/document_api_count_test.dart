@@ -79,5 +79,30 @@ void main() {
 
       expect(total, 0);
     });
+
+    // #9154 : « ajoutés cette semaine » lit page.total sur une requête
+    // bornée filtrée par created_after, même principe que category.
+    test('propage createdAfter en RFC3339 en paramètre de requête', () async {
+      when(
+        () => dio.get<Map<String, dynamic>>(
+          '/documents',
+          queryParameters: <String, dynamic>{
+            'created_after': '2026-09-17T09:45:54.000Z',
+            'limit': 1,
+          },
+        ),
+      ).thenAnswer(
+        (_) async => fakeResponse({
+          'data': <dynamic>[],
+          'page': {'next_cursor': null, 'limit': 1, 'total': 109},
+        }),
+      );
+
+      final total = await DocumentApi(apiClient).count(
+        createdAfter: DateTime.utc(2026, 9, 17, 9, 45, 54),
+      );
+
+      expect(total, 109);
+    });
   });
 }

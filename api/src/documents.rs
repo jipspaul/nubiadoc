@@ -45,6 +45,15 @@ pub struct ListDocumentsQuery {
     pub patient_account: Option<Uuid>,
     pub limit: Option<i64>,
     pub cursor: Option<String>,
+    /// Filtre `created_at >= …` (RFC3339, #9154) : permet au front de lire
+    /// `page.total` d'un document récent (ex. « ajoutés cette semaine »)
+    /// à coût borné (`limit=1`), au lieu de recalculer sur les seuls
+    /// documents déjà paginés en mémoire. `Option<String>` (et non
+    /// `chrono::DateTime`, cf. `DentalChartHistoryQuery`) : l'extracteur
+    /// `Query` d'axum n'implémente pas la désérialisation `DateTime` depuis
+    /// une query string, parsé explicitement ci-dessous pour renvoyer 422
+    /// plutôt qu'échouer avant même d'entrer dans le handler.
+    pub created_after: Option<String>,
 }
 
 /// Échappe les métacaractères `LIKE`/`ILIKE` (`\`, `%`, `_`) pour que `q` soit
@@ -201,6 +210,8 @@ fn decode_cursor(s: &str) -> Option<(chrono::DateTime<chrono::Utc>, Uuid)> {
 /// symétrique au fix #4276 déjà appliqué sur `GET /v1/quotes`).
 /// `?patient_account` : tuteur accède aux docs d'un proche (vérifié contre
 /// `account_guardianship` — refus `403` si tutelle inexistante ou inactive).
+/// `?created_after=` (RFC3339, #9154) : combiné à `limit=1`, permet de lire
+/// `page.total` des documents récents à coût borné — invalide → `422`.
 /// Chaque document retourné est audité (`read_document`, zéro PII).
 pub async fn list_documents(
     State(state): State<AppState>,
@@ -217,6 +228,13 @@ pub async fn list_documents(
             return Err(AppError::InvalidCategoryFilter);
         }
     }
+
+    // #9154 : RFC3339 invalide → 422 plutôt qu'un rejet silencieux du filtre.
+    let created_after: Option<chrono::DateTime<chrono::Utc>> = match params.created_after.as_deref()
+    {
+        Some(s) => Some(s.parse().map_err(|_| AppError::ValidationError)?),
+        None => None,
+    };
 
     // #8716 : un octet NUL dans `q` fait échouer le bind() Postgres en 500
     // au lieu du 422 attendu sur un input malformé (même défaut que
@@ -265,6 +283,9 @@ pub async fn list_documents(
         qb.push(" AND d.filename ILIKE ")
             .push_bind(format!("%{}%", escape_like_pattern(q)))
             .push(" ESCAPE '\\'");
+    }
+    if let Some(created_after) = created_after {
+        qb.push(" AND d.created_at >= ").push_bind(created_after);
     }
     if let Some((cursor_at, cursor_id)) = cursor {
         qb.push(" AND (d.created_at < ")
@@ -355,6 +376,11 @@ pub async fn list_documents(
             .push(" AND filename ILIKE ")
             .push_bind(format!("%{}%", escape_like_pattern(q)))
             .push(" ESCAPE '\\'");
+    }
+    if let Some(created_after) = created_after {
+        qb_total
+            .push(" AND created_at >= ")
+            .push_bind(created_after);
     }
     let total: i64 = qb_total
         .build_query_scalar()
