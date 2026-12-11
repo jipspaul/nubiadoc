@@ -169,7 +169,10 @@ pub struct CreateStockItemResponse {
 /// `MAX_STOCK_ITEM_REFERENCE_LEN`/`MAX_STOCK_ITEM_LABEL_LEN`/
 /// `MAX_STOCK_ITEM_UNIT_LEN` → 422 (#8538). `reference` déjà utilisée dans ce
 /// cabinet → `409 stock_reference_already_used` (index unique `(cabinet_id,
-/// reference)`, migration 0192).
+/// reference)`, migration 0192). `alert_threshold` négatif → 422 (#9187 —
+/// c'est un point de réappro, donc une quantité ; négatif rend la condition
+/// d'alerte `quantity_on_hand <= alert_threshold` infalsifiable puisque
+/// `quantity_on_hand` ne descend jamais sous 0).
 pub async fn create_stock_item(
     State(state): State<AppState>,
     claims: ProSecretaryPlusClaims,
@@ -178,6 +181,7 @@ pub async fn create_stock_item(
     if body.reference.trim().is_empty()
         || body.label.trim().is_empty()
         || body.unit.trim().is_empty()
+        || body.alert_threshold.is_some_and(|t| t < 0)
     {
         return Err(AppError::ValidationError);
     }

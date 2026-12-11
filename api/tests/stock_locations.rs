@@ -527,3 +527,64 @@ async fn set_item_location_threshold() {
 
     cleanup(&db, &f).await;
 }
+
+// ── Seuil par localisation négatif refusé (#9187) ────────────────────────────
+
+#[tokio::test]
+async fn set_item_location_threshold_negative_returns_422() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let f = seed(&db).await;
+    let token = make_secretary_token(f.user_id, f.cabinet_id);
+
+    let (_, created) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/stock-items",
+        &token,
+        Some(json!({"reference": "THRESH-NEG", "label": "Article", "unit": "boite"})),
+    )
+    .await;
+    let item_id = created["item_id"].as_str().unwrap().to_string();
+
+    let (_, salle) = call(
+        state_with(app_pool().await),
+        "POST",
+        "/v1/cabinet/stock-locations",
+        &token,
+        Some(json!({"name": "Salle Seuil Negatif"})),
+    )
+    .await;
+    let salle_id = salle["location_id"].as_str().unwrap().to_string();
+
+    let (status, _) = call(
+        state_with(app_pool().await),
+        "PATCH",
+        &format!("/v1/cabinet/stock-items/{item_id}/locations/{salle_id}"),
+        &token,
+        Some(json!({"threshold": -999999})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (status, per_location) = call(
+        state_with(app_pool().await),
+        "GET",
+        &format!("/v1/cabinet/stock-items/{item_id}/locations"),
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let salle_loc = per_location
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["location_id"] == salle_id)
+        .unwrap();
+    assert_eq!(salle_loc["threshold"], serde_json::Value::Null);
+
+    cleanup(&db, &f).await;
+}
