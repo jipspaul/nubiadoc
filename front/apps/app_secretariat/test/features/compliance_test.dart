@@ -140,6 +140,64 @@ void main() {
     );
   });
 
+  group('complianceAlertBadge (#9162)', () {
+    final now = DateTime(2026, 12, 11);
+
+    test('échéance du jour -> "Aujourd\'hui", pas "J-7"', () {
+      const item = ComplianceItem(
+        id: 'item-3',
+        kind: 'equipment_check',
+        label: 'QA R222 badge 2026-12-11',
+        dueDate: '2026-12-11',
+        status: 'pending',
+        alertLevel: 'due_j7',
+        createdAt: '2026-12-01T09:00:00Z',
+      );
+
+      final badge = complianceAlertBadge(item, now: now);
+
+      expect(badge?.label, "Aujourd'hui");
+    });
+
+    test('échéance demain -> "J-1", pas "J-7"', () {
+      const item = ComplianceItem(
+        id: 'item-4',
+        kind: 'equipment_check',
+        label: 'QA R222 alerte conformite',
+        dueDate: '2026-12-12',
+        status: 'pending',
+        alertLevel: 'due_j7',
+        createdAt: '2026-12-01T09:00:00Z',
+      );
+
+      final badge = complianceAlertBadge(item, now: now);
+
+      expect(badge?.label, 'J-1');
+    });
+
+    test('échéance dans 7 jours -> "J-7"', () {
+      const item = ComplianceItem(
+        id: 'item-5',
+        kind: 'equipment_check',
+        label: 'QA R222 badge 2026-12-18',
+        dueDate: '2026-12-18',
+        status: 'pending',
+        alertLevel: 'due_j7',
+        createdAt: '2026-12-01T09:00:00Z',
+      );
+
+      final badge = complianceAlertBadge(item, now: now);
+
+      expect(badge?.label, 'J-7');
+    });
+
+    test('échue -> "Échu"', () {
+      final badge = complianceAlertBadge(_overdueItem, now: now);
+
+      expect(badge?.label, 'Échu');
+    });
+  });
+
   group('ComplianceItemRow (widget)', () {
     testWidgets('affiche le libellé, le type et une alerte échue',
         (tester) async {
