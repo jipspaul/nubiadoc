@@ -1,4 +1,4 @@
-## Ronde R223 — 2026-12-11 (12:00–15:40 UTC) — **26 écrans · 5 apps · 2 viewports · 563 contrôles inventoriés · 543 activés · 0 mort / 0 cassé CONFIRMÉ**
+## Ronde R223 — 2026-12-11 (12:00–14:50 UTC) — **29 écrans · 5 apps · 2 viewports · 643 contrôles inventoriés · 621 activés · 0 mort / 0 cassé CONFIRMÉ**
 
 > **Méthode.** Inventaire par **arbre Semantics** (`flt-semantics[role]`, `[role=button|textbox|checkbox|switch|tab|slider]`),
 > puis activation de **chaque** contrôle avec sonde avant/après : URL, empreinte de l'arbre Semantics, requêtes `/v1/*`,
@@ -55,6 +55,9 @@
 | praticien (1280×800) | `/mes-conges` | 21 | 20 | 19 | 0 *(1 faux : nav déjà actif)* | 0 | 2026-12-11T14:49Z |
 | praticien (1280×800) | `/cabinet-brief` | 6 | 6 | **6** | 0 | 0 | 2026-12-11T14:50Z |
 | praticien (1280×800) | `/opportunites` (volet « Voir tout ») | 32 | 1 | 1 | 0 | 0 — « Voir tout » mène bien à **Tâches** (état vide propre « Aucune tâche »), pas à un écran blanc | 2026-12-11T14:30Z |
+| secrétariat (1280×800) | `/liste-attente` | 22 | 21 | 20 | 0 *(1 faux : nav déjà actif)* | 0 | 2026-12-11T14:30Z |
+| secrétariat (1280×800) | `/correspondents` | 53 | 52 | 51 | 0 *(1 faux : nav déjà actif)* | 0 — « Modifier » / « Supprimer ce correspondant » ouvrent bien leur dialogue de confirmation (aucune suppression effectuée) | 2026-12-11T14:35Z |
+| secrétariat (1280×800) | `/tasks` | 5 | 5 | **5** | 0 | 0 | 2026-12-11T14:36Z |
 | infirmière (390×844) | `/` (Disponibilité / Offres / Ma visite) | 11 | 10 | 9 | 0 *(1 faux : onglet déjà actif)* | 0 | 2026-12-11T12:30Z |
 | infirmière (390×844) | `/notification-preferences` | 3 | 3 | 3 | 0 | 0 | 2026-12-11T12:31Z |
 | pharmacie (1280×800) | `/` File des commandes | 27 | 26 | 17 | 0 | 0 *(9 faux : garde #8586 avec message explicite)* | 2026-12-11T14:00Z |
