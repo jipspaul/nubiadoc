@@ -3826,7 +3826,9 @@ pub struct PatchSlotBody {
 
 /// `PATCH /v1/cabinet/slots/:id` — édite un créneau cabinet (§13).
 ///
-/// Un créneau `booked` ne peut pas être modifié (409 invalid_status).
+/// Un créneau `booked` avec un RDV actif ne peut pas être modifié (409
+/// invalid_status). Un créneau `booked` SANS RDV actif (orphelin, #9157) est
+/// traité comme modifiable — sinon aucun chemin de récupération n'existe.
 /// Conflit d'exclusion (23P01) → 409 slot_taken.
 /// RBAC : secretary+. `cabinet_id` extrait du JWT.
 pub async fn patch_cabinet_slot(
@@ -3890,7 +3892,29 @@ pub async fn patch_cabinet_slot(
         .map_err(|_| AppError::Internal)?;
     let current_status: String = existing.try_get("status").map_err(|_| AppError::Internal)?;
     if current_status == "booked" {
-        return Err(AppError::InvalidStatus);
+        // #9157 : un créneau `booked` peut se retrouver sans AUCUN RDV actif
+        // (ex. annulation dont la libération vers 'open' a échoué sur la
+        // contrainte d'exclusion `slot_practitioner_no_overlap`, cf. le
+        // savepoint best-effort de cancel_cabinet_appointment_tx) — se fier
+        // au seul statut déclaratif du créneau bloque alors ce créneau
+        // indéfiniment, sans aucun chemin de récupération. Même garde que
+        // delete_cabinet_slot (ligne 4034 ci-dessous) : on vérifie le RDV
+        // actif réel plutôt que le statut.
+        let booking_row = sqlx::query(
+            "SELECT EXISTS(\
+               SELECT 1 FROM appointment \
+               WHERE slot_id = $1 \
+               AND status NOT IN ('cancelled', 'no_show')\
+             )",
+        )
+        .bind(slot_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|_| AppError::Internal)?;
+        let has_booking: bool = booking_row.try_get(0).map_err(|_| AppError::Internal)?;
+        if has_booking {
+            return Err(AppError::InvalidStatus);
+        }
     }
 
     // Garde de cohérence temporelle (#3841) : un PATCH mono-champ (starts_at
@@ -4078,11 +4102,13 @@ pub struct SlotOnlineResponse {
 /// `PUT /v1/cabinet/slots/:id/online` — bascule le flag `online_booking` (§13).
 ///
 /// Corps : `{ "online_booking": true|false }`. RBAC : secretary+.
-/// `cabinet_id` extrait du JWT. Créneau `booked` → `409 invalid_status`, même
-/// garde que `patch_cabinet_slot` (#3892) : sans elle, un créneau réservé pour
-/// un patient pouvait être basculé « réservable en ligne », effet différé
-/// visible dès la libération du créneau (annulation/no_show → status='open'
-/// mais online_booking resté true, réapparaît dans /search/slots).
+/// `cabinet_id` extrait du JWT. Créneau `booked` avec un RDV actif → `409
+/// invalid_status`, même garde que `patch_cabinet_slot` (#3892) : sans elle,
+/// un créneau réservé pour un patient pouvait être basculé « réservable en
+/// ligne », effet différé visible dès la libération du créneau
+/// (annulation/no_show → status='open' mais online_booking resté true,
+/// réapparaît dans /search/slots). Un créneau `booked` SANS RDV actif
+/// (orphelin, #9157) reste modifiable, même logique que `patch_cabinet_slot`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PutSlotOnlineBody {
@@ -4120,7 +4146,25 @@ pub async fn put_cabinet_slot_online(
 
     let current_status: String = existing.try_get("status").map_err(|_| AppError::Internal)?;
     if current_status == "booked" {
-        return Err(AppError::InvalidStatus);
+        // #9157 : même garde que patch_cabinet_slot (ligne ~3892 ci-dessus) —
+        // un créneau `booked` sans AUCUN RDV actif (libération échouée sur la
+        // contrainte d'exclusion lors d'une annulation) ne doit pas rester
+        // bloqué ici non plus. On vérifie le RDV actif réel, pas le statut.
+        let booking_row = sqlx::query(
+            "SELECT EXISTS(\
+               SELECT 1 FROM appointment \
+               WHERE slot_id = $1 \
+               AND status NOT IN ('cancelled', 'no_show')\
+             )",
+        )
+        .bind(slot_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|_| AppError::Internal)?;
+        let has_booking: bool = booking_row.try_get(0).map_err(|_| AppError::Internal)?;
+        if has_booking {
+            return Err(AppError::InvalidStatus);
+        }
     }
 
     let row = sqlx::query(
