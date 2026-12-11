@@ -558,3 +558,108 @@ async fn put_slot_online_booked_returns_409() {
 
     cleanup(&db, f.cabinet_id, f.user_id).await;
 }
+
+// ── Test : PATCH déplaçant un créneau sur un RDV actif → 409 (#9158) ────────
+// Même garde que create_cabinet_slot (scheduling.rs:3509-3528) : un créneau ne
+// doit jamais pouvoir être repositionné sur une plage où le praticien a déjà
+// un rendez-vous actif, sous peine de créneau "fantôme" (is_available:true
+// dans l'agenda mais 409 slot_taken à toute tentative de réservation).
+
+#[tokio::test]
+async fn patch_slot_overlapping_active_appointment_returns_409() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let suffix = Uuid::new_v4().to_string();
+    let f = insert_slot_fixture(&db, &suffix).await;
+
+    let practitioner_id: Uuid =
+        sqlx::query_scalar("SELECT practitioner_id FROM availability_slot WHERE id = $1")
+            .bind(f.slot_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+
+    let patient_id = Uuid::new_v4();
+    let appt_id = Uuid::new_v4();
+    let appt_starts_at = chrono::Utc::now() + chrono::Duration::days(10);
+    let appt_ends_at = appt_starts_at + chrono::Duration::minutes(30);
+
+    sqlx::query(
+        "INSERT INTO patient (id, cabinet_id, first_name, last_name) \
+         VALUES ($1, $2, 'Marc', 'Dubois')",
+    )
+    .bind(patient_id)
+    .bind(f.cabinet_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    sqlx::query(
+        "INSERT INTO appointment \
+         (id, cabinet_id, patient_id, practitioner_id, starts_at, ends_at, status, motif) \
+         VALUES ($1, $2, $3, $4, $5, $6, 'confirmed', 'test')",
+    )
+    .bind(appt_id)
+    .bind(f.cabinet_id)
+    .bind(patient_id)
+    .bind(practitioner_id)
+    .bind(appt_starts_at)
+    .bind(appt_ends_at)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let token = make_admin_token(f.user_id, f.cabinet_id);
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.into(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let resp = app(state)
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri(format!("/v1/cabinet/slots/{}", f.slot_id))
+                .header("Authorization", format!("Bearer {}", token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_string(&json!({
+                        "starts_at": appt_starts_at.to_rfc3339(),
+                        "ends_at": appt_ends_at.to_rfc3339(),
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        resp.status(),
+        StatusCode::CONFLICT,
+        "déplacer un créneau sur un RDV actif doit être refusé (même garde que POST)"
+    );
+
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["code"], "slot_taken", "code doit être slot_taken");
+
+    // Le créneau n'a pas bougé : pas de fantôme publié sur la plage occupée.
+    let starts_at: chrono::DateTime<chrono::Utc> =
+        sqlx::query_scalar("SELECT starts_at FROM availability_slot WHERE id = $1")
+            .bind(f.slot_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert!(
+        starts_at < appt_starts_at,
+        "starts_at ne doit pas avoir été déplacé sur la plage du RDV actif"
+    );
+
+    cleanup(&db, f.cabinet_id, f.user_id).await;
+}
