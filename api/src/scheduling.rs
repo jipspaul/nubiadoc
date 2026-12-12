@@ -4029,6 +4029,37 @@ pub async fn patch_cabinet_slot(
         return Err(AppError::SlotTaken);
     }
 
+    // #9191 : même garde `leave_request` `approved` que `create_cabinet_slot`
+    // (#9190, ligne 3609 ci-dessus) — sans elle, il suffit de créer le créneau
+    // HORS congé puis de le déplacer ici DANS le congé pour obtenir le
+    // créneau fantôme (is_available:true côté agenda mais 409 slot_taken à
+    // la réservation) que la garde de create_cabinet_slot existe pour
+    // empêcher à la création.
+    let overlapping_leave = sqlx::query(
+        "SELECT lr.starts_at, lr.ends_at, lr.kind FROM leave_request lr \
+         JOIN practitioner pr ON pr.user_id = lr.user_id \
+         WHERE pr.id = $1 AND lr.status = 'approved' \
+           AND lr.starts_at < $2 AND lr.ends_at > $3",
+    )
+    .bind(existing_practitioner_id)
+    .bind(effective_ends_at)
+    .bind(effective_starts_at)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| AppError::Internal)?;
+    if let Some(row) = overlapping_leave {
+        let leave_starts_at: chrono::DateTime<chrono::Utc> =
+            row.try_get("starts_at").map_err(|_| AppError::Internal)?;
+        let leave_ends_at: chrono::DateTime<chrono::Utc> =
+            row.try_get("ends_at").map_err(|_| AppError::Internal)?;
+        let kind: String = row.try_get("kind").map_err(|_| AppError::Internal)?;
+        return Err(AppError::StaffOnLeave(json!({
+            "starts_at": leave_starts_at.to_rfc3339(),
+            "ends_at": leave_ends_at.to_rfc3339(),
+            "kind": kind,
+        })));
+    }
+
     let result = sqlx::query(
         "UPDATE availability_slot \
          SET starts_at     = COALESCE($1, starts_at), \

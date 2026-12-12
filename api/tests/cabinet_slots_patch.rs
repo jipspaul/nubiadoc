@@ -803,3 +803,106 @@ async fn patch_slot_overlapping_active_appointment_returns_409() {
 
     cleanup(&db, f.cabinet_id, f.user_id).await;
 }
+
+// ── Test : PATCH déplaçant un créneau dans un congé approuvé → 409 (#9191) ──
+// Même garde que create_cabinet_slot (#9190, scheduling.rs:3609-3637) : sans
+// elle, un créneau ouvert hors congé puis déplacé ICI dans le congé validé
+// reproduisait exactement le créneau "fantôme" (is_available:true dans
+// l'agenda, 409 slot_taken à toute réservation) que la garde de création
+// existe pour empêcher.
+
+#[tokio::test]
+async fn patch_slot_moved_into_approved_leave_returns_409_staff_on_leave() {
+    if !db_available() {
+        return;
+    }
+    let db = owner_pool().await;
+    let suffix = Uuid::new_v4().to_string();
+    let f = insert_slot_fixture(&db, &suffix).await;
+
+    let leave_starts_at = chrono::Utc::now() + chrono::Duration::days(10);
+    let leave_ends_at = leave_starts_at + chrono::Duration::days(2);
+
+    {
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.current_cabinet_id', $1, true)")
+            .bind(f.cabinet_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO leave_request (id, cabinet_id, user_id, starts_at, ends_at, kind, status) \
+             VALUES ($1, $2, $3, $4, $5, 'paid_leave', 'approved')",
+        )
+        .bind(Uuid::new_v4())
+        .bind(f.cabinet_id)
+        .bind(f.user_id)
+        .bind(leave_starts_at)
+        .bind(leave_ends_at)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    let token = make_admin_token(f.user_id, f.cabinet_id);
+    let state = AppState {
+        db: app_pool().await,
+        jwt_secret: JWT_SECRET.into(),
+        mailer: Arc::new(StubMailer),
+    };
+
+    let new_starts_at = leave_starts_at + chrono::Duration::hours(6);
+    let new_ends_at = new_starts_at + chrono::Duration::minutes(30);
+
+    let resp = app(state)
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri(format!("/v1/cabinet/slots/{}", f.slot_id))
+                .header("Authorization", format!("Bearer {}", token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_string(&json!({
+                        "starts_at": new_starts_at.to_rfc3339(),
+                        "ends_at": new_ends_at.to_rfc3339(),
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        resp.status(),
+        StatusCode::CONFLICT,
+        "déplacer un créneau dans un congé validé doit être refusé (même garde que POST)"
+    );
+
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["code"], "staff_on_leave", "code doit être staff_on_leave");
+    assert_eq!(v["leave"]["kind"], "paid_leave");
+
+    // Le créneau n'a pas bougé : pas de fantôme publié en pleine période de congé.
+    let starts_at: chrono::DateTime<chrono::Utc> =
+        sqlx::query_scalar("SELECT starts_at FROM availability_slot WHERE id = $1")
+            .bind(f.slot_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert!(
+        starts_at < leave_starts_at,
+        "starts_at ne doit pas avoir été déplacé sur la plage du congé validé"
+    );
+
+    sqlx::query("DELETE FROM leave_request WHERE cabinet_id = $1")
+        .bind(f.cabinet_id)
+        .execute(&db)
+        .await
+        .ok();
+    cleanup(&db, f.cabinet_id, f.user_id).await;
+}
